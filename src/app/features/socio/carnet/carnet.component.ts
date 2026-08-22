@@ -34,7 +34,7 @@ export const PREFIJO_QR_CARNET = 'SHARKS:';
             </div>
 
             <div class="carnet-qr">
-              <canvas #qr></canvas>
+              <canvas #qr role="img" aria-label="Código QR de tu carnet, para escanear en caja"></canvas>
             </div>
           </div>
 

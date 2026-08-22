@@ -116,9 +116,16 @@ export const verificarCodigo = onCall<{ codigo: string }>(async (request) => {
     throw new HttpsError('invalid-argument', 'Código incorrecto.');
   }
 
+  const userRef = db.collection('users').doc(uid);
+  const userSnap = await userRef.get();
+  if (!userSnap.exists) {
+    await ref.delete();
+    throw new HttpsError('not-found', 'No se encontró la ficha del socio. Registrate de nuevo.');
+  }
+
   await ref.delete();
   await auth.updateUser(uid, { emailVerified: true });
-  await db.collection('users').doc(uid).update({ emailVerificado: true });
+  await userRef.update({ emailVerificado: true });
 
   return { ok: true };
 });

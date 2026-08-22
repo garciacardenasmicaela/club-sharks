@@ -1,0 +1,27 @@
+import { mensajeDeError } from './firebase-errors';
+
+describe('mensajeDeError', () => {
+  it('traduce códigos conocidos de Firebase', () => {
+    expect(mensajeDeError({ code: 'auth/email-already-in-use' })).toBe(
+      'Ese correo ya tiene una cuenta en el club.',
+    );
+    expect(mensajeDeError({ code: 'auth/wrong-password' })).toBe('La contraseña no es correcta.');
+  });
+
+  it('usa el mensaje del error de las Cloud Functions (HttpsError) cuando el código no está mapeado', () => {
+    // Los errores reales del SDK de Functions son instancias de Error con .code y .message.
+    const error = Object.assign(new Error('Código incorrecto.'), {
+      code: 'functions/invalid-argument',
+    });
+    expect(mensajeDeError(error)).toBe('Código incorrecto.');
+  });
+
+  it('cae al mensaje del Error si no tiene code', () => {
+    expect(mensajeDeError(new Error('algo específico falló'))).toBe('algo específico falló');
+  });
+
+  it('da un mensaje genérico si no reconoce nada', () => {
+    expect(mensajeDeError('cualquier cosa')).toBe('Ocurrió un error inesperado. Probá de nuevo.');
+    expect(mensajeDeError(null)).toBe('Ocurrió un error inesperado. Probá de nuevo.');
+  });
+});
