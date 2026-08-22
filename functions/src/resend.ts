@@ -4,7 +4,7 @@ import { Resend } from 'resend';
 export const RESEND_API_KEY = defineSecret('RESEND_API_KEY');
 
 /** Remitente de todos los correos del club. Configurable sin tocar código. */
-export const REMITENTE = process.env['CLUB_SHARKS_REMITENTE'] || 'Club Sharks <onboarding@resend.dev>';
+export const REMITENTE = process.env['CLUB_SHARKS_REMITENTE'] || 'Club Sharks <club@clubsharks.com.ar>';
 
 let cliente: Resend | null = null;
 
