@@ -1,0 +1,444 @@
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { TIERS } from '../../../core/config/club-rules';
+import { Campaign } from '../../../core/models/notification.model';
+import { TierId } from '../../../core/models/user.model';
+import { AuthService } from '../../../core/services/auth.service';
+import { NotificationService } from '../../../core/services/notification.service';
+import { SettingsService } from '../../../core/services/settings.service';
+import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
+import { ADMIN_LINKS } from '../admin-nav';
+
+@Component({
+  selector: 'app-comunicacion',
+  imports: [DatePipe, ReactiveFormsModule, SubNavComponent],
+  styleUrl: './comunicacion.component.scss',
+  template: `
+    <section class="page">
+      <app-sub-nav [links]="links" />
+
+      <h1>Comunicación</h1>
+      <p class="lead">Lema del club, envíos masivos y saludos de cumpleaños.</p>
+
+      <p class="alert info">
+        Los cumpleaños se acreditan solos todos los días. El botón de abajo sirve para forzar la
+        corrida del día si hace falta.
+      </p>
+
+      @if (error()) {
+        <p class="alert error">{{ error() }}</p>
+      }
+      @if (aviso()) {
+        <p class="alert ok">{{ aviso() }}</p>
+      }
+
+      @if (cargando()) {
+        <p class="empty"><span class="spinner" aria-hidden="true"></span> Cargando…</p>
+      } @else {
+      <div class="grid columnas">
+        <article class="card">
+          <h2>Lema del club</h2>
+          <p class="muted">
+            Se muestra en el panel de todos los socios. Si lo dejás vacío, aparece el mensaje
+            predeterminado.
+          </p>
+
+          <form [formGroup]="lemaForm" (ngSubmit)="guardarLema()">
+            <div class="field">
+              <label for="lema">Mensaje</label>
+              <input id="lema" formControlName="lema" placeholder="Bienvenido al Club Sharks." />
+            </div>
+            <button class="btn" type="submit" [disabled]="lemaForm.invalid || guardandoLema()">
+              @if (guardandoLema()) {
+                <span class="spinner" aria-hidden="true"></span>
+              }
+              {{ guardandoLema() ? 'Guardando…' : 'Guardar lema' }}
+            </button>
+          </form>
+        </article>
+
+        <article class="card">
+          <h2>Cumpleaños</h2>
+          <p class="muted">
+            Los puntos de regalo se acreditan solos todos los días. Ajustá acá cuántos son, o
+            forzá la corrida de hoy si hace falta.
+          </p>
+
+          <form [formGroup]="cumpleanosForm" (ngSubmit)="guardarPuntosCumpleanos()">
+            <div class="field">
+              <label for="puntosCumpleanos">Puntos de regalo por cumpleaños</label>
+              <input id="puntosCumpleanos" type="number" formControlName="puntosCumpleanos" min="0" />
+              @if (invalido(cumpleanosForm, 'puntosCumpleanos')) {
+                <span class="error">Ingresá un número de puntos, 0 o más.</span>
+              }
+            </div>
+            <button
+              class="btn ghost"
+              type="submit"
+              [disabled]="cumpleanosForm.invalid || guardandoPuntosCumpleanos()"
+            >
+              @if (guardandoPuntosCumpleanos()) {
+                <span class="spinner" aria-hidden="true"></span>
+              }
+              {{ guardandoPuntosCumpleanos() ? 'Guardando…' : 'Guardar puntos' }}
+            </button>
+          </form>
+
+          <button
+            class="btn"
+            type="button"
+            [disabled]="corriendoCumples()"
+            (click)="correrCumples()"
+          >
+            @if (corriendoCumples()) {
+              <span class="spinner" aria-hidden="true"></span>
+            }
+            {{ corriendoCumples() ? 'Procesando…' : 'Ejecutar corrida de hoy' }}
+          </button>
+
+          @if (resultadoCumples(); as r) {
+            <p class="alert ok resultado">
+              {{ r }}
+            </p>
+          }
+        </article>
+
+        <article class="card ancha">
+          <h2>Envío masivo</h2>
+
+          <form [formGroup]="campanaForm" (ngSubmit)="enviarCampana()">
+            <div class="field">
+              <label for="asunto">Asunto</label>
+              <input id="asunto" formControlName="asunto" />
+              @if (invalido(campanaForm, 'asunto')) {
+                <span class="error">Ingresá el asunto del correo.</span>
+              }
+            </div>
+
+            <div class="field">
+              <label for="cuerpo">Mensaje</label>
+              <textarea id="cuerpo" formControlName="cuerpo"></textarea>
+              @if (invalido(campanaForm, 'cuerpo')) {
+                <span class="error">Ingresá el mensaje que van a recibir los socios.</span>
+              }
+            </div>
+
+            <fieldset class="destinos">
+              <legend>Niveles destinatarios</legend>
+              <p class="muted">Sin marcar ninguno, va a todos los socios verificados.</p>
+              @for (tier of tiers; track tier.id) {
+                <label class="check">
+                  <input
+                    type="checkbox"
+                    [checked]="destinos().includes(tier.id)"
+                    (change)="alternarDestino(tier.id)"
+                  />
+                  {{ tier.nombre }}
+                </label>
+              }
+            </fieldset>
+
+            <div class="row">
+              <button class="btn" type="submit" [disabled]="campanaForm.invalid || enviando() || guardandoBorrador()">
+                @if (enviando()) {
+                  <span class="spinner" aria-hidden="true"></span>
+                }
+                {{ enviando() ? 'Enviando…' : 'Enviar campaña' }}
+              </button>
+              <button
+                class="btn ghost"
+                type="button"
+                [disabled]="campanaForm.invalid || enviando() || guardandoBorrador()"
+                (click)="guardarBorrador()"
+              >
+                @if (guardandoBorrador()) {
+                  <span class="spinner" aria-hidden="true"></span>
+                }
+                {{ guardandoBorrador() ? 'Guardando…' : 'Guardar borrador' }}
+              </button>
+            </div>
+          </form>
+        </article>
+
+        <article class="card ancha">
+          <div class="spread encabezado-campanas">
+            <h2>Campañas</h2>
+            @if (seleccionadas().size > 0) {
+              <button class="btn danger sm" type="button" [disabled]="borrandoCampanas()" (click)="borrarSeleccionadas()">
+                @if (borrandoCampanas()) {
+                  <span class="spinner" aria-hidden="true"></span>
+                }
+                Borrar {{ seleccionadas().size }} seleccionada{{ seleccionadas().size === 1 ? '' : 's' }}
+              </button>
+            }
+          </div>
+
+          @if (campanas().length === 0) {
+            <p class="empty">Todavía no hay campañas.</p>
+          } @else {
+            <div class="table-wrap acotado">
+              <table>
+                <thead>
+                  <tr>
+                    <th class="check-col">
+                      <input
+                        type="checkbox"
+                        [checked]="todasSeleccionadas()"
+                        (change)="alternarTodas($event)"
+                        aria-label="Seleccionar todas las campañas"
+                      />
+                    </th>
+                    <th>Asunto</th>
+                    <th>Destino</th>
+                    <th>Estado</th>
+                    <th class="derecha">Destinatarios</th>
+                    <th>Fecha</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (campana of campanas(); track campana.id) {
+                    <tr>
+                      <td class="check-col">
+                        <input
+                          type="checkbox"
+                          [checked]="seleccionadas().has(campana.id)"
+                          (change)="alternarSeleccion(campana.id)"
+                          [attr.aria-label]="'Seleccionar campaña ' + campana.asunto"
+                        />
+                      </td>
+                      <td>{{ campana.asunto }}</td>
+                      <td>{{ campana.tiersDestino.length ? campana.tiersDestino.join(', ') : 'Todos' }}</td>
+                      <td>
+                        <span class="badge" [class.ok]="campana.estado === 'enviada'">
+                          {{ campana.estado }}
+                        </span>
+                      </td>
+                      <td class="derecha">{{ campana.destinatarios }}</td>
+                      <td>{{ (campana.enviadaEn ?? campana.creadaEn) | date: 'dd/MM/yyyy HH:mm' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </article>
+      </div>
+      }
+    </section>
+  `,
+})
+export class ComunicacionComponent {
+  private readonly fb = inject(FormBuilder);
+  private readonly settings = inject(SettingsService);
+  private readonly notifications = inject(NotificationService);
+  private readonly auth = inject(AuthService);
+
+  readonly links = ADMIN_LINKS;
+  readonly tiers = TIERS;
+
+  readonly cargando = signal(true);
+  readonly error = signal('');
+  readonly aviso = signal('');
+  readonly guardandoLema = signal(false);
+  readonly guardandoPuntosCumpleanos = signal(false);
+  readonly enviando = signal(false);
+  readonly guardandoBorrador = signal(false);
+  readonly corriendoCumples = signal(false);
+  readonly resultadoCumples = signal('');
+  readonly campanas = signal<Campaign[]>([]);
+  readonly destinos = signal<TierId[]>([]);
+  readonly seleccionadas = signal<Set<string>>(new Set());
+  readonly borrandoCampanas = signal(false);
+
+  readonly lemaForm = this.fb.nonNullable.group({
+    lema: [''],
+  });
+
+  readonly cumpleanosForm = this.fb.nonNullable.group({
+    puntosCumpleanos: [1000, [Validators.required, Validators.min(0)]],
+  });
+
+  readonly campanaForm = this.fb.nonNullable.group({
+    asunto: ['', Validators.required],
+    cuerpo: ['', Validators.required],
+  });
+
+  constructor() {
+    this.cargar();
+  }
+
+  private async cargar(): Promise<void> {
+    this.cargando.set(true);
+    try {
+      const settings = await this.settings.cargar();
+      this.lemaForm.setValue({ lema: settings.lema });
+      this.cumpleanosForm.setValue({ puntosCumpleanos: settings.puntosCumpleanos });
+      this.campanas.set(await this.notifications.listarCampanas());
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.cargando.set(false);
+    }
+  }
+
+  invalido(form: { get(campo: string): AbstractControl | null }, campo: string): boolean {
+    const control = form.get(campo);
+    return !!control && control.invalid && control.touched;
+  }
+
+  alternarDestino(tier: TierId): void {
+    this.destinos.update((actuales) =>
+      actuales.includes(tier) ? actuales.filter((t) => t !== tier) : [...actuales, tier],
+    );
+  }
+
+  readonly todasSeleccionadas = computed(
+    () => this.campanas().length > 0 && this.seleccionadas().size === this.campanas().length,
+  );
+
+  alternarSeleccion(id: string): void {
+    this.seleccionadas.update((actuales) => {
+      const nuevo = new Set(actuales);
+      nuevo.has(id) ? nuevo.delete(id) : nuevo.add(id);
+      return nuevo;
+    });
+  }
+
+  alternarTodas(evento: Event): void {
+    const marcar = (evento.target as HTMLInputElement).checked;
+    this.seleccionadas.set(marcar ? new Set(this.campanas().map((c) => c.id)) : new Set());
+  }
+
+  async borrarSeleccionadas(): Promise<void> {
+    const ids = [...this.seleccionadas()];
+    if (ids.length === 0 || this.borrandoCampanas()) return;
+
+    if (
+      !confirm(
+        `¿Borrar ${ids.length} campaña${ids.length === 1 ? '' : 's'} para siempre? Esta acción no se puede deshacer.`,
+      )
+    ) {
+      return;
+    }
+
+    this.borrandoCampanas.set(true);
+    this.error.set('');
+    this.aviso.set('');
+
+    try {
+      await this.notifications.eliminarCampanas(ids);
+      this.campanas.update((actuales) => actuales.filter((c) => !ids.includes(c.id)));
+      this.seleccionadas.set(new Set());
+      this.aviso.set(`${ids.length} campaña${ids.length === 1 ? '' : 's'} borrada${ids.length === 1 ? '' : 's'}.`);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.borrandoCampanas.set(false);
+    }
+  }
+
+  async guardarLema(): Promise<void> {
+    this.lemaForm.markAllAsTouched();
+    if (this.lemaForm.invalid || this.guardandoLema()) return;
+
+    this.guardandoLema.set(true);
+    this.error.set('');
+    this.aviso.set('');
+
+    try {
+      const { lema } = this.lemaForm.getRawValue();
+      await this.settings.guardar({ lema });
+      this.aviso.set('Lema guardado.');
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.guardandoLema.set(false);
+    }
+  }
+
+  async guardarPuntosCumpleanos(): Promise<void> {
+    this.cumpleanosForm.markAllAsTouched();
+    if (this.cumpleanosForm.invalid || this.guardandoPuntosCumpleanos()) return;
+
+    this.guardandoPuntosCumpleanos.set(true);
+    this.error.set('');
+    this.aviso.set('');
+
+    try {
+      const { puntosCumpleanos } = this.cumpleanosForm.getRawValue();
+      await this.settings.guardar({ puntosCumpleanos: Number(puntosCumpleanos) });
+      this.aviso.set('Puntos de cumpleaños guardados.');
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.guardandoPuntosCumpleanos.set(false);
+    }
+  }
+
+  async enviarCampana(): Promise<void> {
+    this.campanaForm.markAllAsTouched();
+    if (this.campanaForm.invalid || this.enviando() || this.guardandoBorrador()) return;
+
+    this.enviando.set(true);
+    this.error.set('');
+    this.aviso.set('');
+
+    try {
+      const { destinatarios } = await this.notifications.enviar({
+        ...this.campanaForm.getRawValue(),
+        tiersDestino: this.destinos(),
+      });
+      this.aviso.set(`Campaña enviada a ${destinatarios} socios.`);
+      this.campanaForm.reset();
+      this.destinos.set([]);
+      this.campanas.set(await this.notifications.listarCampanas());
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.enviando.set(false);
+    }
+  }
+
+  async guardarBorrador(): Promise<void> {
+    this.campanaForm.markAllAsTouched();
+    if (this.campanaForm.invalid || this.guardandoBorrador() || this.enviando()) return;
+
+    this.guardandoBorrador.set(true);
+    this.error.set('');
+    this.aviso.set('');
+
+    try {
+      await this.notifications.guardarBorrador({
+        ...this.campanaForm.getRawValue(),
+        tiersDestino: this.destinos(),
+      });
+      this.aviso.set('Borrador guardado.');
+      this.campanas.set(await this.notifications.listarCampanas());
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.guardandoBorrador.set(false);
+    }
+  }
+
+  async correrCumples(): Promise<void> {
+    this.corriendoCumples.set(true);
+    this.error.set('');
+    this.resultadoCumples.set('');
+
+    try {
+      const corrida = await this.notifications.correrCumpleanos(this.auth.appUser()!.uid);
+      this.resultadoCumples.set(
+        corrida.socios.length === 0
+          ? 'Hoy no cumple años ningún socio.'
+          : `${corrida.socios.length} socios recibieron ${corrida.puntosPorSocio} puntos de regalo.`,
+      );
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.corriendoCumples.set(false);
+    }
+  }
+}

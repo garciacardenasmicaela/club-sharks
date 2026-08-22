@@ -1,0 +1,53 @@
+.saldo {
+  margin: 0;
+  text-align: right;
+
+  strong {
+    display: block;
+    font-size: 1.75rem;
+    line-height: 1.1;
+  }
+
+  span {
+    font-size: 0.8rem;
+  }
+}
+
+.emitido {
+  p {
+    margin: 0.4rem 0;
+  }
+
+  .codigo {
+    font-size: 1.6rem;
+    font-weight: 700;
+  }
+}
+
+.premio {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+
+  h2 {
+    margin: 0;
+  }
+
+  .descripcion {
+    flex: 1;
+    font-size: 0.87rem;
+    margin: 0;
+  }
+
+  .costo {
+    font-size: 1.25rem;
+  }
+
+  .stock {
+    font-size: 0.78rem;
+  }
+
+  .btn {
+    margin-top: 0.5rem;
+  }
+}

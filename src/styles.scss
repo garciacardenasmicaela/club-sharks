@@ -1,1 +1,54 @@
-/* You can add global styles to this file, and also import other style files */
+:root { --navy:#061a2e; --blue:#12517f; --aqua:#16bdd2; --pale:#83e7ef; --white:#fff; --ink:#163142; --muted:#476170; --surface:#f4f9fa; --danger:#b42318; --ok:#15803d; --line:#dbe7ea; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color:var(--ink); background:var(--surface); }
+* { box-sizing: border-box; } body { margin:0; min-width:320px; } button,input,select,textarea { font:inherit; } a { color:inherit; } :focus-visible { outline:3px solid var(--aqua); outline-offset:3px; }
+
+/* Utilidades compartidas por las pantallas. Provisorias: cuando llegue el diseño de
+   Figma se reemplazan acá y los componentes no se tocan. */
+.page { margin:0 auto; max-width:72rem; padding:clamp(1.25rem,4vw,2.5rem); }
+.page h1 { margin:0 0 .35rem; font-size:clamp(1.5rem,3vw,2rem); }
+.page > p.lead { color:var(--muted); margin:0 0 1.75rem; }
+
+.card { background:var(--white); border:1px solid var(--line); border-radius:.9rem; padding:1.25rem; }
+.card h2 { font-size:1.05rem; margin:0 0 .9rem; }
+.grid { display:grid; gap:1rem; }
+.grid.cols { grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); }
+.row { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; }
+.spread { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; }
+
+.field { display:flex; flex-direction:column; gap:.35rem; margin-bottom:.85rem; }
+.field label { font-size:.82rem; font-weight:600; color:var(--muted); }
+.field input, .field select, .field textarea { background:var(--white); border:1px solid var(--line); border-radius:.55rem; padding:.6rem .7rem; width:100%; }
+.field textarea { min-height:7rem; resize:vertical; }
+.field .error { color:var(--danger); font-size:.78rem; }
+
+.btn { background:var(--navy); border:1px solid transparent; border-radius:99px; color:var(--white); cursor:pointer; font-weight:700; padding:.6rem 1.15rem; text-decoration:none; display:inline-block; }
+.btn:hover:not(:disabled) { background:var(--blue); }
+.btn:disabled { cursor:not-allowed; opacity:.5; }
+.btn.ghost { background:transparent; border-color:var(--line); color:var(--ink); }
+.btn.ghost:hover:not(:disabled) { background:var(--surface); }
+.btn.danger { background:var(--danger); }
+.btn.sm { font-size:.82rem; padding:.35rem .8rem; }
+
+.spinner { animation:girar .6s linear infinite; border:2px solid currentColor; border-radius:50%; border-right-color:transparent; display:inline-block; height:1em; margin-right:.5em; vertical-align:-.15em; width:1em; }
+@keyframes girar { to { transform:rotate(360deg); } }
+
+.badge { border-radius:99px; display:inline-block; font-size:.72rem; font-weight:700; letter-spacing:.04em; padding:.2rem .6rem; text-transform:uppercase; }
+.badge.cobre { background:#f0e0d2; color:#7a4a1d; }
+.badge.silver { background:#e3e8ec; color:#43535e; }
+.badge.gold { background:#f8e6bb; color:#7a5b12; }
+.badge.elite { background:var(--navy); color:var(--pale); }
+.badge.ok { background:#dcfce7; color:var(--ok); }
+.badge.warn { background:#fde8e6; color:var(--danger); }
+
+.alert { border-radius:.6rem; font-size:.9rem; margin-bottom:1rem; padding:.7rem .9rem; }
+.alert.error { background:#fde8e6; color:var(--danger); }
+.alert.ok { background:#dcfce7; color:var(--ok); }
+.alert.info { background:#e2f5f8; color:var(--blue); }
+
+table { border-collapse:collapse; width:100%; }
+th, td { border-bottom:1px solid var(--line); padding:.6rem .5rem; text-align:left; font-size:.9rem; }
+th { color:var(--muted); font-size:.76rem; letter-spacing:.04em; text-transform:uppercase; }
+.table-wrap { overflow-x:auto; }
+
+.muted { color:var(--muted); }
+.mono { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing:.06em; }
+.empty { color:var(--muted); padding:1.5rem 0; text-align:center; }

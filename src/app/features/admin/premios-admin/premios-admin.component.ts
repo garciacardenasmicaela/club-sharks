@@ -1,0 +1,276 @@
+import { DecimalPipe } from '@angular/common';
+import { Component, inject, signal } from '@angular/core';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Reward } from '../../../core/models/reward.model';
+import { RewardService } from '../../../core/services/reward.service';
+import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
+import { ADMIN_LINKS } from '../admin-nav';
+
+/**
+ * Catálogo de premios.
+ *
+ * Los costos en puntos se cargan acá, así el dueño los ajusta sin que haya que tocar el
+ * código ni volver a desplegar.
+ */
+@Component({
+  selector: 'app-premios-admin',
+  imports: [DecimalPipe, ReactiveFormsModule, SubNavComponent],
+  styleUrl: './premios-admin.component.scss',
+  template: `
+    <section class="page">
+      <app-sub-nav [links]="links" />
+
+      <h1>Premios</h1>
+      <p class="lead">Definí qué se puede canjear y cuántos puntos cuesta.</p>
+
+      @if (error()) {
+        <p class="alert error">{{ error() }}</p>
+      }
+
+      <div class="grid columnas">
+        <article class="card">
+          <h2>{{ editandoId() ? 'Editar premio' : 'Nuevo premio' }}</h2>
+
+          <form [formGroup]="form" (ngSubmit)="guardar()">
+            <div class="field">
+              <label for="nombre">Nombre</label>
+              <input id="nombre" formControlName="nombre" placeholder="Gorra de la marca" />
+              @if (invalido('nombre')) {
+                <span class="error">Ingresá el nombre del premio.</span>
+              }
+            </div>
+
+            <div class="field">
+              <label for="descripcion">Descripción</label>
+              <textarea id="descripcion" formControlName="descripcion"></textarea>
+            </div>
+
+            <div class="field">
+              <label for="costoPuntos">Costo en puntos</label>
+              <input id="costoPuntos" type="number" formControlName="costoPuntos" min="1" />
+              @if (invalido('costoPuntos')) {
+                <span class="error">Ingresá un costo de al menos 1 punto.</span>
+              }
+            </div>
+
+            <div class="field">
+              <label for="stock">Stock (vacío = ilimitado)</label>
+              <input id="stock" type="number" formControlName="stock" min="0" />
+            </div>
+
+            <div class="field">
+              <label for="orden">Orden en el catálogo</label>
+              <input id="orden" type="number" formControlName="orden" min="0" />
+              @if (invalido('orden')) {
+                <span class="error">Ingresá un número de orden.</span>
+              }
+            </div>
+
+            <label class="check">
+              <input type="checkbox" formControlName="activo" />
+              Visible para los socios
+            </label>
+
+            <div class="row">
+              <button class="btn" type="submit" [disabled]="form.invalid || guardando()">
+                @if (guardando()) {
+                  <span class="spinner" aria-hidden="true"></span>
+                }
+                {{ guardando() ? 'Guardando…' : editandoId() ? 'Guardar cambios' : 'Crear premio' }}
+              </button>
+              @if (editandoId()) {
+                <button class="btn ghost" type="button" [disabled]="guardando()" (click)="cancelar()">Cancelar</button>
+              }
+            </div>
+          </form>
+        </article>
+
+        <article class="card">
+          <h2>Catálogo</h2>
+
+          @if (cargando()) {
+            <p class="empty"><span class="spinner" aria-hidden="true"></span> Cargando…</p>
+          } @else if (premios().length === 0) {
+            <div class="empty">
+              <p>Todavía no cargaste premios.</p>
+              <button class="btn ghost" type="button" [disabled]="sembrando()" (click)="sembrar()">
+                @if (sembrando()) {
+                  <span class="spinner" aria-hidden="true"></span>
+                }
+                {{ sembrando() ? 'Cargando…' : 'Cargar catálogo de ejemplo' }}
+              </button>
+            </div>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Premio</th>
+                    <th class="derecha">Puntos</th>
+                    <th>Stock</th>
+                    <th>Estado</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (premio of premios(); track premio.id) {
+                    <tr>
+                      <td>
+                        <strong>{{ premio.nombre }}</strong>
+                        <br /><span class="muted detalle">{{ premio.descripcion }}</span>
+                      </td>
+                      <td class="derecha">{{ premio.costoPuntos | number: '1.0-0' }}</td>
+                      <td>{{ premio.stock === null ? 'Ilimitado' : premio.stock }}</td>
+                      <td>
+                        <span class="badge" [class.ok]="premio.activo" [class.warn]="!premio.activo">
+                          {{ premio.activo ? 'Activo' : 'Oculto' }}
+                        </span>
+                      </td>
+                      <td class="acciones">
+                        <button class="btn ghost sm" type="button" [disabled]="eliminandoId() === premio.id" (click)="editar(premio)">
+                          Editar
+                        </button>
+                        <button class="btn danger sm" type="button" [disabled]="eliminandoId() === premio.id" (click)="eliminar(premio)">
+                          @if (eliminandoId() === premio.id) {
+                            <span class="spinner" aria-hidden="true"></span>
+                          }
+                          Borrar
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </article>
+      </div>
+    </section>
+  `,
+})
+export class PremiosAdminComponent {
+  private readonly fb = inject(FormBuilder);
+  private readonly rewards = inject(RewardService);
+
+  readonly links = ADMIN_LINKS;
+  readonly premios = signal<Reward[]>([]);
+  readonly cargando = signal(true);
+  readonly guardando = signal(false);
+  readonly sembrando = signal(false);
+  readonly eliminandoId = signal<string | null>(null);
+  readonly error = signal('');
+  readonly editandoId = signal<string | null>(null);
+
+  readonly form = this.fb.nonNullable.group({
+    nombre: ['', Validators.required],
+    descripcion: [''],
+    costoPuntos: [1000, [Validators.required, Validators.min(1)]],
+    stock: [null as number | null],
+    orden: [0, Validators.required],
+    activo: [true],
+  });
+
+  constructor() {
+    this.cargar();
+  }
+
+  private async cargar(): Promise<void> {
+    this.cargando.set(true);
+    try {
+      this.premios.set(await this.rewards.listar());
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.cargando.set(false);
+    }
+  }
+
+  invalido(campo: string): boolean {
+    const control: AbstractControl | null = this.form.get(campo);
+    return !!control && control.invalid && control.touched;
+  }
+
+  editar(premio: Reward): void {
+    this.editandoId.set(premio.id);
+    this.form.setValue({
+      nombre: premio.nombre,
+      descripcion: premio.descripcion,
+      costoPuntos: premio.costoPuntos,
+      stock: premio.stock,
+      orden: premio.orden,
+      activo: premio.activo,
+    });
+  }
+
+  cancelar(): void {
+    this.editandoId.set(null);
+    this.form.reset({ costoPuntos: 1000, orden: this.premios().length, activo: true, stock: null });
+  }
+
+  async guardar(): Promise<void> {
+    this.form.markAllAsTouched();
+    if (this.form.invalid || this.guardando()) return;
+
+    this.guardando.set(true);
+    this.error.set('');
+
+    try {
+      const valores = this.form.getRawValue();
+      const datos = {
+        ...valores,
+        // El input vacío llega como cadena o null; ambos significan stock ilimitado.
+        stock: valores.stock === null || (valores.stock as unknown) === '' ? null : Number(valores.stock),
+        costoPuntos: Number(valores.costoPuntos),
+        orden: Number(valores.orden),
+      };
+
+      const id = this.editandoId();
+      if (id) {
+        await this.rewards.actualizar(id, datos);
+      } else {
+        await this.rewards.crear(datos);
+      }
+
+      this.cancelar();
+      await this.cargar();
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  /** Carga los premios de ejemplo del pliego, para no arrancar con el catálogo vacío. */
+  async sembrar(): Promise<void> {
+    if (this.sembrando()) return;
+    this.sembrando.set(true);
+    this.error.set('');
+
+    try {
+      await this.rewards.sembrarSugeridos();
+      await this.cargar();
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.sembrando.set(false);
+    }
+  }
+
+  async eliminar(premio: Reward): Promise<void> {
+    if (!confirm(`¿Borrar "${premio.nombre}" del catálogo?`)) return;
+    if (this.eliminandoId()) return;
+
+    this.eliminandoId.set(premio.id);
+    this.error.set('');
+    try {
+      await this.rewards.eliminar(premio.id);
+      if (this.editandoId() === premio.id) this.cancelar();
+      await this.cargar();
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.eliminandoId.set(null);
+    }
+  }
+}

@@ -1,3 +1,129 @@
 import { Routes } from '@angular/router';
+import { adminGuard } from './core/guards/admin.guard';
+import { authGuard } from './core/guards/auth.guard';
 
-export const routes: Routes = [];
+export const routes: Routes = [
+  {
+    path: '',
+    loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent),
+  },
+  {
+    path: 'registro',
+    loadComponent: () =>
+      import('./features/auth/registro/registro.component').then((m) => m.RegistroComponent),
+  },
+  {
+    path: 'ingresar',
+    loadComponent: () =>
+      import('./features/auth/ingresar/ingresar.component').then((m) => m.IngresarComponent),
+  },
+  {
+    path: 'verificar',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/auth/verificar/verificar.component').then((m) => m.VerificarComponent),
+  },
+
+  {
+    path: 'socio',
+    canActivate: [authGuard],
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/socio/panel/panel.component').then((m) => m.PanelComponent),
+      },
+      {
+        path: 'premios',
+        loadComponent: () =>
+          import('./features/socio/premios/premios.component').then((m) => m.PremiosComponent),
+      },
+      {
+        path: 'cupones',
+        loadComponent: () =>
+          import('./features/socio/cupones/cupones.component').then((m) => m.CuponesComponent),
+      },
+      {
+        path: 'movimientos',
+        loadComponent: () =>
+          import('./features/socio/movimientos/movimientos.component').then(
+            (m) => m.MovimientosComponent,
+          ),
+      },
+      {
+        path: 'carnet',
+        loadComponent: () =>
+          import('./features/socio/carnet/carnet.component').then((m) => m.CarnetComponent),
+      },
+      {
+        path: 'comercios',
+        loadComponent: () =>
+          import('./features/socio/comercios/comercios.component').then(
+            (m) => m.ComerciosComponent,
+          ),
+      },
+    ],
+  },
+
+  {
+    path: 'admin',
+    canActivate: [adminGuard],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'operaciones' },
+      {
+        path: 'operaciones',
+        loadComponent: () =>
+          import('./features/admin/operaciones/operaciones.component').then(
+            (m) => m.OperacionesComponent,
+          ),
+      },
+      {
+        path: 'socios',
+        loadComponent: () =>
+          import('./features/admin/socios/socios.component').then((m) => m.SociosComponent),
+      },
+      {
+        path: 'premios',
+        loadComponent: () =>
+          import('./features/admin/premios-admin/premios-admin.component').then(
+            (m) => m.PremiosAdminComponent,
+          ),
+      },
+      {
+        path: 'comercios',
+        loadComponent: () =>
+          import('./features/admin/comercios-admin/comercios-admin.component').then(
+            (m) => m.ComerciosAdminComponent,
+          ),
+      },
+      {
+        path: 'comunicacion',
+        loadComponent: () =>
+          import('./features/admin/comunicacion/comunicacion.component').then(
+            (m) => m.ComunicacionComponent,
+          ),
+      },
+      {
+        path: 'dashboard',
+        loadComponent: () =>
+          import('./features/admin/dashboard/dashboard.component').then(
+            (m) => m.DashboardAdminComponent,
+          ),
+      },
+      {
+        path: 'metricas',
+        loadComponent: () =>
+          import('./features/admin/metricas/metricas.component').then((m) => m.MetricasComponent),
+      },
+      {
+        path: 'historial',
+        loadComponent: () =>
+          import('./features/admin/historial/historial.component').then(
+            (m) => m.HistorialComponent,
+          ),
+      },
+    ],
+  },
+
+  { path: '**', redirectTo: '' },
+];

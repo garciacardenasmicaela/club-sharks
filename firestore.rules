@@ -1,0 +1,108 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logueado() {
+      return request.auth != null;
+    }
+
+    function esAdmin() {
+      return logueado()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function esDueno(uid) {
+      return logueado() && request.auth.uid == uid;
+    }
+
+    // Fichas de socios.
+    match /users/{uid} {
+      allow read: if esDueno(uid) || esAdmin();
+
+      // Auto-registro: el rol arranca siempre en socio y los contadores en cero, para que
+      // nadie se cree una cuenta de admin o con puntos regalados.
+      allow create: if esDueno(uid)
+        && request.resource.data.role == 'socio'
+        && request.resource.data.puntosDisponibles == 0
+        && request.resource.data.puntosVigentes == 0
+        && request.resource.data.puntosHistoricos == 0;
+
+      // El canje (puntosDisponibles) y la verificación (emailVerificado) los escriben las
+      // Cloud Functions con el SDK de admin, que no pasa por estas reglas. Del lado del
+      // cliente, el socio no tiene ningún campo propio para tocar.
+      allow update: if esAdmin();
+
+      allow delete: if esAdmin();
+    }
+
+    // Reserva de DNI. El id del documento es el DNI, y eso es lo que impide duplicados.
+    match /dniIndex/{dni} {
+      allow get: if logueado();
+      allow list: if esAdmin();
+      allow create: if logueado() && request.resource.data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if esAdmin();
+    }
+
+    // Movimientos de puntos: es el libro contable, así que no se edita ni se borra.
+    // El canje ahora lo crea la Cloud Function `canjearPremio` con el SDK de admin, así
+    // que del cliente solo puede escribir un admin (ajustes manuales desde el panel).
+    match /transactions/{id} {
+      allow read: if esAdmin() || (logueado() && resource.data.uid == request.auth.uid);
+      allow create: if esAdmin();
+      allow update, delete: if false;
+    }
+
+    // El canje se emite server-side (canjearPremio); del cliente nadie crea cupones.
+    match /coupons/{codigo} {
+      allow read: if esAdmin() || (logueado() && resource.data.uid == request.auth.uid);
+      allow create: if false;
+      // Quemar el cupón es una operación de caja.
+      allow update: if esAdmin();
+      allow delete: if false;
+    }
+
+    // Códigos de verificación de 6 dígitos: solo las Cloud Functions los tocan.
+    match /emailCodes/{uid} {
+      allow read, write: if false;
+    }
+
+    // El canje baja el stock desde `canjearPremio` (SDK de admin); del cliente solo el
+    // panel edita el catálogo.
+    match /rewards/{id} {
+      allow read: if logueado();
+      allow create, delete: if esAdmin();
+      allow update: if esAdmin();
+    }
+
+    // Comercios afiliados: mismo criterio que rewards (catálogo administrado por el panel).
+    match /comercios/{id} {
+      allow read: if logueado();
+      allow create, update, delete: if esAdmin();
+    }
+
+    // Cierres anuales: solo los escriben las Cloud Functions (cerrarAnio, sembrarHistorialEjemplo).
+    match /historialAnual/{anio} {
+      allow read: if esAdmin();
+      allow write: if false;
+    }
+
+    match /settings/{doc} {
+      allow read: if logueado();
+      allow write: if esAdmin();
+    }
+
+    match /campaigns/{id} {
+      allow read, write: if esAdmin();
+    }
+
+    match /birthdayRuns/{fecha} {
+      allow read, write: if esAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

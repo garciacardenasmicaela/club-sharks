@@ -1,0 +1,13 @@
+.selector-nivel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.vista-previa {
+  background: var(--surface);
+  border: 1px dashed var(--line);
+  border-radius: 1rem;
+  padding: 1.5rem;
+}

@@ -1,0 +1,319 @@
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { TIERS, tierDef } from '../../../core/config/club-rules';
+import { AppUser, TierId, nombreCompleto } from '../../../core/models/user.model';
+import { AuthService } from '../../../core/services/auth.service';
+import { PointsService } from '../../../core/services/points.service';
+import { UserService } from '../../../core/services/user.service';
+import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
+import { ADMIN_LINKS } from '../admin-nav';
+
+@Component({
+  selector: 'app-socios',
+  imports: [DatePipe, DecimalPipe, FormsModule, SubNavComponent],
+  styleUrl: './socios.component.scss',
+  template: `
+    <section class="page">
+      <app-sub-nav [links]="links" />
+
+      <h1>Socios</h1>
+      <p class="lead">{{ socios().length }} socios registrados.</p>
+
+      @if (error()) {
+        <p class="alert error">{{ error() }}</p>
+      }
+      @if (aviso()) {
+        <p class="alert ok">{{ aviso() }}</p>
+      }
+
+      <div class="card filtros">
+        <div class="field sin-margen">
+          <label for="filtro">Buscar por nombre, DNI o correo</label>
+          <input id="filtro" [(ngModel)]="filtro" placeholder="Escribí para filtrar" />
+        </div>
+        <div class="field sin-margen">
+          <label for="tier">Nivel</label>
+          <select id="tier" [(ngModel)]="tierFiltro">
+            <option value="">Todos</option>
+            @for (tier of tiers; track tier.id) {
+              <option [value]="tier.id">{{ tier.nombre }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      @if (cargando()) {
+        <p class="empty"><span class="spinner" aria-hidden="true"></span> Cargando socios…</p>
+      } @else if (filtrados().length === 0) {
+        <p class="empty">No hay socios que coincidan con el filtro.</p>
+      } @else {
+        <div class="table-wrap acotado card">
+          <table>
+            <thead>
+              <tr>
+                <th>Socio</th>
+                <th>Rol</th>
+                <th>DNI</th>
+                <th>Nivel</th>
+                <th class="derecha">Disponibles</th>
+                <th class="derecha">Vigentes</th>
+                <th>Última compra</th>
+                <th>Estado</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (socio of filtrados(); track socio.uid) {
+                <tr>
+                  <td>
+                    <strong>{{ nombre(socio) }}</strong>
+                    <br /><span class="muted correo">{{ socio.email }}</span>
+                  </td>
+                  <td>
+                    <span class="badge" [class.ok]="socio.role === 'admin'">
+                      {{ socio.role === 'admin' ? 'Admin' : 'Socio' }}
+                    </span>
+                  </td>
+                  <td class="mono">{{ socio.dni }}</td>
+                  <td><span class="badge" [class]="socio.tier">{{ nombreTier(socio.tier) }}</span></td>
+                  <td class="derecha">{{ socio.puntosDisponibles | number: '1.0-0' }}</td>
+                  <td class="derecha">{{ socio.puntosVigentes | number: '1.0-0' }}</td>
+                  <td>
+                    {{ socio.ultimaCompra ? (socio.ultimaCompra | date: 'dd/MM/yyyy') : '—' }}
+                  </td>
+                  <td>
+                    @if (!socio.activo) {
+                      <span class="badge warn">Inactivo</span>
+                    } @else if (socio.emailVerificado) {
+                      <span class="badge ok">Verificado</span>
+                    } @else {
+                      <span class="badge warn">Sin verificar</span>
+                    }
+                  </td>
+                  <td class="acciones">
+                    <button
+                      class="btn ghost sm"
+                      type="button"
+                      [disabled]="ocupado() === socio.uid"
+                      (click)="recalcular(socio)"
+                      title="Reaplica la regla de vigencia y reacomoda el nivel"
+                    >
+                      @if (accion() === 'recalcular' && ocupado() === socio.uid) {
+                        <span class="spinner" aria-hidden="true"></span>
+                      }
+                      Recalcular
+                    </button>
+                    <button
+                      class="btn ghost sm"
+                      type="button"
+                      [disabled]="ocupado() === socio.uid"
+                      (click)="ajustar(socio)"
+                    >
+                      @if (accion() === 'ajustar' && ocupado() === socio.uid) {
+                        <span class="spinner" aria-hidden="true"></span>
+                      }
+                      Ajustar puntos
+                    </button>
+                    <button
+                      class="btn ghost sm"
+                      type="button"
+                      [disabled]="ocupado() === socio.uid"
+                      (click)="alternarActivo(socio)"
+                    >
+                      @if (accion() === 'activar' && ocupado() === socio.uid) {
+                        <span class="spinner" aria-hidden="true"></span>
+                      }
+                      {{ socio.activo ? 'Desactivar' : 'Reactivar' }}
+                    </button>
+                    <button
+                      class="btn danger sm"
+                      type="button"
+                      [disabled]="ocupado() === socio.uid"
+                      (click)="eliminar(socio)"
+                      title="Borrar socio definitivamente"
+                      aria-label="Borrar socio definitivamente"
+                    >
+                      @if (accion() === 'eliminar' && ocupado() === socio.uid) {
+                        <span class="spinner" aria-hidden="true"></span>
+                      } @else {
+                        🗑
+                      }
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  `,
+})
+export class SociosComponent {
+  private readonly users = inject(UserService);
+  private readonly points = inject(PointsService);
+  private readonly auth = inject(AuthService);
+
+  readonly links = ADMIN_LINKS;
+  readonly tiers = TIERS;
+  readonly nombre = nombreCompleto;
+
+  readonly socios = signal<AppUser[]>([]);
+  readonly cargando = signal(true);
+  readonly error = signal('');
+  readonly aviso = signal('');
+  /** uid del socio sobre el que hay una operación en curso. */
+  readonly ocupado = signal<string | null>(null);
+  /** Cuál de las acciones de fila está en curso, para mostrar el spinner correcto. */
+  readonly accion = signal<'recalcular' | 'ajustar' | 'activar' | 'eliminar' | null>(null);
+
+  readonly filtro = signal('');
+  readonly tierFiltro = signal<TierId | ''>('');
+
+  readonly filtrados = computed(() => {
+    const texto = this.filtro().trim().toLowerCase();
+    const tier = this.tierFiltro();
+
+    return this.socios().filter((s) => {
+      if (tier && s.tier !== tier) return false;
+      if (!texto) return true;
+      return (
+        nombreCompleto(s).toLowerCase().includes(texto) ||
+        s.dni.includes(texto) ||
+        s.email.includes(texto)
+      );
+    });
+  });
+
+  constructor() {
+    this.cargar();
+  }
+
+  nombreTier(tier: TierId): string {
+    return tierDef(tier).nombre;
+  }
+
+  private async cargar(): Promise<void> {
+    this.cargando.set(true);
+    try {
+      this.socios.set(await this.users.listar({ max: 1000 }));
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.cargando.set(false);
+    }
+  }
+
+  /** Reaplica la regla de los 6 meses a un socio puntual. */
+  async recalcular(socio: AppUser): Promise<void> {
+    if (this.ocupado()) return;
+    this.ocupado.set(socio.uid);
+    this.accion.set('recalcular');
+    this.error.set('');
+    this.aviso.set('');
+
+    try {
+      const tier = await this.points.recalcularVigencia(socio.uid);
+      this.aviso.set(`${nombreCompleto(socio)} quedó en nivel ${tierDef(tier).nombre}.`);
+      await this.cargar();
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.ocupado.set(null);
+      this.accion.set(null);
+    }
+  }
+
+  async ajustar(socio: AppUser): Promise<void> {
+    const ingresado = prompt(
+      `Ajuste de puntos para ${nombreCompleto(socio)}.\nUsá un número negativo para descontar.`,
+      '0',
+    );
+    if (ingresado === null) return;
+
+    const puntos = Number(ingresado);
+    if (!Number.isInteger(puntos) || puntos === 0) {
+      this.error.set('El ajuste tiene que ser un número entero distinto de cero.');
+      return;
+    }
+
+    const motivo = prompt('Motivo del ajuste (queda en el historial del socio):') ?? '';
+    if (!motivo.trim()) {
+      this.error.set('El ajuste necesita un motivo.');
+      return;
+    }
+
+    if (this.ocupado()) return;
+    this.ocupado.set(socio.uid);
+    this.accion.set('ajustar');
+    this.error.set('');
+    this.aviso.set('');
+
+    try {
+      await this.points.ajustar(socio.uid, puntos, motivo.trim(), this.auth.appUser()!.uid);
+      this.aviso.set(`Ajuste aplicado a ${nombreCompleto(socio)}.`);
+      await this.cargar();
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.ocupado.set(null);
+      this.accion.set(null);
+    }
+  }
+
+  async alternarActivo(socio: AppUser): Promise<void> {
+    if (this.ocupado()) return;
+    this.ocupado.set(socio.uid);
+    this.accion.set('activar');
+    this.error.set('');
+    this.aviso.set('');
+
+    try {
+      await this.users.actualizar(socio.uid, { activo: !socio.activo });
+      await this.cargar();
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.ocupado.set(null);
+      this.accion.set(null);
+    }
+  }
+
+  /**
+   * Borrado definitivo: cuenta de Auth, ficha y DNI. Sus compras y cupones quedan en el
+   * historial (son el libro contable del club), solo dejan de estar atados a una cuenta
+   * viva.
+   */
+  async eliminar(socio: AppUser): Promise<void> {
+    if (this.ocupado()) return;
+    if (socio.uid === this.auth.appUser()?.uid) {
+      this.error.set('No podés borrar tu propia cuenta desde acá.');
+      return;
+    }
+    if (
+      !confirm(
+        `¿Borrar definitivamente a ${nombreCompleto(socio)}? Esto no se puede deshacer: se elimina su cuenta y su ficha del club.`,
+      )
+    ) {
+      return;
+    }
+
+    this.ocupado.set(socio.uid);
+    this.accion.set('eliminar');
+    this.error.set('');
+    this.aviso.set('');
+
+    try {
+      await this.users.eliminar(socio.uid);
+      this.socios.update((actuales) => actuales.filter((s) => s.uid !== socio.uid));
+      this.aviso.set(`${nombreCompleto(socio)} fue borrado del club.`);
+    } catch (error) {
+      this.error.set(mensajeDeError(error));
+    } finally {
+      this.ocupado.set(null);
+      this.accion.set(null);
+    }
+  }
+}

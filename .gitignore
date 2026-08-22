@@ -42,3 +42,14 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Firebase emulator logs
+firebase-debug.log
+firestore-debug.log
+pubsub-debug.log
+ui-debug.log
+*-debug.log
+.firebase/
+
+# Claude Code local settings (personal, not shared)
+.claude/settings.local.json

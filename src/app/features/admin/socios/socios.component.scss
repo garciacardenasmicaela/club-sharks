@@ -1,0 +1,48 @@
+.filtros {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 2fr 1fr;
+  margin-bottom: 1rem;
+
+  @media (max-width: 40rem) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sin-margen {
+  margin-bottom: 0;
+}
+
+.derecha {
+  text-align: right;
+}
+
+.correo {
+  font-size: 0.8rem;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+/* Dos filas de header (~2.6rem) + 10 filas de datos (~3.4rem cada una, por el nombre y el
+   correo en dos líneas): a partir de ahí se scrollea en vez de estirar la página. */
+.acotado {
+  max-height: 37rem;
+  overflow-y: auto;
+  padding: 0;
+
+  table {
+    margin: 0;
+  }
+
+  thead th {
+    background: var(--white);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}

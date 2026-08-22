@@ -1,11 +1,11 @@
 import { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 
 import { initializeApp, provideFirebaseApp } from '@angular/fire/app';
-import { getFirestore, provideFirestore } from '@angular/fire/firestore';
-import { getAuth, provideAuth } from '@angular/fire/auth';
+import { connectFirestoreEmulator, getFirestore, provideFirestore } from '@angular/fire/firestore';
+import { connectAuthEmulator, getAuth, provideAuth } from '@angular/fire/auth';
+import { connectFunctionsEmulator, getFunctions, provideFunctions } from '@angular/fire/functions';
 
 const firebaseConfig = {
   apiKey: "AIzaSyByxvKwUa4QWzsjft4vhzjZ1QuwWOYiR3I",
@@ -17,13 +17,31 @@ const firebaseConfig = {
   measurementId: "G-TNRHE4MRNK"
 };
 
+/**
+ * En true, la app habla con los emuladores locales (firebase emulators:start) en vez de
+ * con el proyecto real. Para probar sin tocar datos de producción.
+ */
+const USAR_EMULADORES = false;
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(), // <- Cambio aquí
     provideRouter(routes),
-    provideAnimationsAsync(),
     provideFirebaseApp(() => initializeApp(firebaseConfig)),
-    provideFirestore(() => getFirestore()),
-    provideAuth(() => getAuth())
+    provideFirestore(() => {
+      const firestore = getFirestore();
+      if (USAR_EMULADORES) connectFirestoreEmulator(firestore, 'localhost', 8080);
+      return firestore;
+    }),
+    provideAuth(() => {
+      const auth = getAuth();
+      if (USAR_EMULADORES) connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
+      return auth;
+    }),
+    provideFunctions(() => {
+      const functions = getFunctions();
+      if (USAR_EMULADORES) connectFunctionsEmulator(functions, 'localhost', 5001);
+      return functions;
+    }),
   ]
 };

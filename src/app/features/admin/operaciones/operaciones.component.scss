@@ -1,0 +1,59 @@
+.dos-columnas {
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  align-items: start;
+}
+
+.alta {
+  grid-column: 1 / -1;
+}
+
+.row.junto {
+  align-items: stretch;
+  flex-wrap: nowrap;
+
+  input {
+    flex: 1;
+  }
+}
+
+.ficha {
+  background: var(--surface);
+  border-radius: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0.85rem;
+
+  .saldo {
+    font-size: 0.85rem;
+    margin: 0.5rem 0 0;
+  }
+
+  .sin-verificar {
+    color: var(--danger);
+    font-weight: 600;
+  }
+}
+
+.sin-margen {
+  margin: 0;
+}
+
+.separador-o {
+  color: var(--muted);
+  font-size: 0.78rem;
+  justify-content: center;
+  margin: 0.6rem 0;
+  text-transform: uppercase;
+}
+
+.escaner {
+  margin-bottom: 1rem;
+
+  video {
+    background: var(--navy);
+    border-radius: 0.6rem;
+    display: block;
+    margin-bottom: 0.6rem;
+    max-height: 16rem;
+    width: 100%;
+  }
+}

@@ -1,0 +1,513 @@
+import { DecimalPipe } from '@angular/common';
+import { Component, ElementRef, OnDestroy, inject, signal, viewChild } from '@angular/core';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import jsQR from 'jsqr';
+import { puntosPorCompra, tierDef } from '../../../core/config/club-rules';
+import { Coupon } from '../../../core/models/coupon.model';
+import { AppUser, nombreCompleto } from '../../../core/models/user.model';
+import { AuthService } from '../../../core/services/auth.service';
+import { CouponService } from '../../../core/services/coupon.service';
+import { PointsService, ResultadoCompra } from '../../../core/services/points.service';
+import { UserService } from '../../../core/services/user.service';
+import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
+import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
+import { ADMIN_LINKS } from '../admin-nav';
+
+/**
+ * Pantalla de caja: acreditar compras, validar cupones y dar de alta socios en el momento.
+ * Es la que más se usa, así que las tres operaciones están a la vista sin navegar.
+ */
+@Component({
+  selector: 'app-operaciones',
+  imports: [DecimalPipe, ReactiveFormsModule, SubNavComponent],
+  styleUrl: './operaciones.component.scss',
+  template: `
+    <section class="page">
+      <app-sub-nav [links]="links" />
+
+      <h1>Operaciones</h1>
+      <p class="lead">Cargá compras, validá cupones y dá de alta socios en el local.</p>
+
+      <div class="grid dos-columnas">
+        <article class="card">
+          <h2>Cargar compra</h2>
+
+          <form [formGroup]="busquedaForm" (ngSubmit)="buscar()">
+            <div class="field">
+              <label for="termino">DNI o correo del socio</label>
+              <div class="row junto">
+                <input id="termino" formControlName="termino" placeholder="30123456" />
+                <button class="btn" type="submit" [disabled]="busquedaForm.invalid || buscando()">
+                  @if (buscando()) {
+                    <span class="spinner" aria-hidden="true"></span>
+                  }
+                  {{ buscando() ? 'Buscando…' : 'Buscar' }}
+                </button>
+              </div>
+              @if (invalido(busquedaForm, 'termino')) {
+                <span class="error">Ingresá un DNI o correo para buscar.</span>
+              }
+            </div>
+          </form>
+
+          <div class="row separador-o">
+            <span class="muted">o</span>
+          </div>
+
+          @if (!escaneando()) {
+            <button class="btn ghost" type="button" (click)="iniciarEscaneo()">
+              📷 Escanear carnet
+            </button>
+          } @else {
+            <div class="escaner">
+              <video #video muted playsinline></video>
+              <button class="btn ghost sm" type="button" (click)="detenerEscaneo()">Cancelar</button>
+            </div>
+          }
+
+          @if (errorEscaneo()) {
+            <p class="alert error">{{ errorEscaneo() }}</p>
+          }
+
+          @if (errorBusqueda()) {
+            <p class="alert error">{{ errorBusqueda() }}</p>
+          }
+
+          @if (socio(); as s) {
+            <div class="ficha">
+              <div class="spread">
+                <div>
+                  <strong>{{ nombre(s) }}</strong>
+                  <p class="muted sin-margen">DNI {{ s.dni }} · {{ s.email }}</p>
+                </div>
+                <span class="badge" [class]="s.tier">{{ tierNombre(s) }}</span>
+              </div>
+              <p class="muted saldo">
+                {{ s.puntosDisponibles | number: '1.0-0' }} puntos disponibles ·
+                {{ descuento(s) }}% de descuento
+                @if (!s.emailVerificado) {
+                  · <span class="sin-verificar">sin verificar</span>
+                }
+              </p>
+            </div>
+
+            <form [formGroup]="compraForm" (ngSubmit)="registrarCompra()">
+              <div class="field">
+                <label for="monto">Monto abonado</label>
+                <input id="monto" type="number" formControlName="monto" min="1" placeholder="50000" />
+                @if (invalido(compraForm, 'monto')) {
+                  <span class="error">Ingresá un monto mayor a cero.</span>
+                } @else if (montoIngresado() > 0) {
+                  <span class="muted">
+                    Otorga {{ puntosPreview() | number: '1.0-0' }} puntos.
+                  </span>
+                }
+              </div>
+              <button class="btn" type="submit" [disabled]="compraForm.invalid || registrando()">
+                @if (registrando()) {
+                  <span class="spinner" aria-hidden="true"></span>
+                }
+                {{ registrando() ? 'Registrando…' : 'Registrar compra' }}
+              </button>
+            </form>
+
+            @if (errorCompra()) {
+              <p class="alert error">{{ errorCompra() }}</p>
+            }
+            @if (resultado(); as r) {
+              <div class="alert ok">
+                Se acreditaron <strong>{{ r.puntosOtorgados | number: '1.0-0' }} puntos</strong>.
+                Saldo: {{ r.puntosDisponibles | number: '1.0-0' }}.
+                @if (r.subioDeNivel) {
+                  <br />¡Subió a nivel <strong>{{ nombreDeTier(r.tierNuevo) }}</strong>!
+                }
+              </div>
+            }
+          }
+        </article>
+
+        <article class="card">
+          <h2>Validar cupón</h2>
+          <p class="muted">Ingresá el código que muestra el socio para autorizar la entrega.</p>
+
+          <form [formGroup]="cuponForm" (ngSubmit)="validarCupon()">
+            <div class="field">
+              <label for="codigo">Código</label>
+              <div class="row junto">
+                <input id="codigo" class="mono" formControlName="codigo" placeholder="SHARK-89X2" />
+                <button class="btn" type="submit" [disabled]="cuponForm.invalid || validando()">
+                  @if (validando()) {
+                    <span class="spinner" aria-hidden="true"></span>
+                  }
+                  {{ validando() ? 'Validando…' : 'Validar' }}
+                </button>
+              </div>
+              @if (invalido(cuponForm, 'codigo')) {
+                <span class="error">Ingresá el código del cupón.</span>
+              }
+            </div>
+          </form>
+
+          @if (errorCupon()) {
+            <p class="alert error">{{ errorCupon() }}</p>
+          }
+          @if (cuponQuemado(); as c) {
+            <div class="alert ok">
+              <strong>Cupón válido y marcado como usado.</strong>
+              <p class="sin-margen">{{ detalleCupon(c) }} — {{ c.socioNombre }}.</p>
+            </div>
+          }
+        </article>
+
+        <article class="card alta">
+          <h2>Alta de socio en caja</h2>
+          <p class="muted">
+            El socio recibe un correo para verificar su cuenta y otro para elegir su contraseña.
+          </p>
+
+          <form [formGroup]="altaForm" (ngSubmit)="darDeAlta()">
+            <div class="grid cols">
+              <div class="field">
+                <label for="alta-nombre">Nombre</label>
+                <input id="alta-nombre" formControlName="nombre" />
+                @if (invalido(altaForm, 'nombre')) {
+                  <span class="error">Ingresá el nombre.</span>
+                }
+              </div>
+              <div class="field">
+                <label for="alta-apellido">Apellido</label>
+                <input id="alta-apellido" formControlName="apellido" />
+                @if (invalido(altaForm, 'apellido')) {
+                  <span class="error">Ingresá el apellido.</span>
+                }
+              </div>
+              <div class="field">
+                <label for="alta-dni">DNI</label>
+                <input id="alta-dni" formControlName="dni" inputmode="numeric" />
+                @if (invalido(altaForm, 'dni')) {
+                  <span class="error">Ingresá un DNI válido, solo números.</span>
+                }
+              </div>
+              <div class="field">
+                <label for="alta-telefono">Teléfono</label>
+                <input id="alta-telefono" formControlName="telefono" inputmode="tel" />
+                @if (invalido(altaForm, 'telefono')) {
+                  <span class="error">Ingresá un teléfono de contacto.</span>
+                }
+              </div>
+              <div class="field">
+                <label for="alta-nacimiento">Fecha de nacimiento</label>
+                <input id="alta-nacimiento" type="date" formControlName="fechaNacimiento" [max]="hoy" />
+                @if (invalido(altaForm, 'fechaNacimiento')) {
+                  <span class="error">Ingresá la fecha de nacimiento.</span>
+                }
+              </div>
+              <div class="field">
+                <label for="alta-email">Correo</label>
+                <input id="alta-email" type="email" formControlName="email" />
+                @if (invalido(altaForm, 'email')) {
+                  <span class="error">Ingresá un correo válido.</span>
+                }
+              </div>
+            </div>
+
+            <button class="btn" type="submit" [disabled]="altaForm.invalid || dandoAlta()">
+              @if (dandoAlta()) {
+                <span class="spinner" aria-hidden="true"></span>
+              }
+              {{ dandoAlta() ? 'Creando…' : 'Dar de alta' }}
+            </button>
+          </form>
+
+          @if (errorAlta()) {
+            <p class="alert error">{{ errorAlta() }}</p>
+          }
+          @if (avisoAlta()) {
+            <p class="alert ok">{{ avisoAlta() }}</p>
+          }
+        </article>
+      </div>
+    </section>
+  `,
+})
+export class OperacionesComponent implements OnDestroy {
+  private readonly fb = inject(FormBuilder);
+  private readonly users = inject(UserService);
+  private readonly points = inject(PointsService);
+  private readonly coupons = inject(CouponService);
+  private readonly auth = inject(AuthService);
+  private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
+
+  readonly links = ADMIN_LINKS;
+  readonly hoy = new Date().toISOString().slice(0, 10);
+  readonly nombre = nombreCompleto;
+
+  readonly socio = signal<AppUser | null>(null);
+  readonly buscando = signal(false);
+  readonly errorBusqueda = signal('');
+
+  readonly escaneando = signal(false);
+  readonly errorEscaneo = signal('');
+  private streamActivo: MediaStream | null = null;
+  private cuadroAnimacion: number | null = null;
+
+  readonly registrando = signal(false);
+  readonly errorCompra = signal('');
+  readonly resultado = signal<ResultadoCompra | null>(null);
+
+  readonly validando = signal(false);
+  readonly errorCupon = signal('');
+  readonly cuponQuemado = signal<Coupon | null>(null);
+
+  readonly dandoAlta = signal(false);
+  readonly errorAlta = signal('');
+  readonly avisoAlta = signal('');
+
+  readonly busquedaForm = this.fb.nonNullable.group({
+    termino: ['', Validators.required],
+  });
+
+  readonly compraForm = this.fb.nonNullable.group({
+    monto: [null as number | null, [Validators.required, Validators.min(1)]],
+  });
+
+  readonly cuponForm = this.fb.nonNullable.group({
+    codigo: ['', Validators.required],
+  });
+
+  readonly altaForm = this.fb.nonNullable.group({
+    nombre: ['', Validators.required],
+    apellido: ['', Validators.required],
+    dni: ['', [Validators.required, Validators.pattern(/^\d{7,9}$/)]],
+    telefono: ['', Validators.required],
+    fechaNacimiento: ['', Validators.required],
+    email: ['', [Validators.required, Validators.email]],
+  });
+
+  invalido(form: { get(campo: string): AbstractControl | null }, campo: string): boolean {
+    const control = form.get(campo);
+    return !!control && control.invalid && control.touched;
+  }
+
+  montoIngresado(): number {
+    return Number(this.compraForm.getRawValue().monto ?? 0);
+  }
+
+  puntosPreview(): number {
+    return puntosPorCompra(this.montoIngresado());
+  }
+
+  tierNombre(socio: AppUser): string {
+    return tierDef(socio.tier).nombre;
+  }
+
+  nombreDeTier(tier: AppUser['tier']): string {
+    return tierDef(tier).nombre;
+  }
+
+  descuento(socio: AppUser): number {
+    return tierDef(socio.tier).descuento;
+  }
+
+  detalleCupon(cupon: Coupon): string {
+    return cupon.tipo === 'cumpleanos'
+      ? `Aplicar ${cupon.descuentoPorcentaje}% OFF por cumpleaños. Entregá el descuento.`
+      : `${cupon.rewardNombre}. Entregá el premio.`;
+  }
+
+  async buscar(): Promise<void> {
+    this.busquedaForm.markAllAsTouched();
+    if (this.busquedaForm.invalid || this.buscando()) return;
+
+    this.buscando.set(true);
+    this.errorBusqueda.set('');
+    this.resultado.set(null);
+    this.socio.set(null);
+
+    try {
+      const encontrados = await this.users.buscar(this.busquedaForm.getRawValue().termino);
+      if (encontrados.length === 0) {
+        this.errorBusqueda.set('No encontramos un socio con ese DNI o correo.');
+        return;
+      }
+      this.socio.set(encontrados[0]);
+      this.compraForm.reset();
+    } catch (error) {
+      this.errorBusqueda.set(mensajeDeError(error));
+    } finally {
+      this.buscando.set(false);
+    }
+  }
+
+  /**
+   * Abre la cámara y busca un carnet (QR con prefijo `SHARKS:`) en cada cuadro. Es la
+   * alternativa a tipear el DNI o correo: al reconocer un carnet válido, hace exactamente
+   * lo mismo que `buscar()` pero a partir del uid en vez del término de búsqueda.
+   */
+  async iniciarEscaneo(): Promise<void> {
+    this.errorEscaneo.set('');
+    this.errorBusqueda.set('');
+
+    try {
+      this.streamActivo = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+      });
+    } catch {
+      this.errorEscaneo.set('No se pudo acceder a la cámara. Revisá los permisos del navegador.');
+      return;
+    }
+
+    this.escaneando.set(true);
+    await this.esperarProximoCiclo();
+
+    const video = this.video()?.nativeElement;
+    if (!video) {
+      this.detenerEscaneo();
+      return;
+    }
+    video.srcObject = this.streamActivo;
+    await video.play();
+
+    const canvas = document.createElement('canvas');
+    const contexto = canvas.getContext('2d', { willReadFrequently: true });
+    if (!contexto) {
+      this.detenerEscaneo();
+      return;
+    }
+
+    const leerCuadro = () => {
+      if (!this.escaneando()) return;
+
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        contexto.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imagen = contexto.getImageData(0, 0, canvas.width, canvas.height);
+        const resultado = jsQR(imagen.data, imagen.width, imagen.height);
+
+        if (resultado?.data.startsWith(PREFIJO_QR_CARNET)) {
+          const uid = resultado.data.slice(PREFIJO_QR_CARNET.length);
+          this.detenerEscaneo();
+          this.buscarPorUid(uid);
+          return;
+        }
+      }
+
+      this.cuadroAnimacion = requestAnimationFrame(leerCuadro);
+    };
+    this.cuadroAnimacion = requestAnimationFrame(leerCuadro);
+  }
+
+  detenerEscaneo(): void {
+    if (this.cuadroAnimacion !== null) {
+      cancelAnimationFrame(this.cuadroAnimacion);
+      this.cuadroAnimacion = null;
+    }
+    this.streamActivo?.getTracks().forEach((track) => track.stop());
+    this.streamActivo = null;
+    this.escaneando.set(false);
+  }
+
+  private esperarProximoCiclo(): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  private async buscarPorUid(uid: string): Promise<void> {
+    this.buscando.set(true);
+    this.errorBusqueda.set('');
+    this.resultado.set(null);
+    this.socio.set(null);
+
+    try {
+      const ficha = await this.users.obtener(uid);
+      if (!ficha) {
+        this.errorEscaneo.set('El carnet no corresponde a ningún socio registrado.');
+        return;
+      }
+      this.socio.set(ficha);
+      this.compraForm.reset();
+    } catch (error) {
+      this.errorBusqueda.set(mensajeDeError(error));
+    } finally {
+      this.buscando.set(false);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.detenerEscaneo();
+  }
+
+  async registrarCompra(): Promise<void> {
+    this.compraForm.markAllAsTouched();
+    const socio = this.socio();
+    const operadorUid = this.auth.appUser()?.uid;
+    const monto = Number(this.compraForm.getRawValue().monto);
+    if (!socio || !operadorUid || this.compraForm.invalid || this.registrando()) return;
+
+    this.registrando.set(true);
+    this.errorCompra.set('');
+    this.resultado.set(null);
+
+    try {
+      this.resultado.set(await this.points.registrarCompra(socio.uid, monto, operadorUid));
+      // La ficha en pantalla quedó con los puntos viejos.
+      this.socio.set(await this.users.obtener(socio.uid));
+      this.compraForm.reset();
+    } catch (error) {
+      this.errorCompra.set(mensajeDeError(error));
+    } finally {
+      this.registrando.set(false);
+    }
+  }
+
+  async validarCupon(): Promise<void> {
+    this.cuponForm.markAllAsTouched();
+    const operadorUid = this.auth.appUser()?.uid;
+    if (!operadorUid || this.cuponForm.invalid || this.validando()) return;
+
+    this.validando.set(true);
+    this.errorCupon.set('');
+    this.cuponQuemado.set(null);
+
+    try {
+      this.cuponQuemado.set(
+        await this.coupons.quemar(this.cuponForm.getRawValue().codigo, operadorUid),
+      );
+      this.cuponForm.reset();
+    } catch (error) {
+      this.errorCupon.set(mensajeDeError(error));
+    } finally {
+      this.validando.set(false);
+    }
+  }
+
+  async darDeAlta(): Promise<void> {
+    this.altaForm.markAllAsTouched();
+    if (this.altaForm.invalid || this.dandoAlta()) return;
+
+    this.dandoAlta.set(true);
+    this.errorAlta.set('');
+    this.avisoAlta.set('');
+
+    try {
+      const datos = this.altaForm.getRawValue();
+      if (await this.users.existeDni(datos.dni)) {
+        this.errorAlta.set('Ese DNI ya está registrado en el club.');
+        return;
+      }
+
+      const ficha = await this.auth.altaEnCaja(datos);
+      this.avisoAlta.set(
+        `${nombreCompleto(ficha)} quedó dado de alta. Le enviamos los correos a ${ficha.email}.`,
+      );
+      this.altaForm.reset();
+      // Queda seleccionado para cargarle la primera compra en el momento.
+      this.socio.set(ficha);
+    } catch (error) {
+      this.errorAlta.set(mensajeDeError(error));
+    } finally {
+      this.dandoAlta.set(false);
+    }
+  }
+}

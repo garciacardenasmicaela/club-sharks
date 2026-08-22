@@ -1,0 +1,91 @@
+.carnet {
+  background: linear-gradient(135deg, var(--navy), var(--blue));
+  border-radius: 1.1rem;
+  box-shadow: 0 1rem 2.5rem -1rem rgba(6, 26, 46, 0.55);
+  color: var(--white);
+  max-width: 26rem;
+  overflow: hidden;
+  padding: 1.5rem;
+  position: relative;
+
+  &::after {
+    background: radial-gradient(circle at top right, rgba(131, 231, 239, 0.35), transparent 60%);
+    content: '';
+    inset: 0;
+    position: absolute;
+  }
+
+  &.gold {
+    background: linear-gradient(135deg, #7a5b12, var(--navy));
+  }
+
+  &.elite {
+    background: linear-gradient(135deg, #163142, #061a2e);
+  }
+}
+
+.carnet-encabezado {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  position: relative;
+
+  .marca {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    opacity: 0.85;
+  }
+
+  .badge {
+    background: var(--aqua);
+    color: var(--navy);
+  }
+}
+
+.carnet-cuerpo {
+  align-items: center;
+  display: flex;
+  gap: 1.25rem;
+  justify-content: space-between;
+  margin-top: 1.75rem;
+  position: relative;
+}
+
+.carnet-datos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+
+  .nombre {
+    font-size: 1.3rem;
+    line-height: 1.15;
+  }
+
+  .dni,
+  .socio-desde {
+    color: var(--pale);
+    font-size: 0.82rem;
+  }
+}
+
+.carnet-qr {
+  background: var(--white);
+  border-radius: 0.6rem;
+  line-height: 0;
+  padding: 0.5rem;
+
+  canvas {
+    display: block;
+    height: 6rem;
+    width: 6rem;
+  }
+}
+
+.carnet-pie {
+  color: var(--pale);
+  font-size: 0.72rem;
+  margin: 1.5rem 0 0;
+  position: relative;
+  text-align: center;
+}

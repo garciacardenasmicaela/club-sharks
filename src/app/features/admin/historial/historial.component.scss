@@ -1,0 +1,53 @@
+.volver {
+  color: var(--blue);
+  display: inline-block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+
+.selector-anio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.vacio {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+
+  span.muted {
+    font-size: 0.8rem;
+  }
+
+  strong {
+    font-size: 1.75rem;
+    line-height: 1.2;
+  }
+}
+
+.meses {
+  margin-top: 1.25rem;
+
+  .spread {
+    align-items: flex-end;
+    margin-bottom: 1rem;
+  }
+
+  .filtro-mes {
+    min-width: 10rem;
+  }
+
+  .derecha {
+    text-align: right;
+  }
+}

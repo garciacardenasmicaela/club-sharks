@@ -1,0 +1,67 @@
+.hero {
+  background: var(--navy);
+  color: var(--white);
+
+  h1 {
+    font-size: clamp(2rem, 6vw, 3.25rem);
+    margin: 0 0 0.5rem;
+  }
+
+  p {
+    color: var(--pale);
+    margin: 0 0 1.5rem;
+    max-width: 34rem;
+  }
+
+  .btn {
+    background: var(--aqua);
+    color: var(--navy);
+  }
+
+  .btn.claro {
+    background: transparent;
+    border-color: var(--pale);
+    color: var(--white);
+  }
+}
+
+h2 {
+  font-size: 1.35rem;
+  margin: 0 0 1rem;
+}
+
+.titulo-niveles {
+  margin-top: 2.5rem;
+}
+
+.pasos strong {
+  display: block;
+  margin-bottom: 0.4rem;
+}
+
+.pasos p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.nivel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  .puntos {
+    font-size: 1.05rem;
+  }
+
+  ul {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+}
+
+.nota {
+  font-size: 0.85rem;
+  margin-top: 1.5rem;
+}

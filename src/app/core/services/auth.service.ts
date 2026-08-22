@@ -1,0 +1,166 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import {
+  Auth,
+  User as FirebaseUser,
+  createUserWithEmailAndPassword,
+  deleteUser,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+} from '@angular/fire/auth';
+import { Functions, httpsCallable } from '@angular/fire/functions';
+import { AppUser, RegistroData } from '../models/user.model';
+import { AltaEnCajaData, UserService } from './user.service';
+
+/**
+ * Sesión del socio y alta de cuentas.
+ *
+ * La verificación de identidad usa el código de 6 dígitos que manda la Cloud Function
+ * `enviarCodigoVerificacion` por correo (vía Resend), en vez del enlace nativo de Firebase
+ * Auth.
+ */
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly auth = inject(Auth);
+  private readonly users = inject(UserService);
+  private readonly functions = inject(Functions);
+
+  private readonly _firebaseUser = signal<FirebaseUser | null>(null);
+  private readonly _appUser = signal<AppUser | null>(null);
+  private readonly _cargando = signal(true);
+
+  /** Ficha del socio logueado, o null si no hay sesión. */
+  readonly appUser = this._appUser.asReadonly();
+  /** True hasta que Firebase resuelve si había sesión guardada. */
+  readonly cargando = this._cargando.asReadonly();
+  readonly estaLogueado = computed(() => this._appUser() !== null);
+  readonly esAdmin = computed(() => this._appUser()?.role === 'admin');
+  /** El código de 6 dígitos ya fue confirmado. */
+  readonly estaVerificado = computed(() => this._firebaseUser()?.emailVerified === true);
+
+  constructor() {
+    // La Cloud Function `verificarCodigo` es la que marca emailVerificado, tanto en Auth
+    // como en la ficha; acá solo se lee, nunca se escribe desde el cliente.
+    onAuthStateChanged(this.auth, async (fbUser) => {
+      this._firebaseUser.set(fbUser);
+      this._appUser.set(fbUser ? await this.users.obtener(fbUser.uid) : null);
+      this._cargando.set(false);
+    });
+  }
+
+  /**
+   * Registro web: crea la credencial, la ficha, y dispara el código de verificación.
+   *
+   * Si la ficha falla (por ejemplo, DNI repetido) se borra la credencial recién creada.
+   * Si no, quedaría una cuenta de Auth sin ficha, imposible de usar y que además bloquea
+   * el correo para un reintento.
+   */
+  async registrar(datos: RegistroData): Promise<AppUser> {
+    const cred = await createUserWithEmailAndPassword(
+      this.auth,
+      datos.email.trim().toLowerCase(),
+      datos.password,
+    );
+
+    let ficha: AppUser;
+    try {
+      ficha = await this.users.crearFicha(cred.user.uid, datos);
+    } catch (error) {
+      await deleteUser(cred.user).catch(() => undefined);
+      throw error;
+    }
+
+    await this.enviarCodigoVerificacion();
+    this._appUser.set(ficha);
+    return ficha;
+  }
+
+  async ingresar(email: string, password: string): Promise<AppUser | null> {
+    const cred = await signInWithEmailAndPassword(this.auth, email.trim().toLowerCase(), password);
+    const ficha = await this.users.obtener(cred.user.uid);
+    this._appUser.set(ficha);
+    return ficha;
+  }
+
+  async salir(): Promise<void> {
+    await signOut(this.auth);
+    this._appUser.set(null);
+  }
+
+  /** Pide un nuevo código de 6 dígitos por correo, para el propio socio logueado. */
+  async enviarCodigoVerificacion(): Promise<void> {
+    const fn = httpsCallable<Record<string, never>, { ok: true }>(
+      this.functions,
+      'enviarCodigoVerificacion',
+    );
+    await fn({});
+  }
+
+  async reenviarVerificacion(): Promise<void> {
+    await this.enviarCodigoVerificacion();
+  }
+
+  /**
+   * Valida el código de 6 dígitos contra la Cloud Function `verificarCodigo`. Si es
+   * correcto, Firebase Auth y la ficha ya quedan marcados como verificados del lado del
+   * servidor; acá solo se refresca la sesión local para reflejarlo.
+   */
+  async verificarCodigo(codigo: string): Promise<void> {
+    const fn = httpsCallable<{ codigo: string }, { ok: true }>(this.functions, 'verificarCodigo');
+    await fn({ codigo });
+
+    const fbUser = this._firebaseUser();
+    if (fbUser) {
+      await fbUser.reload();
+      this._firebaseUser.set(fbUser);
+    }
+    await this.recargarFicha();
+  }
+
+  async recuperarPassword(email: string): Promise<void> {
+    await sendPasswordResetEmail(this.auth, email.trim().toLowerCase());
+  }
+
+  /** Relee la ficha desde Firestore, para refrescar puntos y nivel tras una operación. */
+  async recargarFicha(): Promise<void> {
+    const uid = this._firebaseUser()?.uid;
+    if (uid) this._appUser.set(await this.users.obtener(uid));
+  }
+
+  /**
+   * Alta rápida desde caja.
+   *
+   * Se hace sobre una instancia secundaria de Firebase: `createUserWithEmailAndPassword`
+   * deja logueada a la cuenta nueva, y sobre la instancia principal eso expulsaría al
+   * operador en plena atención. El socio recibe el código de verificación (pedido con la
+   * sesión del operador, que es admin) y un correo para elegir su contraseña.
+   */
+  async altaEnCaja(datos: AltaEnCajaData): Promise<AppUser> {
+    const { initializeApp, deleteApp, getApp } = await import('@angular/fire/app');
+    const { getAuth, createUserWithEmailAndPassword: crearEnApp } = await import('@angular/fire/auth');
+
+    const email = datos.email.trim().toLowerCase();
+    const passwordProvisoria = crypto.randomUUID();
+    const appSecundaria = initializeApp(getApp().options, `alta-caja-${Date.now()}`);
+
+    try {
+      const authSecundaria = getAuth(appSecundaria);
+      const cred = await crearEnApp(authSecundaria, email, passwordProvisoria);
+      const ficha = await this.users.crearFicha(cred.user.uid, datos, { altaEnCaja: true });
+      await signOut(authSecundaria);
+
+      const enviarCodigo = httpsCallable<{ uid: string }, { ok: true }>(
+        this.functions,
+        'enviarCodigoVerificacion',
+      );
+      await enviarCodigo({ uid: cred.user.uid });
+
+      // Sobre la instancia principal, así el enlace vuelve al mismo origen.
+      await sendPasswordResetEmail(this.auth, email);
+      return ficha;
+    } finally {
+      await deleteApp(appSecundaria);
+    }
+  }
+}
