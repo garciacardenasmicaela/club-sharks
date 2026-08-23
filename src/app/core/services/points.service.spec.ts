@@ -1,0 +1,132 @@
+import { TestBed } from '@angular/core/testing';
+import { Firestore, addDoc, getDocs, runTransaction } from '@angular/fire/firestore';
+import { AppUser } from '../models/user.model';
+import { PointsService } from './points.service';
+
+vi.mock('@angular/fire/firestore', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@angular/fire/firestore')>();
+  return {
+    ...actual,
+    collection: vi.fn((_db, path) => ({ path })),
+    doc: vi.fn((_db, ...segments) => ({ path: segments.join('/') })),
+    addDoc: vi.fn(),
+    getDocs: vi.fn(),
+    limit: vi.fn(),
+    orderBy: vi.fn(),
+    query: vi.fn((col) => col),
+    runTransaction: vi.fn(),
+    where: vi.fn(),
+  };
+});
+
+const getDocsMock = vi.mocked(getDocs);
+const runTransactionMock = vi.mocked(runTransaction);
+const addDocMock = vi.mocked(addDoc);
+
+/** Snapshot de consulta con documentos vacíos: nadie acumuló puntos en la ventana de vigencia. */
+function snapshotVacio() {
+  return { docs: [] } as unknown as Awaited<ReturnType<typeof getDocs>>;
+}
+
+function fichaBase(overrides: Partial<AppUser> = {}): AppUser {
+  return {
+    uid: 'socio-1',
+    nombre: 'Ana',
+    apellido: 'Test',
+    dni: '30111222',
+    telefono: '111',
+    fechaNacimiento: '1990-01-01',
+    email: 'ana@test.com',
+    role: 'socio',
+    tier: 'cobre',
+    puntosDisponibles: 0,
+    puntosVigentes: 0,
+    puntosHistoricos: 0,
+    emailVerificado: true,
+    ultimaCompra: null,
+    creadoEn: '2026-01-01T00:00:00.000Z',
+    altaEnCaja: false,
+    activo: true,
+    ...overrides,
+  };
+}
+
+describe('PointsService', () => {
+  let service: PointsService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getDocsMock.mockResolvedValue(snapshotVacio());
+    addDocMock.mockResolvedValue({ id: 'tx-1' } as Awaited<ReturnType<typeof addDoc>>);
+    TestBed.configureTestingModule({
+      providers: [PointsService, { provide: Firestore, useValue: {} }],
+    });
+    service = TestBed.inject(PointsService);
+  });
+
+  describe('validaciones de entrada', () => {
+    it('rechaza una compra con monto inválido, sin tocar Firestore', async () => {
+      await expect(service.registrarCompra('socio-1', 0, 'op-1')).rejects.toThrow(
+        'El monto de la compra debe ser mayor a cero.',
+      );
+      await expect(service.registrarCompra('socio-1', -500, 'op-1')).rejects.toThrow();
+      await expect(service.registrarCompra('socio-1', NaN, 'op-1')).rejects.toThrow();
+      expect(runTransactionMock).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un ajuste que no sea entero distinto de cero, sin tocar Firestore', async () => {
+      await expect(service.ajustar('socio-1', 0, 'motivo', 'op-1')).rejects.toThrow(
+        'El ajuste debe ser un número entero distinto de cero.',
+      );
+      await expect(service.ajustar('socio-1', 1.5, 'motivo', 'op-1')).rejects.toThrow();
+      expect(runTransactionMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('ajustar', () => {
+    it('sube de nivel cuando el ajuste cruza el umbral de Silver (20.000)', async () => {
+      const socio = fichaBase({ puntosDisponibles: 100, puntosVigentes: 18_000, puntosHistoricos: 18_000 });
+      // sumarPuntosVigentes recalcula sumando las transacciones de la ventana de vigencia,
+      // no lee el campo puntosVigentes de la ficha — simulamos esas transacciones acá.
+      getDocsMock.mockResolvedValue({
+        docs: [{ data: () => ({ puntos: 18_000 }) }],
+      } as unknown as Awaited<ReturnType<typeof getDocs>>);
+      let actualizacion: Record<string, unknown> | undefined;
+
+      runTransactionMock.mockImplementation(async (_db, callback) => {
+        const tx = {
+          get: vi.fn().mockResolvedValue({ exists: () => true, data: () => socio }),
+          update: vi.fn((_ref: unknown, patch: Record<string, unknown>) => {
+            actualizacion = patch;
+          }),
+        };
+        return callback(tx as never);
+      });
+
+      await service.ajustar('socio-1', 5_000, 'Ajuste manual', 'op-1');
+
+      expect(actualizacion).toMatchObject({
+        puntosDisponibles: 5_100,
+        puntosVigentes: 23_000,
+        tier: 'silver',
+      });
+      expect(addDocMock).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ tipo: 'ajuste', puntos: 5_000, uid: 'socio-1' }),
+      );
+    });
+
+    it('no deja que un ajuste negativo deje el saldo disponible por debajo de cero', async () => {
+      const socio = fichaBase({ puntosDisponibles: 100 });
+      runTransactionMock.mockImplementation(async (_db, callback) => {
+        const tx = { get: vi.fn().mockResolvedValue({ exists: () => true, data: () => socio }) };
+        return callback(tx as never);
+      });
+
+      await expect(service.ajustar('socio-1', -500, 'motivo', 'op-1')).rejects.toThrow(
+        'El socio no tiene puntos suficientes para ese ajuste.',
+      );
+      expect(addDocMock).not.toHaveBeenCalled();
+    });
+  });
+});
