@@ -18,6 +18,14 @@
     font-style: normal;
     margin-right: 0.15rem;
   }
+
+  &::after {
+    color: var(--aqua);
+    content: '”';
+    font-size: 1.6rem;
+    font-style: normal;
+    margin-left: 0.15rem;
+  }
 }
 
 .numero {

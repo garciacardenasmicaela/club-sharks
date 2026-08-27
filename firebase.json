@@ -1,4 +1,10 @@
 {
+  "hosting": {
+    "public": "dist/club-sharks/browser",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [{ "source": "**", "destination": "/index.html" }],
+    "predeploy": ["cp dist/club-sharks/browser/index.csr.html dist/club-sharks/browser/index.html"]
+  },
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
