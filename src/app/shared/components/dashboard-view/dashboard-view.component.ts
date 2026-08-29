@@ -137,10 +137,15 @@ export class DashboardViewComponent {
   readonly cargandoLema = this._cargandoLema.asReadonly();
 
   constructor() {
-    this.settings.cargar().then(() => {
-      this._lema.set(this.settings.lemaVisible());
-      this._cargandoLema.set(false);
-    });
+    // Si falla (red caída, por ejemplo) no hay que dejar el spinner girando para siempre:
+    // se cae al lema por defecto igual que si el dueño nunca hubiera cargado uno.
+    this.settings
+      .cargar()
+      .catch(() => undefined)
+      .finally(() => {
+        this._lema.set(this.settings.lemaVisible());
+        this._cargandoLema.set(false);
+      });
   }
 
   ultimaCompra(): string {
