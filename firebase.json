@@ -3,7 +3,17 @@
     "public": "dist/club-sharks/browser",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [{ "source": "**", "destination": "/index.html" }],
-    "predeploy": ["cp dist/club-sharks/browser/index.csr.html dist/club-sharks/browser/index.html"]
+    "predeploy": ["cp dist/club-sharks/browser/index.csr.html dist/club-sharks/browser/index.html"],
+    "headers": [
+      {
+        "source": "/index.html",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      },
+      {
+        "source": "**/*.@(js|css)",
+        "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      }
+    ]
   },
   "firestore": {
     "rules": "firestore.rules",
