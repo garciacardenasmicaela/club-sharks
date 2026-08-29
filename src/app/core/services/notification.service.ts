@@ -4,19 +4,15 @@ import {
   addDoc,
   collection,
   doc,
-  getDoc,
   getDocs,
   limit,
   orderBy,
   query,
-  setDoc,
   writeBatch,
 } from '@angular/fire/firestore';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { BirthdayRun, Campaign } from '../models/notification.model';
 import { AppUser, TierId } from '../models/user.model';
-import { PointsService } from './points.service';
-import { SettingsService } from './settings.service';
 import { UserService } from './user.service';
 
 /**
@@ -31,8 +27,6 @@ export class NotificationService {
   private readonly firestore = inject(Firestore);
   private readonly functions = inject(Functions);
   private readonly users = inject(UserService);
-  private readonly points = inject(PointsService);
-  private readonly settings = inject(SettingsService);
 
   private campanasCol() {
     return collection(this.firestore, 'campaigns');
@@ -94,43 +88,14 @@ export class NotificationService {
   }
 
   /**
-   * Corrida diaria de cumpleaños: acredita los puntos de regalo a quienes cumplen hoy.
-   *
-   * Es idempotente por fecha, así entrar dos veces al panel el mismo día no regala puntos
-   * dos veces. Hoy se dispara a mano desde el panel; con backend pasaría a ser un cron.
+   * Fuerza la corrida de cumpleaños de hoy desde el panel. Corre en la Cloud Function
+   * `correrCumpleanosManual`, que comparte toda la lógica (puntos, cupón de 20% y correo)
+   * con la corrida automática diaria — así el botón manual tiene exactamente el mismo
+   * efecto que esperar a que corra sola, en vez de una versión vieja e incompleta.
    */
-  async correrCumpleanos(operadorUid: string, fecha: Date = new Date()): Promise<BirthdayRun> {
-    const clave = this.claveFecha(fecha);
-    const ref = doc(this.firestore, 'birthdayRuns', clave);
-
-    const yaCorrida = await getDoc(ref);
-    if (yaCorrida.exists()) return yaCorrida.data() as BirthdayRun;
-
-    await this.settings.cargar();
-    const puntosPorSocio = this.settings.settings().puntosCumpleanos;
-    const cumpleaneros = await this.users.cumpleanosDe(fecha);
-
-    for (const socio of cumpleaneros) {
-      await this.points.ajustar(
-        socio.uid,
-        puntosPorSocio,
-        '¡Feliz cumpleaños! Puntos de regalo del Club Sharks',
-        operadorUid,
-        'cumpleanos',
-      );
-    }
-
-    const corrida: BirthdayRun = {
-      fecha: clave,
-      socios: cumpleaneros.map((s) => s.uid),
-      puntosPorSocio,
-      ejecutadaEn: new Date().toISOString(),
-    };
-    await setDoc(ref, corrida);
-    return corrida;
-  }
-
-  private claveFecha(fecha: Date): string {
-    return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
+  async correrCumpleanos(): Promise<BirthdayRun> {
+    const fn = httpsCallable<void, BirthdayRun>(this.functions, 'correrCumpleanosManual');
+    const resultado = await fn();
+    return resultado.data;
   }
 }

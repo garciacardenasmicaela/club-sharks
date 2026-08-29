@@ -4,7 +4,6 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@
 import { TIERS } from '../../../core/config/club-rules';
 import { Campaign } from '../../../core/models/notification.model';
 import { TierId } from '../../../core/models/user.model';
-import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
@@ -233,7 +232,6 @@ export class ComunicacionComponent {
   private readonly fb = inject(FormBuilder);
   private readonly settings = inject(SettingsService);
   private readonly notifications = inject(NotificationService);
-  private readonly auth = inject(AuthService);
 
   readonly links = ADMIN_LINKS;
   readonly tiers = TIERS;
@@ -429,7 +427,7 @@ export class ComunicacionComponent {
     this.resultadoCumples.set('');
 
     try {
-      const corrida = await this.notifications.correrCumpleanos(this.auth.appUser()!.uid);
+      const corrida = await this.notifications.correrCumpleanos();
       this.resultadoCumples.set(
         corrida.socios.length === 0
           ? 'Hoy no cumple años ningún socio.'

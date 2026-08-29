@@ -9,14 +9,27 @@ async function esAdmin(uid: string): Promise<boolean> {
   return snap.exists && (snap.data() as AppUser).role === 'admin';
 }
 
+/** Argentina está en UTC-3 todo el año (no tiene horario de verano). */
+const OFFSET_ARGENTINA_MS = 3 * 60 * 60 * 1000;
+
+/**
+ * Traduce un instante a la fecha/hora de Argentina, para que el corte de año y el
+ * agrupado por mes coincidan con el calendario del club y no con UTC. Sin esto, una compra
+ * de las últimas horas del 31/12 (hora Argentina) se contaba en el año o el mes siguiente.
+ */
+function aFechaArgentina(fecha: Date): Date {
+  return new Date(fecha.getTime() - OFFSET_ARGENTINA_MS);
+}
+
 /**
  * Calcula el resumen de un año a partir del histórico real: `transactions`, `coupons` y
  * `users`. Es lo que reemplaza tener que escanear todo el histórico desde la pantalla de
  * Métricas — una vez cerrado el año, esto queda fijo en un solo documento.
  */
 async function calcularHistorialReal(anio: number): Promise<HistorialAnual> {
-  const inicio = new Date(Date.UTC(anio, 0, 1)).toISOString();
-  const fin = new Date(Date.UTC(anio + 1, 0, 1)).toISOString();
+  // Medianoche del 1° de enero en Argentina es las 03:00 UTC.
+  const inicio = new Date(Date.UTC(anio, 0, 1, 3, 0, 0)).toISOString();
+  const fin = new Date(Date.UTC(anio + 1, 0, 1, 3, 0, 0)).toISOString();
 
   const [transaccionesSnap, cuponesSnap, altasSnap] = await Promise.all([
     db.collection('transactions').where('fecha', '>=', inicio).where('fecha', '<', fin).get(),
@@ -34,7 +47,7 @@ async function calcularHistorialReal(anio: number): Promise<HistorialAnual> {
   let facturacionTotal = 0;
   for (const compra of compras) {
     const monto = compra.monto ?? 0;
-    const mes = new Date(compra.fecha).getUTCMonth();
+    const mes = aFechaArgentina(new Date(compra.fecha)).getUTCMonth();
     facturacionPorMes[mes].total += monto;
     facturacionTotal += monto;
   }

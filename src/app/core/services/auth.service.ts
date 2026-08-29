@@ -71,7 +71,10 @@ export class AuthService {
       throw error;
     }
 
-    await this.enviarCodigoVerificacion();
+    // La cuenta y la ficha ya quedaron creadas: si el envío del código falla acá (Resend
+    // caído, red del socio), no hay que tirar abajo el registro entero. La pantalla de
+    // verificación tiene su propio botón de "reenviar" para intentarlo de nuevo.
+    await this.enviarCodigoVerificacion().catch(() => undefined);
     this._appUser.set(ficha);
     return ficha;
   }
@@ -150,14 +153,17 @@ export class AuthService {
       const ficha = await this.users.crearFicha(cred.user.uid, datos, { altaEnCaja: true });
       await signOut(authSecundaria);
 
+      // La cuenta y la ficha ya quedaron creadas: si alguno de estos dos correos falla acá
+      // (Resend caído), no hay que tirar abajo el alta entera — el socio ya está cargado
+      // y el operador puede reenviarle el código o el enlace de contraseña más tarde.
       const enviarCodigo = httpsCallable<{ uid: string }, { ok: true }>(
         this.functions,
         'enviarCodigoVerificacion',
       );
-      await enviarCodigo({ uid: cred.user.uid });
+      await enviarCodigo({ uid: cred.user.uid }).catch(() => undefined);
 
       // Sobre la instancia principal, así el enlace vuelve al mismo origen.
-      await sendPasswordResetEmail(this.auth, email);
+      await sendPasswordResetEmail(this.auth, email).catch(() => undefined);
       return ficha;
     } finally {
       await deleteApp(appSecundaria);

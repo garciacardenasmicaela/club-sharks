@@ -1,4 +1,5 @@
 import { logger } from 'firebase-functions/v2';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { db } from './admin.js';
 import { generarCodigoCupon } from './codigos.js';
@@ -6,6 +7,11 @@ import { DESCUENTO_CUMPLEANOS, DIAS_VIGENCIA_CUPON_CUMPLEANOS } from './config.j
 import { ajustarPuntos } from './puntos.js';
 import { enviarCorreo, RESEND_API_KEY } from './resend.js';
 import { AppUser, BirthdayRun, Coupon, SETTINGS_POR_DEFECTO } from './types.js';
+
+async function esAdmin(uid: string): Promise<boolean> {
+  const snap = await db.collection('users').doc(uid).get();
+  return snap.exists && (snap.data() as AppUser).role === 'admin';
+}
 
 const INTENTOS_CODIGO = 5;
 
@@ -81,62 +87,86 @@ function plantillaCumpleanos(nombre: string, cupon: Coupon, puntos: number): str
 }
 
 /**
- * Corrida diaria de cumpleaños: acredita los puntos de regalo y emite un cupón de 20% de
- * descuento (válido ese día y dos más) a quienes cumplen hoy.
+ * Corrida de cumpleaños para una fecha dada: acredita los puntos de regalo y emite un
+ * cupón de 20% de descuento (válido ese día y dos más) a quienes cumplen ese día.
  *
- * Reemplaza el disparo manual desde el panel de Comunicación. Es idempotente por fecha
- * (guarda `birthdayRuns/{fecha}`), así un reintento del scheduler no regala puntos ni
- * cupones dos veces.
+ * Es idempotente por fecha (guarda `birthdayRuns/{fecha}`) — la usan tanto el scheduler
+ * diario como el botón manual del panel de Comunicación, así ninguno de los dos regala
+ * puntos ni cupones dos veces, y el botón manual queda con el mismo efecto que la corrida
+ * automática (antes solo acreditaba puntos, sin cupón ni correo).
  */
+async function correrCumpleanos(ahora: Date): Promise<BirthdayRun> {
+  const clave = claveFecha(ahora);
+  const ref = db.collection('birthdayRuns').doc(clave);
+
+  const yaCorrida = await ref.get();
+  if (yaCorrida.exists) {
+    logger.info(`correrCumpleanos: ${clave} ya se había corrido.`);
+    return yaCorrida.data() as BirthdayRun;
+  }
+
+  const settingsSnap = await db.collection('settings').doc('general').get();
+  const puntosPorSocio = settingsSnap.exists
+    ? settingsSnap.data()!['puntosCumpleanos']
+    : SETTINGS_POR_DEFECTO.puntosCumpleanos;
+
+  const cumpleaneros = await cumpleanosDe(ahora);
+
+  for (const socio of cumpleaneros) {
+    await ajustarPuntos(
+      socio.uid,
+      puntosPorSocio,
+      '¡Feliz cumpleaños! Puntos de regalo del Club Sharks',
+      null,
+      'cumpleanos',
+    );
+
+    const cupon = await emitirCuponCumpleanos(socio, ahora);
+
+    try {
+      await enviarCorreo({
+        to: socio.email,
+        subject: '¡Feliz cumpleaños! Tenés 20% OFF — Club Sharks',
+        html: plantillaCumpleanos(socio.nombre, cupon, puntosPorSocio),
+      });
+    } catch (error) {
+      logger.error(`correrCumpleanos: no se pudo mandar el correo a ${socio.uid}`, error);
+    }
+  }
+
+  const corrida: BirthdayRun = {
+    fecha: clave,
+    socios: cumpleaneros.map((s) => s.uid),
+    puntosPorSocio,
+    ejecutadaEn: new Date().toISOString(),
+  };
+  await ref.set(corrida);
+
+  logger.info(`correrCumpleanos: ${cumpleaneros.length} socios acreditados para ${clave}.`);
+  return corrida;
+}
+
+/** Corrida diaria automática. */
 export const cumpleanosDiario = onSchedule(
   { schedule: '0 9 * * *', timeZone: 'America/Argentina/Buenos_Aires', secrets: [RESEND_API_KEY] },
   async () => {
-    const ahora = new Date();
-    const clave = claveFecha(ahora);
-    const ref = db.collection('birthdayRuns').doc(clave);
+    await correrCumpleanos(new Date());
+  },
+);
 
-    if ((await ref.get()).exists) {
-      logger.info(`cumpleanosDiario: ${clave} ya se había corrido.`);
-      return;
+/**
+ * Disparo manual desde el panel de Comunicación, para forzar la corrida de hoy. Comparte
+ * toda la lógica (y el chequeo de idempotencia) con `cumpleanosDiario`.
+ */
+export const correrCumpleanosManual = onCall(
+  { secrets: [RESEND_API_KEY] },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError('unauthenticated', 'Necesitás iniciar sesión.');
+    if (!(await esAdmin(uid))) {
+      throw new HttpsError('permission-denied', 'Solo un administrador puede hacer esto.');
     }
 
-    const settingsSnap = await db.collection('settings').doc('general').get();
-    const puntosPorSocio = settingsSnap.exists
-      ? settingsSnap.data()!['puntosCumpleanos']
-      : SETTINGS_POR_DEFECTO.puntosCumpleanos;
-
-    const cumpleaneros = await cumpleanosDe(ahora);
-
-    for (const socio of cumpleaneros) {
-      await ajustarPuntos(
-        socio.uid,
-        puntosPorSocio,
-        '¡Feliz cumpleaños! Puntos de regalo del Club Sharks',
-        null,
-        'cumpleanos',
-      );
-
-      const cupon = await emitirCuponCumpleanos(socio, ahora);
-
-      try {
-        await enviarCorreo({
-          to: socio.email,
-          subject: '¡Feliz cumpleaños! Tenés 20% OFF — Club Sharks',
-          html: plantillaCumpleanos(socio.nombre, cupon, puntosPorSocio),
-        });
-      } catch (error) {
-        logger.error(`cumpleanosDiario: no se pudo mandar el correo a ${socio.uid}`, error);
-      }
-    }
-
-    const corrida: BirthdayRun = {
-      fecha: clave,
-      socios: cumpleaneros.map((s) => s.uid),
-      puntosPorSocio,
-      ejecutadaEn: new Date().toISOString(),
-    };
-    await ref.set(corrida);
-
-    logger.info(`cumpleanosDiario: ${cumpleaneros.length} socios acreditados para ${clave}.`);
+    return correrCumpleanos(new Date());
   },
 );
