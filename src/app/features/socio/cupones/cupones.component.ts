@@ -4,16 +4,13 @@ import { Coupon } from '../../../core/models/coupon.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { CouponService } from '../../../core/services/coupon.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
-import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
-import { SOCIO_LINKS } from '../socio-nav';
 
 @Component({
   selector: 'app-cupones',
-  imports: [DatePipe, SubNavComponent],
+  imports: [DatePipe],
   styleUrl: './cupones.component.scss',
   template: `
     <section class="page">
-      <app-sub-nav [links]="links" />
 
       <h1>Mis cupones</h1>
       <p class="lead">Mostrá el código desde el celular al momento de pagar.</p>
@@ -79,8 +76,6 @@ import { SOCIO_LINKS } from '../socio-nav';
 export class CuponesComponent {
   private readonly auth = inject(AuthService);
   private readonly coupons = inject(CouponService);
-
-  readonly links = SOCIO_LINKS;
   readonly cupones = signal<Coupon[]>([]);
   readonly cargando = signal(true);
   readonly error = signal('');

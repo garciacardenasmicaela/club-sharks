@@ -7,16 +7,13 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CouponService } from '../../../core/services/coupon.service';
 import { RewardService } from '../../../core/services/reward.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
-import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
-import { SOCIO_LINKS } from '../socio-nav';
 
 @Component({
   selector: 'app-premios',
-  imports: [DecimalPipe, RouterLink, SubNavComponent],
+  imports: [DecimalPipe, RouterLink],
   styleUrl: './premios.component.scss',
   template: `
     <section class="page">
-      <app-sub-nav [links]="links" />
 
       <div class="spread">
         <div>
@@ -93,8 +90,6 @@ export class PremiosComponent {
   readonly auth = inject(AuthService);
   private readonly rewards = inject(RewardService);
   private readonly coupons = inject(CouponService);
-
-  readonly links = SOCIO_LINKS;
   readonly premios = signal<Reward[]>([]);
   readonly cargando = signal(true);
   readonly error = signal('');

@@ -1,0 +1,35 @@
+/* El prototipo usaba <button role="tab"> porque alternaba paneles con JS puro (una sola
+   página). Acá cada pestaña es una ruta real de Angular (permite entrar por URL directa,
+   "atrás" del navegador, etc.), así que son <a routerLink>. El diseño es el mismo — solo
+   hace falta repetir la base para el tag `a` en vez de `button`, y usar la clase que pone
+   routerLinkActive en vez de [aria-selected] (que también se setea, pero por accesibilidad,
+   no para el estilo). */
+.member-tabs a {
+  color: #536471;
+  min-height: 46px;
+  transition:
+    color var(--sk-duration-fast),
+    background var(--sk-duration-fast),
+    box-shadow var(--sk-duration-base) var(--sk-ease-out),
+    transform var(--sk-duration-base) var(--sk-ease-out);
+  background: transparent;
+  border-radius: 999px;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  padding: 0 17px;
+  font-size: 0.78rem;
+  font-weight: 760;
+  display: inline-flex;
+  position: relative;
+  cursor: pointer;
+}
+.member-tabs a:hover {
+  color: var(--sk-navy-900);
+  background: #ffffff94;
+}
+.member-tabs a.is-active-tab {
+  background: var(--sk-white);
+  color: var(--sk-accent);
+  box-shadow: 0 8px 28px #07132117, inset 0 0 0 1px #07132114;
+}

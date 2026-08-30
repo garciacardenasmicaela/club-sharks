@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
 import { authGuard } from './core/guards/auth.guard';
 import { HomeComponent } from './features/home/home.component';
+import { PortalShellComponent } from './features/socio/portal-shell/portal-shell.component';
 
 export const routes: Routes = [
   {
@@ -34,8 +35,11 @@ export const routes: Routes = [
   },
 
   {
+    // Sin lazy-load: es el shell (header + tabs) de todo el portal, se necesita apenas se
+    // entra a cualquier /socio/*.
     path: 'socio',
     canActivate: [authGuard],
+    component: PortalShellComponent,
     children: [
       {
         path: '',

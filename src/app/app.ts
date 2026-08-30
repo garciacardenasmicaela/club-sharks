@@ -7,10 +7,16 @@ const CLAVE_RECARGA = 'club-sharks:recarga-por-chunk';
 
 /**
  * Rutas que ya tienen su propio header/footer rediseñado (traen el suyo en el propio
- * template de la página) y por eso no usan el navbar/footer genéricos de acá. Se va a ir
- * agregando a medida que el rediseño llegue al resto de las secciones.
+ * template de la página, o en el shell que las envuelve) y por eso no usan el navbar/footer
+ * genéricos de acá. Se va a ir agregando a medida que el rediseño llegue al resto de las
+ * secciones.
  */
-const RUTAS_CON_CHROME_PROPIO = new Set(['/']);
+const RUTAS_EXACTAS_CON_CHROME_PROPIO = new Set(['/']);
+const PREFIJOS_CON_CHROME_PROPIO = ['/socio'];
+
+function tieneChromePropio(url: string): boolean {
+  return RUTAS_EXACTAS_CON_CHROME_PROPIO.has(url) || PREFIJOS_CON_CHROME_PROPIO.some((p) => url.startsWith(p));
+}
 
 @Component({ selector: 'app-root', imports: [RouterOutlet, NavbarComponent, FooterComponent], templateUrl: './app.html', styleUrl: './app.scss' })
 export class App {
@@ -40,9 +46,9 @@ export class App {
           // Sin sessionStorage no hay guarda contra el loop, pero tampoco hay mucho más
           // por hacer acá: es un caso raro (navegación privada muy restrictiva).
         }
-        // La ruta raíz ya trae su propio header/footer (rediseño); el resto sigue con el
-        // navbar/footer genéricos hasta que le toque su turno de rediseño.
-        this.mostrarChromeGenerico.set(!RUTAS_CON_CHROME_PROPIO.has(evento.urlAfterRedirects.split('?')[0].split('#')[0]));
+        // La ruta raíz y el portal del socio ya traen su propio header/footer (rediseño);
+        // el resto sigue con el navbar/footer genéricos hasta que le toque su turno.
+        this.mostrarChromeGenerico.set(!tieneChromePropio(evento.urlAfterRedirects.split('?')[0].split('#')[0]));
       }
     });
   }

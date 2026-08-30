@@ -2,19 +2,16 @@ import { Component, ElementRef, afterNextRender, inject, viewChild } from '@angu
 import * as QRCode from 'qrcode';
 import { tierDef } from '../../../core/config/club-rules';
 import { AuthService } from '../../../core/services/auth.service';
-import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
-import { SOCIO_LINKS } from '../socio-nav';
 
 /** Prefijo del contenido del QR, para que la caja distinga un carnet de cualquier otro código. */
 export const PREFIJO_QR_CARNET = 'SHARKS:';
 
 @Component({
   selector: 'app-carnet',
-  imports: [SubNavComponent],
+  imports: [],
   styleUrl: './carnet.component.scss',
   template: `
     <section class="page angosta">
-      <app-sub-nav [links]="links" />
 
       <h1>Mi carnet</h1>
       <p class="lead">Mostralo en caja para identificarte al instante. Es personal e intransferible.</p>
@@ -47,8 +44,6 @@ export const PREFIJO_QR_CARNET = 'SHARKS:';
 export class CarnetComponent {
   private readonly auth = inject(AuthService);
   private readonly qrCanvas = viewChild<ElementRef<HTMLCanvasElement>>('qr');
-
-  readonly links = SOCIO_LINKS;
   readonly socio = this.auth.appUser;
 
   constructor() {

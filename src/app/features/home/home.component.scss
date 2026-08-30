@@ -809,7 +809,11 @@ address {
   padding:0 14px;
   font-size:.6rem;
   font-weight:800;
-  display:inline-flex}
+  display:inline-flex;
+  /* Sin esto, al ser hijo directo de una card flex en columna, se estira al ancho
+     completo (align-items:stretch por default) en vez de quedar como una píldora chica. */
+  align-self:flex-start;
+  width:max-content}
 .benefit-copy {
   position:absolute;
   bottom:30px;

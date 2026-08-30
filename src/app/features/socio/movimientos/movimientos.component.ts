@@ -4,16 +4,13 @@ import { Transaction } from '../../../core/models/transaction.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { PointsService } from '../../../core/services/points.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
-import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
-import { SOCIO_LINKS } from '../socio-nav';
 
 @Component({
   selector: 'app-movimientos',
-  imports: [DatePipe, DecimalPipe, SubNavComponent],
+  imports: [DatePipe, DecimalPipe],
   styleUrl: './movimientos.component.scss',
   template: `
     <section class="page">
-      <app-sub-nav [links]="links" />
 
       <h1>Movimientos</h1>
       <p class="lead">Todo lo que sumaste y canjeaste en el club.</p>
@@ -60,8 +57,6 @@ import { SOCIO_LINKS } from '../socio-nav';
 export class MovimientosComponent {
   private readonly auth = inject(AuthService);
   private readonly points = inject(PointsService);
-
-  readonly links = SOCIO_LINKS;
   readonly movimientos = signal<Transaction[]>([]);
   readonly cargando = signal(true);
   readonly error = signal('');

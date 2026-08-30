@@ -2,16 +2,13 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { CATEGORIAS_COMERCIO, Comercio } from '../../../core/models/comercio.model';
 import { ComercioService } from '../../../core/services/comercio.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
-import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
-import { SOCIO_LINKS } from '../socio-nav';
 
 @Component({
   selector: 'app-comercios',
-  imports: [SubNavComponent],
+  imports: [],
   styleUrl: './comercios.component.scss',
   template: `
     <section class="page">
-      <app-sub-nav [links]="links" />
 
       <h1>Comercios afiliados</h1>
       <p class="lead">Beneficios exclusivos para socios en negocios aliados al club.</p>
@@ -47,8 +44,6 @@ import { SOCIO_LINKS } from '../socio-nav';
 })
 export class ComerciosComponent {
   private readonly comercioService = inject(ComercioService);
-
-  readonly links = SOCIO_LINKS;
   readonly comercios = signal<Comercio[]>([]);
   readonly cargando = signal(true);
   readonly error = signal('');

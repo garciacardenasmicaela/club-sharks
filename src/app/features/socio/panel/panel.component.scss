@@ -1,0 +1,15 @@
+.verificacion-pendiente {
+  background: var(--sk-accent-soft);
+  color: var(--sk-navy-900);
+  border: 1px solid #2f66e840;
+  border-radius: var(--sk-radius-sm);
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  font-size: 0.82rem;
+
+  a {
+    color: var(--sk-accent);
+    font-weight: 700;
+    text-decoration: underline;
+  }
+}
