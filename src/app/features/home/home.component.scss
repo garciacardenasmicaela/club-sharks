@@ -406,8 +406,10 @@ address {
 .section-light {
   background:var(--sk-cream);
   color:var(--sk-navy-900)}
-.story,.membership,.benefits {
+.membership,.benefits {
   padding:clamp(100px,12vw,170px) 0}
+.story {
+  padding:clamp(48px,6vw,84px) 0 clamp(100px,12vw,170px)}
 .editorial-heading {
   grid-template-columns:.48fr 1.52fr;
   align-items:start;
@@ -904,6 +906,8 @@ address {
   opacity:.52;
   font-style:normal;
   font-weight:300}
+.category-marquee {
+  display:none}
 .locations-section {
   background:var(--sk-navy-900);
   color:var(--sk-white);
@@ -1516,8 +1520,10 @@ address {
   height:60px}
 .marquee-track span {
   font-size:1.05rem}
-.story,.membership,.benefits {
+.membership,.benefits {
   padding:95px 0}
+.story {
+  padding:36px 0 95px}
 .heading-copy,.benefits-intro {
   grid-template-columns:1fr;
   gap:26px}
@@ -1537,7 +1543,11 @@ address {
 .step-card {
   border-radius:18px;
   min-height:285px;
-  padding:22px}
+  padding:22px;
+  align-items:center;
+  text-align:center}
+.step-top {
+  justify-content:center}
 .step-card:hover {
   transform:none}
 .step-icon {
@@ -1624,9 +1634,25 @@ address {
   padding:50px 0;
   overflow:hidden}
 .category-row {
-  justify-content:flex-start;
+  display:none}
+.category-marquee {
+  align-items:center;
+  display:flex;
+  overflow:hidden}
+.category-marquee-track {
+  white-space:nowrap;
+  flex:none;
+  align-items:center;
   min-width:max-content;
-  font-size:1.7rem}
+  animation:22s linear infinite marquee;
+  gap:22px;
+  font-size:1.7rem;
+  font-weight:800;
+  display:flex}
+.category-marquee-track i {
+  opacity:.52;
+  font-style:normal;
+  font-weight:300}
 .footer-top {
   grid-template-columns:1fr;
   gap:55px}
@@ -1649,11 +1675,29 @@ address {
   gap:26px}
 .locations article,.locations article:first-child {
   min-height:auto;
-  padding:0 0 6px}
+  padding:0 0 6px;
+  flex-direction:column;
+  align-items:center;
+  text-align:center}
+.footer-top {
+  text-align:center}
+.footer-brand {
+  align-items:center;
+  display:flex;
+  flex-direction:column}
+.footer-nav {
+  text-align:center}
+.footer-nav>div {
+  justify-items:center}
+.social-links {
+  justify-content:center}
 .footer-bottom {
   flex-direction:column;
-  align-items:flex-start;
+  align-items:center;
+  text-align:center;
   gap:15px}
+.footer-bottom div {
+  justify-content:center}
 .dialog-shell {
   grid-template-columns:1fr;
   min-height:0}

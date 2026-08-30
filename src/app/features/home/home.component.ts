@@ -273,7 +273,18 @@ import * as icons from '../../shared/components/icon/lucide-icons';
       </section>
 
       <section class="categories" aria-label="Categorías de comercios afiliados">
-        <div class="container category-row"><span>Entrenamiento</span><i>+</i><span>Nutrición</span><i>+</i><span>Bienestar</span><i>+</i><span>Rendimiento</span></div>
+        <!-- En desktop entran las 4 sin cortarse: fila fija. En mobile no entran, así que
+             se muestra en su lugar una cinta que se desplaza sola (mismo mecanismo que el
+             marquee de arriba), para no cortar el texto a la mitad. -->
+        <div class="container category-row">
+          <span>Entrenamiento</span><i>+</i><span>Nutrición</span><i>+</i><span>Bienestar</span><i>+</i><span>Rendimiento</span>
+        </div>
+        <div class="category-marquee" aria-hidden="true">
+          <div class="category-marquee-track">
+            <span>Entrenamiento</span><i>+</i><span>Nutrición</span><i>+</i><span>Bienestar</span><i>+</i><span>Rendimiento</span><i>+</i>
+            <span>Entrenamiento</span><i>+</i><span>Nutrición</span><i>+</i><span>Bienestar</span><i>+</i><span>Rendimiento</span><i>+</i>
+          </div>
+        </div>
       </section>
 
       <section class="locations-section" aria-labelledby="locations-title">
