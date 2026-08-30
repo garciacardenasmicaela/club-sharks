@@ -7,89 +7,94 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CouponService } from '../../../core/services/coupon.service';
 import { RewardService } from '../../../core/services/reward.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import * as icons from '../../../shared/components/icon/lucide-icons';
 
 @Component({
   selector: 'app-premios',
-  imports: [DecimalPipe, RouterLink],
-  styleUrl: './premios.component.scss',
+  imports: [DecimalPipe, RouterLink, IconComponent],
   template: `
-    <section class="page">
+    <div class="member-heading panel-heading">
+      <div>
+        <span class="member-eyebrow">Catálogo de canjes</span>
+        <h1>Premios</h1>
+        <p>Convertí tus puntos en productos y experiencias Sharks.</p>
+      </div>
+      <span class="balance-pill"><strong>{{ saldo() | number: '1.0-0' }}</strong> puntos disponibles</span>
+    </div>
 
-      <div class="spread">
-        <div>
-          <h1>Premios</h1>
-          <p class="lead">Canjeá tus puntos y retirá el premio en el local.</p>
-        </div>
-        <p class="saldo">
-          <strong>{{ saldo() | number: '1.0-0' }}</strong>
-          <span class="muted">puntos disponibles</span>
+    @if (error()) {
+      <p class="alert error">{{ error() }}</p>
+    }
+
+    @if (cuponEmitido(); as cupon) {
+      <div class="alert ok">
+        <strong>¡Canje confirmado!</strong> Presentá este código en la caja para retirar
+        {{ cupon.rewardNombre }}: <strong class="mono">{{ cupon.codigo }}</strong>.
+        <a routerLink="/socio/cupones">Ver todos mis cupones</a>
+      </div>
+    }
+
+    @if (!auth.estaVerificado()) {
+      <p class="support-account-note">
+        <app-icon [node]="icons.info" [size]="16" />
+        <span>Verificá tu correo para poder canjear. <a routerLink="/verificar">Ir a verificación</a></span>
+      </p>
+    }
+
+    @if (cargando()) {
+      <p class="empty"><span class="spinner" aria-hidden="true"></span> Cargando premios…</p>
+    } @else if (premios().length === 0) {
+      <div class="empty-state">
+        <span class="empty-icon"><app-icon [node]="icons.gift" [size]="27" /></span>
+        <span class="empty-kicker">Catálogo pendiente</span>
+        <h2>Tus próximos premios van a aparecer acá.</h2>
+        <p>
+          El club todavía no cargó premios disponibles. Cuando haya novedades vas a poder ver
+          el costo en puntos y canjear desde esta pantalla.
         </p>
       </div>
-
-      @if (error()) {
-        <p class="alert error">{{ error() }}</p>
-      }
-
-      @if (cuponEmitido(); as cupon) {
-        <div class="alert ok emitido">
-          <strong>¡Canje confirmado!</strong>
-          <p>
-            Presentá este código en la caja para retirar
-            <strong>{{ cupon.rewardNombre }}</strong
-            >:
-          </p>
-          <p class="codigo mono">{{ cupon.codigo }}</p>
-          <a routerLink="/socio/cupones">Ver todos mis cupones</a>
-        </div>
-      }
-
-      @if (!auth.estaVerificado()) {
-        <p class="alert info">
-          Verificá tu correo para poder canjear.
-          <a routerLink="/verificar">Ir a verificación</a>
-        </p>
-      }
-
-      @if (cargando()) {
-        <p class="empty"><span class="spinner" aria-hidden="true"></span> Cargando premios…</p>
-      } @else if (premios().length === 0) {
-        <p class="empty">Todavía no hay premios cargados en el catálogo.</p>
-      } @else {
-        <div class="grid cols">
-          @for (premio of premios(); track premio.id) {
-            <article class="card premio">
+    } @else {
+      <div class="reward-grid">
+        @for (premio of premios(); track premio.id) {
+          <article class="reward-card surface-card">
+            <div>
               <h2>{{ premio.nombre }}</h2>
-              <p class="muted descripcion">{{ premio.descripcion }}</p>
-              <strong class="costo">{{ premio.costoPuntos | number: '1.0-0' }} pts</strong>
+              <p>{{ premio.descripcion }}</p>
+            </div>
+            <div class="reward-meta">
+              <strong>{{ premio.costoPuntos | number: '1.0-0' }} pts</strong>
               @if (premio.stock !== null) {
-                <span class="muted stock">Quedan {{ premio.stock }}</span>
+                <span class="period-chip">Quedan {{ premio.stock }}</span>
               }
-              <button
-                class="btn"
-                type="button"
-                [disabled]="!puedeCanjear(premio) || canjeando() === premio.id"
-                (click)="canjear(premio)"
-              >
-                @if (canjeando() === premio.id) {
-                  <span class="spinner" aria-hidden="true"></span>
-                  Canjeando…
-                } @else if (saldo() < premio.costoPuntos) {
-                  Te faltan {{ premio.costoPuntos - saldo() | number: '1.0-0' }} pts
-                } @else {
-                  Canjear
-                }
-              </button>
-            </article>
-          }
-        </div>
-      }
-    </section>
+            </div>
+            <button
+              class="primary-action"
+              type="button"
+              [disabled]="!puedeCanjear(premio) || canjeando() === premio.id"
+              (click)="canjear(premio)"
+            >
+              @if (canjeando() === premio.id) {
+                <span class="spinner" aria-hidden="true"></span>
+                Canjeando…
+              } @else if (saldo() < premio.costoPuntos) {
+                Te faltan {{ premio.costoPuntos - saldo() | number: '1.0-0' }} pts
+              } @else {
+                Canjear <app-icon [node]="icons.arrowRight" [size]="16" />
+              }
+            </button>
+          </article>
+        }
+      </div>
+    }
   `,
 })
 export class PremiosComponent {
   readonly auth = inject(AuthService);
   private readonly rewards = inject(RewardService);
   private readonly coupons = inject(CouponService);
+  protected readonly icons = icons;
+
   readonly premios = signal<Reward[]>([]);
   readonly cargando = signal(true);
   readonly error = signal('');

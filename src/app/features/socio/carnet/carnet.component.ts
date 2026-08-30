@@ -2,56 +2,82 @@ import { Component, ElementRef, afterNextRender, inject, viewChild } from '@angu
 import * as QRCode from 'qrcode';
 import { tierDef } from '../../../core/config/club-rules';
 import { AuthService } from '../../../core/services/auth.service';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import * as icons from '../../../shared/components/icon/lucide-icons';
+import { enmascararDni } from '../../../core/utils/mask';
 
 /** Prefijo del contenido del QR, para que la caja distinga un carnet de cualquier otro código. */
 export const PREFIJO_QR_CARNET = 'SHARKS:';
 
 @Component({
   selector: 'app-carnet',
-  imports: [],
-  styleUrl: './carnet.component.scss',
+  imports: [IconComponent],
   template: `
-    <section class="page angosta">
+    <div class="member-heading panel-heading">
+      <div>
+        <span class="member-eyebrow">Identificación personal</span>
+        <h1>Mi carnet digital</h1>
+        <p>Tu acceso rápido para acreditar compras en cualquier sucursal Sharks.</p>
+      </div>
+      <span class="status-pill"><app-icon [node]="icons.badgeCheck" [size]="16" /> Credencial activa</span>
+    </div>
 
-      <h1>Mi carnet</h1>
-      <p class="lead">Mostralo en caja para identificarte al instante. Es personal e intransferible.</p>
-
-      @if (socio(); as s) {
-        <div class="carnet" [class]="s.tier">
-          <div class="carnet-encabezado">
-            <span class="marca">CLUB SHARKS</span>
-            <span class="badge">{{ nivel(s.tier) }}</span>
+    @if (socio(); as s) {
+      <div class="carnet-layout">
+        <article class="digital-pass" [attr.aria-label]="'Carnet digital de ' + s.nombre">
+          <div class="pass-glow" aria-hidden="true"></div>
+          <div class="pass-top">
+            <picture>
+              <source srcset="/img/logo-sharks.webp" type="image/webp" />
+              <img src="/img/logo-sharks.png" alt="Sharks" width="1200" height="733" />
+            </picture>
+            <span>Carnet digital</span>
           </div>
-
-          <div class="carnet-cuerpo">
-            <div class="carnet-datos">
-              <strong class="nombre">{{ nombre(s) }}</strong>
-              <span class="dni">DNI {{ s.dni }}</span>
-              <span class="socio-desde">Socio desde {{ desde(s.creadoEn) }}</span>
-            </div>
-
-            <div class="carnet-qr">
-              <canvas #qr role="img" aria-label="Código QR de tu carnet, para escanear en caja"></canvas>
-            </div>
+          <div class="pass-body">
+            <span class="pass-level">Nivel {{ nivel(s.tier) }}</span>
+            <h2>{{ s.nombre }} {{ s.apellido }}</h2>
+            <dl>
+              <div><dt>DNI</dt><dd>{{ dniEnmascarado() }}</dd></div>
+              <div><dt>Socio desde</dt><dd>{{ desde(s.creadoEn) }}</dd></div>
+            </dl>
           </div>
+          <div class="pass-qr" aria-label="Código QR de tu carnet, para escanear en caja">
+            <span><canvas #qr role="img"></canvas></span>
+            <small>Presentalo<br />en caja</small>
+          </div>
+          <div class="pass-footer">
+            <span>{{ s.activo ? 'Socio activo' : 'Socio inactivo' }}</span>
+            <strong>CLUB SHARKS</strong>
+          </div>
+        </article>
 
-          <p class="carnet-pie">Intransferible. Presentalo junto a tu DNI en el local.</p>
-        </div>
-      }
-    </section>
+        <aside class="carnet-help surface-card">
+          <span class="card-kicker">Cómo usarlo</span>
+          <h2>Sumá puntos sin demoras.</h2>
+          <ol>
+            <li><span>01</span><div><strong>Abrí tu carnet</strong><p>Tenelo preparado antes de llegar a caja.</p></div></li>
+            <li><span>02</span><div><strong>Mostrá tu código</strong><p>El equipo Sharks va a escanear tu identificación.</p></div></li>
+            <li><span>03</span><div><strong>Verificá tus puntos</strong><p>El movimiento aparece en tu historial al instante.</p></div></li>
+          </ol>
+          <p class="prototype-disclaimer">
+            <app-icon [node]="icons.info" [size]="16" /> Intransferible: es personal, presentalo
+            junto a tu DNI en el local.
+          </p>
+        </aside>
+      </div>
+    }
   `,
 })
 export class CarnetComponent {
   private readonly auth = inject(AuthService);
   private readonly qrCanvas = viewChild<ElementRef<HTMLCanvasElement>>('qr');
+  protected readonly icons = icons;
   readonly socio = this.auth.appUser;
+
+  readonly dniEnmascarado = () => enmascararDni(this.socio()?.dni ?? '');
 
   constructor() {
     afterNextRender(() => this.dibujarQr());
-  }
-
-  nombre(socio: { nombre: string; apellido: string }): string {
-    return `${socio.nombre} ${socio.apellido}`.trim();
   }
 
   nivel(tier: Parameters<typeof tierDef>[0]): string {
@@ -68,9 +94,9 @@ export class CarnetComponent {
     if (!uid || !canvas) return;
 
     await QRCode.toCanvas(canvas, `${PREFIJO_QR_CARNET}${uid}`, {
-      width: 168,
-      margin: 1,
-      color: { dark: '#061a2e', light: '#ffffff' },
+      width: 72,
+      margin: 0,
+      color: { dark: '#05090e', light: '#ffffff' },
     });
   }
 }

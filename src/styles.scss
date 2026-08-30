@@ -1717,3 +1717,69 @@ body[data-active-panel=panel-carnet] .member-main {
   animation-iteration-count:1!important}
 }
 
+
+/* Catálogo de premios: el prototipo solo definió el estado vacío, esta tarjeta para cuando
+   sí hay premios cargados sigue el mismo lenguaje visual (surface-card + primary-action). */
+.reward-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 18px;
+}
+.reward-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 220px;
+}
+.reward-card h2 {
+  font-family: var(--sk-font-display);
+  letter-spacing: -0.03em;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+.reward-card p {
+  color: #5b6c79;
+  margin-top: 10px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.reward-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.reward-meta strong {
+  font-family: var(--sk-font-display);
+  letter-spacing: -0.03em;
+  font-size: 1.15rem;
+  color: var(--sk-navy-900);
+}
+.reward-card .primary-action {
+  width: 100%;
+  justify-content: center;
+}
+.reward-card .primary-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Columna de puntos en la tabla de movimientos: positivo/negativo con color. */
+.history-card .derecha { text-align: right; }
+.history-card .suma { color: #15803d; }
+.history-card .resta { color: var(--sk-danger); }
+
+.reward-beneficio {
+  color: var(--sk-accent);
+  font-weight: 750;
+  margin-top: 8px;
+}
+.reward-meta span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #60717e;
+  font-size: 0.72rem;
+}
