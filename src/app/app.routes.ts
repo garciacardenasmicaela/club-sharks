@@ -1,11 +1,15 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
 import { authGuard } from './core/guards/auth.guard';
+import { HomeComponent } from './features/home/home.component';
 
 export const routes: Routes = [
   {
+    // Sin loadComponent a propósito: es la puerta de entrada del sitio, y perder tiempo
+    // en traer su chunk aparte solo suma un parpadeo (navbar/footer viejos un instante
+    // mientras carga) antes de mostrar la que sin dudas es la pantalla más visitada.
     path: '',
-    loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent),
+    component: HomeComponent,
   },
   {
     path: 'registro',
