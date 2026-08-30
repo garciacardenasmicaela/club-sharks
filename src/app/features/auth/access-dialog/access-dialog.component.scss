@@ -1,0 +1,229 @@
+/* Entrada breve: sin @starting-style el paso display:none -> block no tiene nada que
+   animar. Con prefers-reduced-motion, el bloque de más abajo la desactiva. */
+.access-dialog {
+  border-radius:var(--sk-radius-lg-landing);
+  background:var(--sk-navy-900);
+  width:min(970px,100% - 32px);
+  max-height:min(760px,100dvh - 32px);
+  color:var(--sk-white);
+  border:1px solid #ffffff29;
+  padding:0;
+  overflow:hidden;
+  box-shadow:0 40px 120px #0000009e;
+  opacity:1;
+  transform:translateY(0) scale(1);
+  transition:opacity .22s var(--sk-ease-out), transform .22s var(--sk-ease-out), overlay .22s allow-discrete, display .22s allow-discrete}
+.access-dialog::backdrop {
+  -webkit-backdrop-filter:blur(13px);
+  backdrop-filter:blur(13px);
+  background:#02060bc2;
+  opacity:1;
+  transition:opacity .22s var(--sk-ease-out), overlay .22s allow-discrete, display .22s allow-discrete}
+@starting-style {
+  .access-dialog[open] {
+    opacity:0;
+    transform:translateY(10px) scale(.97)}
+  .access-dialog[open]::backdrop {
+    opacity:0}
+}
+.access-dialog:not([open]) {
+  opacity:0;
+  transform:translateY(10px) scale(.97)}
+@media (prefers-reduced-motion:reduce) {
+  .access-dialog,.access-dialog::backdrop {
+    transition:none}
+}
+.dialog-shell {
+  grid-template-columns:.88fr 1.12fr;
+  min-height:650px;
+  display:grid}
+.dialog-visual {
+  background:var(--sk-navy-950);
+  isolation:isolate;
+  flex-direction:column;
+  justify-content:space-between;
+  padding:34px;
+  display:flex;
+  position:relative;
+  overflow:hidden}
+.dialog-visual:after {
+  content:"";
+  z-index:2;
+  background:rgba(var(--sk-accent-rgb), .48);
+  filter:blur(72px);
+  pointer-events:none;
+  border-radius:50%;
+  width:300px;
+  height:300px;
+  position:absolute;
+  bottom:-100px;
+  right:-110px}
+.dialog-visual-media,.dialog-visual-media img,.dialog-visual-shade {
+  width:100%;
+  height:100%;
+  position:absolute;
+  inset:0}
+.dialog-visual-media {
+  z-index:0}
+.dialog-visual-media img {
+  object-fit:cover;
+  object-position:68% center;
+  filter:saturate(.48)contrast(1.08)brightness(.78);
+  transform:scale(1.025)}
+.dialog-visual-shade {
+  z-index:1;
+  background:linear-gradient(#03091233 0% 42%,#030912f0 100%),linear-gradient(90deg,#071321b8,#0713211f)}
+.dialog-brand-mark {
+  z-index:3;
+  background:0 0;
+  border:0;
+  width:min(168px,68%);
+  margin-inline:auto;
+  padding:0;
+  position:relative}
+.dialog-brand-mark img {
+  object-fit:contain;
+  filter:drop-shadow(0 10px 18px #00000061);
+  width:100%;
+  height:auto}
+.dialog-visual-copy {
+  z-index:3;
+  padding:0 26px 10px;
+  position:relative}
+.dialog-visual-copy span {
+  color:#8fb0ff;
+  letter-spacing:.15em;
+  text-transform:uppercase;
+  font-size:.64rem;
+  font-weight:800;
+  display:block}
+.dialog-visual-copy strong {
+  max-width:290px;
+  font-family:var(--sk-font-display);
+  letter-spacing:-.045em;
+  text-shadow:0 4px 24px #0000005c;
+  margin-top:15px;
+  font-size:3.15rem;
+  font-weight:800;
+  line-height:.94;
+  display:block}
+.dialog-content {
+  padding:38px 42px 30px;
+  overflow-y:auto}
+.dialog-header {
+  justify-content:space-between;
+  gap:24px;
+  display:flex}
+.dialog-eyebrow {
+  color:var(--sk-silver);
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  font-size:.62rem;
+  font-weight:800}
+.dialog-header h2 {
+  max-width:390px;
+  font-family:var(--sk-font-display);
+  letter-spacing:-.04em;
+  margin-top:10px;
+  font-size:clamp(2.2rem,3.6vw,3.25rem);
+  font-weight:800;
+  line-height:.98}
+.dialog-close {
+  border:1px solid var(--sk-line-light);
+  width:46px;
+  height:46px;
+  color:var(--sk-white);
+  background:#ffffff08;
+  border-radius:50%;
+  flex:none;
+  font-size:1.4rem}
+.dialog-tabs {
+  background:var(--sk-navy-950);
+  border-radius:999px;
+  margin:28px 0 22px;
+  padding:4px;
+  display:flex}
+.dialog-tabs button {
+  color:#7d8b97;
+  min-height:44px;
+  transition:color var(--sk-duration-fast), background var(--sk-duration-fast);
+  background:0 0;
+  border:0;
+  border-radius:999px;
+  flex:1;
+  font-size:.72rem;
+  font-weight:800}
+.dialog-tabs button[aria-selected=true] {
+  background:var(--sk-navy-700);
+  color:var(--sk-white);
+  box-shadow:inset 0 0 0 1px var(--sk-line-light)}
+.dialog-panel[hidden] {
+  display:none}
+.field {
+  gap:8px;
+  margin-top:15px;
+  display:grid}
+.field label {
+  color:var(--sk-silver);
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  font-size:.65rem;
+  font-weight:800}
+.field-label-row {
+  justify-content:space-between;
+  align-items:center;
+  display:flex}
+.link-button {
+  min-height:30px;
+  color:var(--sk-silver);
+  text-underline-offset:3px;
+  background:0 0;
+  border:0;
+  font-size:.67rem;
+  text-decoration:underline}
+.field input {
+  border:1px solid var(--sk-line-light);
+  width:100%;
+  min-height:51px;
+  color:var(--sk-white);
+  transition:border-color var(--sk-duration-fast), box-shadow var(--sk-duration-fast);
+  background:#0309128c;
+  border-radius:13px;
+  outline:none;
+  padding:0 15px}
+.field input::placeholder {
+  color:#657481}
+.field input:focus {
+  border-color:var(--sk-silver);
+  box-shadow:0 0 0 3px #aeb9c41a}
+.field input[aria-invalid=true] {
+  border-color:var(--sk-accent)}
+.field-error {
+  color:#9ab8ff;
+  min-height:1em;
+  font-size:.64rem}
+.submit-button {
+  margin-top:17px}
+.submit-button i {
+  font-style:normal}
+.submit-button.is-loading {
+  opacity:.68;
+  pointer-events:none}
+.prototype-note {
+  color:#6f7e89;
+  text-align:center;
+  margin-top:18px;
+  font-size:.64rem}
+
+@media (width<=760px) {
+  .dialog-shell {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .dialog-visual {
+    display: none;
+  }
+  .dialog-content {
+    padding: 28px 21px 25px;
+  }
+}

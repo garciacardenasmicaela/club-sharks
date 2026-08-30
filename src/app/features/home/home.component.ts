@@ -1,7 +1,8 @@
-import { Component, HostListener, OnDestroy, OnInit, effect, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, HostListener, OnDestroy, OnInit, effect, inject, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { siFacebook, siInstagram, siTiktok, siWhatsapp } from 'simple-icons';
 import { AuthService } from '../../core/services/auth.service';
+import { AccessDialogComponent } from '../auth/access-dialog/access-dialog.component';
 import { BrandIconComponent } from '../../shared/components/icon/brand-icon.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import * as icons from '../../shared/components/icon/lucide-icons';
@@ -11,13 +12,14 @@ import * as icons from '../../shared/components/icon/lucide-icons';
  * header y footer — por eso la ruta raíz está marcada en `App` para no mostrar el
  * navbar/footer genéricos encima.
  *
- * El modal de acceso/registro del prototipo todavía no está portado (queda para la
- * siguiente etapa): "Ingresar" y "Ser parte" navegan por ahora a las pantallas reales de
- * /ingresar y /registro, que ya están conectadas al backend.
+ * "Ingresar"/"Ser parte" abren el modal de acceso (AccessDialogComponent) sin salir de la
+ * página. /ingresar y /registro siguen existiendo como rutas propias además del modal —
+ * hace falta poder entrar por URL directa, y es a donde un gestor de contraseñas redirige
+ * al guardar la cuenta.
  */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, IconComponent, BrandIconComponent],
+  imports: [RouterLink, IconComponent, BrandIconComponent, AccessDialogComponent],
   styleUrl: './home.component.scss',
   template: `
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -45,8 +47,8 @@ import * as icons from '../../shared/components/icon/lucide-icons';
               <span>Mi panel</span><span aria-hidden="true">↗</span>
             </a>
           } @else {
-            <button class="text-action" type="button" (click)="irA('/ingresar')">Ingresar</button>
-            <button class="button button-small button-primary" type="button" (click)="irA('/registro')">
+            <button class="text-action" type="button" (click)="abrirAcceso('login')">Ingresar</button>
+            <button class="button button-small button-primary" type="button" (click)="abrirAcceso('signup')">
               Ser parte <span aria-hidden="true">↗</span>
             </button>
           }
@@ -75,7 +77,7 @@ import * as icons from '../../shared/components/icon/lucide-icons';
       @if (auth.estaLogueado()) {
         <a class="button button-primary" [routerLink]="panelDe()">Ir a mi panel</a>
       } @else {
-        <button class="button button-primary" type="button" (click)="irA('/ingresar')">Ingresar a Club Sharks</button>
+        <button class="button button-primary" type="button" (click)="abrirAcceso('login')">Ingresar a Club Sharks</button>
       }
       <p>Sumá puntos. Subí de nivel. Sentite parte.</p>
     </div>
@@ -111,7 +113,7 @@ import * as icons from '../../shared/components/icon/lucide-icons';
                   <span>Ir a mi panel</span><span class="button-arrow" aria-hidden="true">↗</span>
                 </a>
               } @else {
-                <button class="button button-primary" type="button" (click)="irA('/registro')">
+                <button class="button button-primary" type="button" (click)="abrirAcceso('signup')">
                   <span>Quiero ser parte</span><span class="button-arrow" aria-hidden="true">↗</span>
                 </button>
               }
@@ -223,7 +225,7 @@ import * as icons from '../../shared/components/icon/lucide-icons';
               <div class="benefit-tag">Experiencias</div>
               <div class="benefit-copy">
                 <span>Movimiento 01</span><h3>Entrená con tu tribu.</h3><p>Accesos, clases y experiencias para seguir avanzando.</p>
-                <button class="card-link" type="button" (click)="irA('/registro')">Descubrir beneficios <i aria-hidden="true">↗</i></button>
+                <button class="card-link" type="button" (click)="abrirAcceso('signup')">Descubrir beneficios <i aria-hidden="true">↗</i></button>
               </div>
             </article>
             <article class="benefit-card">
@@ -247,7 +249,7 @@ import * as icons from '../../shared/components/icon/lucide-icons';
               <div class="benefit-tag">Comercios aliados</div>
               <div class="benefit-copy">
                 <span>Movimiento 03</span><h3>Tu bienestar continúa.</h3><p>Beneficios en entrenamiento, nutrición y rendimiento.</p>
-                <button class="card-link" type="button" (click)="irA('/registro')">Explorar alianzas <i aria-hidden="true">↗</i></button>
+                <button class="card-link" type="button" (click)="abrirAcceso('signup')">Explorar alianzas <i aria-hidden="true">↗</i></button>
               </div>
             </article>
           </div>
@@ -267,7 +269,7 @@ import * as icons from '../../shared/components/icon/lucide-icons';
           <h2 id="community-title">Moverte es personal.<br /><em>Avanzar es en equipo.</em></h2>
           <p>Tu próxima compra puede ser el comienzo. Activá tu carnet digital y empezá a construir tu recorrido en Club Sharks.</p>
           @if (!auth.estaLogueado()) {
-            <button class="button button-light" type="button" (click)="irA('/registro')"><span>Crear mi cuenta</span><span aria-hidden="true">↗</span></button>
+            <button class="button button-light" type="button" (click)="abrirAcceso('signup')"><span>Crear mi cuenta</span><span aria-hidden="true">↗</span></button>
           }
         </div>
       </section>
@@ -357,11 +359,13 @@ import * as icons from '../../shared/components/icon/lucide-icons';
         </div>
       </div>
     </footer>
+
+    <app-access-dialog #accessDialog />
   `,
 })
 export class HomeComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
+  private readonly accessDialog = viewChild.required(AccessDialogComponent);
 
   protected readonly icons = icons;
   protected readonly brandIcons = {
@@ -405,8 +409,8 @@ export class HomeComponent implements OnInit, OnDestroy {
     return this.auth.esAdmin() ? '/admin' : '/socio';
   }
 
-  irA(ruta: string): void {
-    this.router.navigate([ruta]);
+  abrirAcceso(tab: 'login' | 'signup'): void {
+    this.accessDialog().abrir(tab);
   }
 
   @HostListener('window:scroll')
