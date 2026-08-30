@@ -216,8 +216,8 @@ import * as icons from '../../shared/components/icon/lucide-icons';
           <div class="benefit-grid">
             <article class="benefit-card benefit-featured">
               <picture>
-                <source srcset="/img/hero-entrenamiento-sm.webp 640w, /img/hero-entrenamiento.webp 960w" sizes="(max-width: 760px) 100vw, 58vw" type="image/webp" />
-                <img src="/img/hero-entrenamiento-sm.jpg" alt="Socia de Club Sharks entrenando al aire libre" width="960" height="1280" loading="lazy" decoding="async" />
+                <source srcset="/img/beneficio-outdoor.webp 640w, /img/beneficio-outdoor@2x.webp 960w" sizes="(max-width: 760px) 100vw, 58vw" type="image/webp" />
+                <img src="/img/beneficio-outdoor.jpg" alt="Socia de Club Sharks entrenando al aire libre" width="960" height="1280" loading="lazy" decoding="async" />
               </picture>
               <div class="benefit-overlay"></div>
               <div class="benefit-tag">Experiencias</div>
