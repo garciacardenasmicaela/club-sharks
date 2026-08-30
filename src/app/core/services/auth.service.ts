@@ -26,7 +26,11 @@ export class AuthService {
   private readonly users = inject(UserService);
   private readonly functions = inject(Functions);
 
-  private readonly _firebaseUser = signal<FirebaseUser | null>(null);
+  // `equal: () => false` porque `fbUser.reload()` muta el mismo objeto `User` en vez de
+  // devolver uno nuevo: sin esto, la comparación por referencia de la señal descarta el
+  // `.set()` posterior a un reload (mismo objeto) y `estaVerificado` nunca se recalcula,
+  // aunque `emailVerified` sí haya cambiado.
+  private readonly _firebaseUser = signal<FirebaseUser | null>(null, { equal: () => false });
   private readonly _appUser = signal<AppUser | null>(null);
   private readonly _cargando = signal(true);
 
