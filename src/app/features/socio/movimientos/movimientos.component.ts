@@ -72,7 +72,10 @@ export class MovimientosComponent {
 
   private async cargar(): Promise<void> {
     const uid = this.auth.appUser()?.uid;
-    if (!uid) return;
+    if (!uid) {
+      this.cargando.set(false);
+      return;
+    }
 
     try {
       this.movimientos.set(await this.points.historial(uid));
