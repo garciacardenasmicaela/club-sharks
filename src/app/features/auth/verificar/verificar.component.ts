@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { aplicarTemaBody } from '../../../core/utils/tema-body';
 
 /**
  * Pantalla de verificación de identidad.
@@ -85,6 +86,10 @@ export class VerificarComponent {
   readonly aviso = signal('');
   readonly codigo = signal('');
   readonly codigoTocado = signal(false);
+
+  constructor() {
+    aplicarTemaBody('tema-auth');
+  }
 
   async verificar(): Promise<void> {
     if (this.codigo().length !== 6 || this.ocupado()) return;

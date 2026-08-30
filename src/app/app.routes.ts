@@ -76,6 +76,13 @@ export const routes: Routes = [
             (m) => m.ComerciosComponent,
           ),
       },
+      {
+        path: 'soporte',
+        loadComponent: () =>
+          import('./features/socio/soporte-portal/soporte-portal.component').then(
+            (m) => m.SoportePortalComponent,
+          ),
+      },
     ],
   },
 

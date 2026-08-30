@@ -12,10 +12,15 @@ const DESTINO = process.env['CLUB_SHARKS_SOPORTE_EMAIL'] || 'garciacardenasmicae
 
 interface SoporteData {
   asunto: string;
+  /** Texto libre: el mensaje completo (form público) o el detalle del problema (portal). */
   cuerpo: string;
-  /** Solo hace falta si no hay sesión iniciada: es quien no puede entrar a su cuenta. */
+  /** Solo hace falta si no hay sesión iniciada. */
   nombre?: string;
   email?: string;
+  /** Campos propios del formulario del portal — no se piden en el público. */
+  tipo?: string;
+  sucursal?: string;
+  dispositivo?: string;
 }
 
 function escaparHtml(texto: string): string {
@@ -28,7 +33,9 @@ function escaparHtml(texto: string): string {
  *
  * Sin `onCall({ ... })` autenticado a propósito: hace falta que también lo pueda usar
  * alguien que no puede entrar a su cuenta (no le llegó el código, se le olvidó la
- * contraseña) desde la pantalla de login, donde todavía no hay sesión.
+ * contraseña) desde la pantalla de login, donde todavía no hay sesión. Cuando sí hay
+ * sesión (formulario del portal), además del correo se guarda un ticket en
+ * `soporteTickets` para que el socio pueda ver el seguimiento de sus solicitudes.
  */
 export const enviarSoporte = onCall<SoporteData>({ secrets: [RESEND_API_KEY] }, async (request) => {
   const asunto = request.data?.asunto?.trim();
@@ -39,6 +46,10 @@ export const enviarSoporte = onCall<SoporteData>({ secrets: [RESEND_API_KEY] }, 
   if (asunto.length > ASUNTO_MAXIMO || cuerpo.length > CUERPO_MAXIMO) {
     throw new HttpsError('invalid-argument', 'El mensaje es demasiado largo.');
   }
+
+  const tipo = request.data?.tipo?.trim() || '';
+  const sucursal = request.data?.sucursal?.trim() || '';
+  const dispositivo = request.data?.dispositivo?.trim() || '';
 
   let nombreContacto = request.data?.nombre?.trim() || '';
   let emailContacto = request.data?.email?.trim().toLowerCase() || '';
@@ -71,6 +82,14 @@ export const enviarSoporte = onCall<SoporteData>({ secrets: [RESEND_API_KEY] }, 
   }
   await cooldownRef.set({ enviadoEn: new Date().toISOString() });
 
+  const detalleExtra = [
+    tipo && `<p><strong>Tipo:</strong> ${escaparHtml(tipo)}</p>`,
+    sucursal && `<p><strong>Sucursal:</strong> ${escaparHtml(sucursal)}</p>`,
+    dispositivo && `<p><strong>Dispositivo/navegador:</strong> ${escaparHtml(dispositivo)}</p>`,
+  ]
+    .filter(Boolean)
+    .join('');
+
   await enviarCorreo({
     to: DESTINO,
     subject: `[Soporte Club Sharks] ${asunto}`,
@@ -79,11 +98,29 @@ export const enviarSoporte = onCall<SoporteData>({ secrets: [RESEND_API_KEY] }, 
       <div style="font-family: system-ui, sans-serif; max-width: 560px; margin: 0 auto;">
         <p><strong>De:</strong> ${escaparHtml(nombreContacto || 'Sin nombre')} (${escaparHtml(emailContacto)})</p>
         <p><strong>Asunto:</strong> ${escaparHtml(asunto)}</p>
+        ${detalleExtra}
         <hr />
         <p style="white-space: pre-wrap;">${escaparHtml(cuerpo)}</p>
       </div>
     `,
   });
 
-  return { ok: true };
+  let ticketId: string | null = null;
+  if (uid) {
+    const ref = await db.collection('soporteTickets').add({
+      uid,
+      nombre: nombreContacto,
+      email: emailContacto,
+      tipo: tipo || null,
+      asunto,
+      sucursal: sucursal || null,
+      dispositivo: dispositivo || null,
+      detalle: cuerpo,
+      estado: 'abierto',
+      creadoEn: new Date().toISOString(),
+    });
+    ticketId = ref.id;
+  }
+
+  return { ok: true, ticketId };
 });

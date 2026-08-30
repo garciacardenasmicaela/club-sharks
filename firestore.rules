@@ -73,6 +73,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Casos de soporte: los crea enviarSoporte (SDK de admin). El socio puede ver el
+    // seguimiento de sus propias solicitudes, nunca las de otro.
+    match /soporteTickets/{id} {
+      allow read: if esAdmin() || (logueado() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
     // El canje baja el stock desde `canjearPremio` (SDK de admin); del cliente solo el
     // panel edita el catálogo.
     match /rewards/{id} {

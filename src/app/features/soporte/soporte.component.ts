@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { SoporteService } from '../../core/services/soporte.service';
 import { mensajeDeError } from '../../core/utils/firebase-errors';
+import { aplicarTemaBody } from '../../core/utils/tema-body';
 
 /**
  * Soporte técnico: un solo formulario que sirve tanto para el socio logueado (autocompleta
@@ -87,6 +88,10 @@ export class SoporteComponent {
   readonly enviado = signal(false);
   readonly error = signal('');
   readonly correoEnviado = signal('');
+
+  constructor() {
+    aplicarTemaBody('tema-auth');
+  }
 
   readonly form = this.fb.nonNullable.group({
     nombre: [''],

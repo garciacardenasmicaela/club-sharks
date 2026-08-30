@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { aplicarTemaBody } from '../../../core/utils/tema-body';
 
 @Component({
   selector: 'app-ingresar',
@@ -75,6 +76,10 @@ export class IngresarComponent {
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
   });
+
+  constructor() {
+    aplicarTemaBody('tema-auth');
+  }
 
   invalido(campo: string): boolean {
     const control = this.form.get(campo);

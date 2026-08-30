@@ -73,7 +73,7 @@ interface TabPortal {
       <div class="member-shell">
         <div><strong>Club Sharks</strong><span>Comunidad, progreso y pertenencia.</span></div>
         <div class="member-footer-links">
-          <a routerLink="/soporte">Soporte para socios</a>
+          <a routerLink="/socio/soporte">Soporte para socios</a>
           <a href="https://www.instagram.com/sharkstucuman" target="_blank" rel="noopener noreferrer">Instagram</a>
           <span>v2.0</span>
         </div>
@@ -95,7 +95,7 @@ export class PortalShellComponent implements OnInit, OnDestroy {
     { path: '/socio/movimientos', label: 'Movimientos', icon: icons.history },
     { path: '/socio/carnet', label: 'Mi carnet', icon: icons.badgeCheck },
     { path: '/socio/comercios', label: 'Comercios', icon: icons.store },
-    { path: '/soporte', label: 'Soporte', icon: icons.lifeBuoy },
+    { path: '/socio/soporte', label: 'Soporte', icon: icons.lifeBuoy },
   ];
 
   ngOnInit(): void {

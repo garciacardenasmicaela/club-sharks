@@ -12,6 +12,7 @@ import { catchError, map, of, switchMap, timer } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { aplicarTemaBody } from '../../../core/utils/tema-body';
 
 /** Las contraseñas tienen que coincidir. Se valida a nivel del grupo, no del campo. */
 function passwordsCoinciden(grupo: AbstractControl) {
@@ -190,6 +191,10 @@ export class RegistroComponent {
     },
     { validators: passwordsCoinciden },
   );
+
+  constructor() {
+    aplicarTemaBody('tema-auth');
+  }
 
   invalido(campo: string): boolean {
     const control = this.form.get(campo);
