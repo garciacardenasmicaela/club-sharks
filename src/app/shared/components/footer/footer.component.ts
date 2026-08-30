@@ -1,7 +1,9 @@
 import { Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-footer',
+  imports: [RouterLink],
   styleUrl: './footer.component.scss',
   template: `
     <footer>
@@ -13,7 +15,7 @@ import { Component } from '@angular/core';
         <strong>Sucursales</strong>
         <span>Centro · Norte · Costanera</span>
       </section>
-      <a href="mailto:soporte@clubsharks.com.ar">¿Necesitás ayuda? Contactar soporte</a>
+      <a routerLink="/soporte">¿Necesitás ayuda? Contactar soporte</a>
     </footer>
   `,
 })

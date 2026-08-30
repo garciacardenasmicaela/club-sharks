@@ -8,4 +8,5 @@ export const SOCIO_LINKS: SubNavLink[] = [
   { label: 'Movimientos', path: '/socio/movimientos' },
   { label: 'Mi carnet', path: '/socio/carnet' },
   { label: 'Comercios', path: '/socio/comercios' },
+  { label: 'Soporte', path: '/soporte' },
 ];

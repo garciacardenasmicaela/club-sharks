@@ -53,6 +53,10 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
           </button>
         </div>
       </form>
+
+      <p class="muted ayuda">
+        ¿No te llegó el código o no podés ingresar? <a routerLink="/soporte">Contactar soporte</a>
+      </p>
     </section>
   `,
 })

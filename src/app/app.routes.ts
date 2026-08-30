@@ -18,6 +18,11 @@ export const routes: Routes = [
       import('./features/auth/ingresar/ingresar.component').then((m) => m.IngresarComponent),
   },
   {
+    path: 'soporte',
+    loadComponent: () =>
+      import('./features/soporte/soporte.component').then((m) => m.SoporteComponent),
+  },
+  {
     path: 'verificar',
     canActivate: [authGuard],
     loadComponent: () =>

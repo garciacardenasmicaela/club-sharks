@@ -13,12 +13,18 @@ export function resendClient(): Resend {
   return cliente;
 }
 
-export async function enviarCorreo(datos: { to: string; subject: string; html: string }): Promise<void> {
+export async function enviarCorreo(datos: {
+  to: string;
+  subject: string;
+  html: string;
+  replyTo?: string;
+}): Promise<void> {
   const { error } = await resendClient().emails.send({
     from: REMITENTE,
     to: datos.to,
     subject: datos.subject,
     html: datos.html,
+    ...(datos.replyTo ? { replyTo: datos.replyTo } : {}),
   });
   if (error) throw new Error(`Resend: ${error.message}`);
 }

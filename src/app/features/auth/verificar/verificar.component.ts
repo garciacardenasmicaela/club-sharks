@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
 
@@ -12,7 +12,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
  */
 @Component({
   selector: 'app-verificar',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   styleUrl: './verificar.component.scss',
   template: `
     <section class="page angosta">
@@ -67,6 +67,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
           </form>
           <p class="muted revisar-spam">
             Si no te llegó, revisá la carpeta de correo no deseado.
+            ¿Seguís sin recibirlo? <a routerLink="/soporte">Contactar soporte</a>.
           </p>
         }
       </div>

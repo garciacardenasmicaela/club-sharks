@@ -68,6 +68,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Cooldown anti-spam de la función enviarSoporte: solo la toca esa Cloud Function.
+    match /soporteRateLimit/{clave} {
+      allow read, write: if false;
+    }
+
     // El canje baja el stock desde `canjearPremio` (SDK de admin); del cliente solo el
     // panel edita el catálogo.
     match /rewards/{id} {
