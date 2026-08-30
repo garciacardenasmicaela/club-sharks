@@ -1,90 +1,405 @@
-import { Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { PESOS_POR_BLOQUE, PUNTOS_POR_BLOQUE, TIERS, MESES_VIGENCIA } from '../../core/config/club-rules';
+import { Component, HostListener, OnDestroy, OnInit, effect, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { siFacebook, siInstagram, siTiktok, siWhatsapp } from 'simple-icons';
 import { AuthService } from '../../core/services/auth.service';
+import { BrandIconComponent } from '../../shared/components/icon/brand-icon.component';
+import { IconComponent } from '../../shared/components/icon/icon.component';
+import * as icons from '../../shared/components/icon/lucide-icons';
 
+/**
+ * Landing pública, porteada del handoff de diseño (index.html adjunto). Trae su propio
+ * header y footer — por eso la ruta raíz está marcada en `App` para no mostrar el
+ * navbar/footer genéricos encima.
+ *
+ * El modal de acceso/registro del prototipo todavía no está portado (queda para la
+ * siguiente etapa): "Ingresar" y "Ser parte" navegan por ahora a las pantallas reales de
+ * /ingresar y /registro, que ya están conectadas al backend.
+ */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink],
+  imports: [RouterLink, IconComponent, BrandIconComponent],
   styleUrl: './home.component.scss',
   template: `
-    <section class="hero">
-      <div class="page">
-        <h1>Club Sharks</h1>
-        <p>
-          Sumá puntos en cada compra, subí de nivel y canjeá premios en el local. Ser socio no
-          vence nunca.
-        </p>
-        @if (auth.estaLogueado()) {
-          <a class="btn" [routerLink]="auth.esAdmin() ? '/admin' : '/socio'">Ir a mi panel</a>
-        } @else {
-          <div class="row">
-            <a class="btn" routerLink="/registro">Crear mi cuenta</a>
-            <a class="btn ghost claro" routerLink="/ingresar">Ya soy socio</a>
-          </div>
-        }
-      </div>
-    </section>
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
 
-    <section class="page">
-      <h2>Cómo funciona</h2>
-      <div class="grid cols pasos">
-        <article class="card">
-          <strong>1. Sumás puntos</strong>
-          <p class="muted">
-            \${{ pesosPorBloque.toLocaleString('es-AR') }} de compra = {{ puntosPorBloque }} puntos.
-            Presentás tu DNI o correo en la caja y se acreditan solos.
-          </p>
-        </article>
-        <article class="card">
-          <strong>2. Subís de nivel</strong>
-          <p class="muted">
-            Tu nivel sale de los puntos que acumulaste en los últimos {{ mesesVigencia }} meses, y
-            te da un descuento fijo en todas tus compras.
-          </p>
-        </article>
-        <article class="card">
-          <strong>3. Canjeás premios</strong>
-          <p class="muted">
-            Elegís un premio desde tu panel, el sistema te genera un código único y lo presentás
-            en la caja.
-          </p>
-        </article>
-      </div>
+    <header class="site-header" [class.is-scrolled]="scrolleado()">
+      <div class="container header-inner">
+        <a class="brand" routerLink="/" aria-label="Club Sharks, ir al inicio">
+          <picture>
+            <source srcset="/img/logo-sharks.webp" type="image/webp" />
+            <img src="/img/logo-sharks.png" alt="Sharks" width="1200" height="733" />
+          </picture>
+        </a>
 
-      <h2 class="titulo-niveles">Los niveles</h2>
-      <div class="grid cols">
-        @for (tier of tiers; track tier.id) {
-          <article class="card nivel">
-            <span class="badge" [class]="tier.id">{{ tier.nombre }}</span>
-            <strong class="puntos">
-              @if (tier.puntosRequeridos === 0) {
-                Nivel inicial
+        <nav class="desktop-nav" aria-label="Navegación principal">
+          <a href="#como-funciona">Cómo funciona</a>
+          <a href="#niveles">Niveles</a>
+          <a href="#beneficios">Beneficios</a>
+          <a href="#comunidad">Comunidad</a>
+          <a href="https://www.sharkstucuman.com.ar" target="_blank" rel="noopener noreferrer">Tienda ↗</a>
+        </nav>
+
+        <div class="header-actions">
+          @if (auth.estaLogueado()) {
+            <a class="button button-small button-primary" [routerLink]="panelDe()">
+              <span>Mi panel</span><span aria-hidden="true">↗</span>
+            </a>
+          } @else {
+            <button class="text-action" type="button" (click)="irA('/ingresar')">Ingresar</button>
+            <button class="button button-small button-primary" type="button" (click)="irA('/registro')">
+              Ser parte <span aria-hidden="true">↗</span>
+            </button>
+          }
+          <button
+            class="menu-button"
+            type="button"
+            aria-label="Abrir menú"
+            aria-controls="mobile-menu"
+            [attr.aria-expanded]="menuAbierto()"
+            (click)="menuAbierto.set(!menuAbierto())"
+          >
+            <span></span><span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="mobile-menu" id="mobile-menu" [attr.aria-hidden]="!menuAbierto()" [class.is-open]="menuAbierto()">
+      <nav aria-label="Navegación móvil">
+        <a href="#como-funciona" (click)="menuAbierto.set(false)"><span>01</span>Cómo funciona</a>
+        <a href="#niveles" (click)="menuAbierto.set(false)"><span>02</span>Niveles</a>
+        <a href="#beneficios" (click)="menuAbierto.set(false)"><span>03</span>Beneficios</a>
+        <a href="#comunidad" (click)="menuAbierto.set(false)"><span>04</span>Comunidad</a>
+        <a href="https://www.sharkstucuman.com.ar" target="_blank" rel="noopener noreferrer"><span>05</span>Tienda online ↗</a>
+      </nav>
+      @if (auth.estaLogueado()) {
+        <a class="button button-primary" [routerLink]="panelDe()">Ir a mi panel</a>
+      } @else {
+        <button class="button button-primary" type="button" (click)="irA('/ingresar')">Ingresar a Club Sharks</button>
+      }
+      <p>Sumá puntos. Subí de nivel. Sentite parte.</p>
+    </div>
+
+    <main id="contenido">
+      <section class="hero" id="inicio" aria-labelledby="hero-title">
+        <picture class="hero-media" aria-hidden="true">
+          <source
+            srcset="/img/hero-entrenamiento-sm.webp 960w, /img/hero-entrenamiento.webp 1672w"
+            sizes="100vw"
+            type="image/webp"
+          />
+          <img src="/img/hero-entrenamiento.jpg" alt="" width="1672" height="941" fetchpriority="high" />
+        </picture>
+        <div class="hero-shade" aria-hidden="true"></div>
+        <div class="hero-grid" aria-hidden="true"></div>
+
+        <div class="container hero-inner">
+          <div class="hero-copy">
+            <div class="hero-kicker"><span class="live-dot" aria-hidden="true"></span>Membresía Club Sharks</div>
+            <h1 id="hero-title">
+              <span class="hero-line"><span>Tu esfuerzo.</span></span>
+              <span class="hero-line hero-line-accent"><span>Tu nivel.</span></span>
+              <span class="hero-line"><span>Tu tribu.</span></span>
+            </h1>
+            <p class="hero-lead">
+              Cada compra te hace avanzar. Convertí tus puntos en experiencias, subí de nivel y
+              desbloqueá una forma distinta de vivir Sharks.
+            </p>
+            <div class="hero-actions">
+              @if (auth.estaLogueado()) {
+                <a class="button button-primary" [routerLink]="panelDe()">
+                  <span>Ir a mi panel</span><span class="button-arrow" aria-hidden="true">↗</span>
+                </a>
               } @else {
-                Desde {{ tier.puntosRequeridos.toLocaleString('es-AR') }} pts
+                <button class="button button-primary" type="button" (click)="irA('/registro')">
+                  <span>Quiero ser parte</span><span class="button-arrow" aria-hidden="true">↗</span>
+                </button>
               }
-            </strong>
-            <ul>
-              @for (beneficio of tier.beneficios; track beneficio) {
-                <li>{{ beneficio }}</li>
-              }
-            </ul>
-          </article>
-        }
+              <a class="button button-ghost" href="#como-funciona"><span>Descubrir el club</span><span aria-hidden="true">↓</span></a>
+            </div>
+          </div>
+
+          <dl class="hero-proof" aria-label="Datos destacados de Club Sharks">
+            <div class="proof-item"><dd><strong>4</strong></dd><dt>Niveles para avanzar</dt></div>
+            <div class="proof-item"><dd><strong class="proof-word">Beneficios</strong></dd><dt>Pensados para acompañarte</dt></div>
+            <div class="proof-item"><dd><strong>3</strong></dd><dt>Sucursales para sumar</dt></div>
+          </dl>
+        </div>
+      </section>
+
+      <div class="marquee" aria-label="Sumá puntos, subí de nivel, canjeá premios y sentite parte">
+        <div class="marquee-track" aria-hidden="true">
+          <span>Sumá puntos</span><b>◆</b><span>Subí de nivel</span><b>◆</b><span>Canjeá premios</span><b>◆</b><span>Sentite parte</span><b>◆</b>
+          <span>Sumá puntos</span><b>◆</b><span>Subí de nivel</span><b>◆</b><span>Canjeá premios</span><b>◆</b><span>Sentite parte</span><b>◆</b>
+        </div>
       </div>
 
-      <p class="muted nota">
-        Para mantener o subir de nivel tenés que hacer al menos una compra cada
-        {{ mesesVigencia }} meses. Si pasa ese tiempo sin compras, la categoría se reajusta según
-        tu consumo reciente, pero nunca dejás de ser socio.
-      </p>
-    </section>
+      <section class="story section-light" id="como-funciona" aria-labelledby="story-title">
+        <div class="container">
+          <div class="editorial-heading">
+            <div class="section-label"><span>01</span>Cómo funciona</div>
+            <div class="heading-copy">
+              <h2 id="story-title">Más que comprar.<br /><em>Es avanzar.</em></h2>
+              <p>
+                Club Sharks convierte lo que ya hacés en una experiencia que continúa. Tu actividad
+                suma, tu nivel crece y cada logro abre algo nuevo.
+              </p>
+            </div>
+          </div>
+
+          <ol class="steps">
+            <li class="step-card">
+              <div class="step-top"><span class="step-number">Paso 01</span></div>
+              <div class="step-icon" aria-hidden="true"><app-icon [node]="icons.userRoundPlus" [size]="32" /></div>
+              <div class="step-copy"><h3>Registrate</h3><p>Creá tu cuenta y recibí una credencial digital única para identificarte.</p></div>
+            </li>
+            <li class="step-card">
+              <div class="step-top"><span class="step-number">Paso 02</span></div>
+              <div class="step-icon" aria-hidden="true"><app-icon [node]="icons.scanQrCode" [size]="32" /></div>
+              <div class="step-copy"><h3>Sumá puntos</h3><p>Presentá tu DNI o código QR. Cada compra acredita nuevos puntos.</p></div>
+            </li>
+            <li class="step-card">
+              <div class="step-top"><span class="step-number">Paso 03</span></div>
+              <div class="step-icon" aria-hidden="true"><app-icon [node]="icons.chartNoAxesCombined" [size]="32" /></div>
+              <div class="step-copy"><h3>Subí de nivel</h3><p>Tu actividad te acerca a mejores categorías y beneficios exclusivos.</p></div>
+            </li>
+            <li class="step-card">
+              <div class="step-top"><span class="step-number">Paso 04</span></div>
+              <div class="step-icon" aria-hidden="true"><app-icon [node]="icons.gift" [size]="32" /></div>
+              <div class="step-copy"><h3>Canjeá premios</h3><p>Elegí productos y experiencias desde tu catálogo personal.</p></div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="membership" id="niveles" aria-labelledby="levels-title">
+        <div class="membership-glow" aria-hidden="true"></div>
+        <div class="container">
+          <div class="editorial-heading editorial-heading-dark">
+            <div class="section-label"><span>02</span>Tu progreso se ve</div>
+            <div class="heading-copy">
+              <h2 id="levels-title">Cada nivel abre<br /><em>algo nuevo.</em></h2>
+              <p>Una ruta clara para reconocer tu constancia. Cuatro identidades, beneficios crecientes y una misma comunidad.</p>
+            </div>
+          </div>
+
+          <div class="level-list">
+            @for (nivel of niveles; track nivel.id) {
+              <article class="level-card" [class]="'level-' + nivel.id">
+                <div class="level-top"><span>{{ nivel.orden }}</span><small>{{ nivel.etapa }}</small></div>
+                <div class="metal-badge">
+                  <img src="/img/logo-sharks.webp" [alt]="'Insignia Sharks nivel ' + nivel.nombre" width="1200" height="733" />
+                  <i aria-hidden="true"></i>
+                </div>
+                <div class="level-copy">
+                  <h3>{{ nivel.nombre }}</h3>
+                  <p>{{ nivel.copy }}</p>
+                  <span class="level-benefit">{{ nivel.beneficio }}</span>
+                </div>
+              </article>
+            }
+          </div>
+          <p class="data-note">Los requisitos y porcentajes definitivos se incorporarán con la información comercial validada.</p>
+        </div>
+      </section>
+
+      <section class="benefits" id="beneficios" aria-labelledby="benefits-title">
+        <div class="container">
+          <div class="benefits-intro">
+            <div>
+              <div class="section-label"><span>03</span>Beneficios para moverte</div>
+              <h2 id="benefits-title">Premios que<br /><em>sí querés usar.</em></h2>
+            </div>
+            <p>Productos, experiencias y alianzas pensadas para acompañarte dentro y fuera del entrenamiento.</p>
+          </div>
+
+          <div class="benefit-grid">
+            <article class="benefit-card benefit-featured">
+              <picture>
+                <source srcset="/img/hero-entrenamiento-sm.webp 640w, /img/hero-entrenamiento.webp 960w" sizes="(max-width: 760px) 100vw, 58vw" type="image/webp" />
+                <img src="/img/hero-entrenamiento-sm.jpg" alt="Socia de Club Sharks entrenando al aire libre" width="960" height="1280" loading="lazy" decoding="async" />
+              </picture>
+              <div class="benefit-overlay"></div>
+              <div class="benefit-tag">Experiencias</div>
+              <div class="benefit-copy">
+                <span>Movimiento 01</span><h3>Entrená con tu tribu.</h3><p>Accesos, clases y experiencias para seguir avanzando.</p>
+                <button class="card-link" type="button" (click)="irA('/registro')">Descubrir beneficios <i aria-hidden="true">↗</i></button>
+              </div>
+            </article>
+            <article class="benefit-card">
+              <picture>
+                <source srcset="/img/comunidad-bolso@2x.webp 640w, /img/comunidad-bolso.webp 960w" sizes="(max-width: 760px) 100vw, 38vw" type="image/webp" />
+                <img src="/img/comunidad-bolso@2x.webp" alt="Socia de Club Sharks llegando a entrenar con su bolso deportivo" width="960" height="1280" loading="lazy" decoding="async" />
+              </picture>
+              <div class="benefit-overlay"></div>
+              <div class="benefit-tag">Productos</div>
+              <div class="benefit-copy">
+                <span>Movimiento 02</span><h3>Equipate para más.</h3><p>Artículos deportivos seleccionados para acompañar tus objetivos.</p>
+                <a class="card-link" href="https://www.sharkstucuman.com.ar" target="_blank" rel="noopener noreferrer">Ir a la tienda <i aria-hidden="true">↗</i></a>
+              </div>
+            </article>
+            <article class="benefit-card benefit-wide">
+              <picture>
+                <source srcset="/img/categoria-1@2x.webp 640w, /img/categoria-1@2x.webp 960w" sizes="100vw" type="image/webp" />
+                <img src="/img/comunidad-entrenador.jpg" alt="Entrenador de la comunidad Club Sharks" width="960" height="1280" loading="lazy" decoding="async" />
+              </picture>
+              <div class="benefit-overlay"></div>
+              <div class="benefit-tag">Comercios aliados</div>
+              <div class="benefit-copy">
+                <span>Movimiento 03</span><h3>Tu bienestar continúa.</h3><p>Beneficios en entrenamiento, nutrición y rendimiento.</p>
+                <button class="card-link" type="button" (click)="irA('/registro')">Explorar alianzas <i aria-hidden="true">↗</i></button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="community" id="comunidad" aria-labelledby="community-title">
+        <div class="community-media" aria-hidden="true">
+          <picture>
+            <source srcset="/img/hero-entrenamiento-sm.webp 960w, /img/hero-entrenamiento.webp 1672w" sizes="100vw" type="image/webp" />
+            <img src="/img/hero-entrenamiento-sm.jpg" alt="" width="1672" height="941" loading="lazy" decoding="async" />
+          </picture>
+        </div>
+        <div class="community-shade" aria-hidden="true"></div>
+        <div class="container community-inner">
+          <div class="section-label"><span>04</span>La tribu te espera</div>
+          <h2 id="community-title">Moverte es personal.<br /><em>Avanzar es en equipo.</em></h2>
+          <p>Tu próxima compra puede ser el comienzo. Activá tu carnet digital y empezá a construir tu recorrido en Club Sharks.</p>
+          @if (!auth.estaLogueado()) {
+            <button class="button button-light" type="button" (click)="irA('/registro')"><span>Crear mi cuenta</span><span aria-hidden="true">↗</span></button>
+          }
+        </div>
+      </section>
+
+      <section class="categories" aria-label="Categorías de comercios afiliados">
+        <div class="container category-row"><span>Entrenamiento</span><i>+</i><span>Nutrición</span><i>+</i><span>Bienestar</span><i>+</i><span>Rendimiento</span></div>
+      </section>
+
+      <section class="locations-section" aria-labelledby="locations-title">
+        <div class="container">
+          <div class="locations-heading">
+            <span>Nuestras sucursales</span>
+            <div><h2 id="locations-title">Dónde encontrarnos.</h2><p>Elegí la sede más cercana y abrí la ubicación directamente en Google Maps.</p></div>
+          </div>
+          <div class="locations">
+            @for (sucursal of sucursales; track sucursal.nombre) {
+              <article>
+                <span>{{ sucursal.orden }}</span>
+                <address>
+                  <h3>{{ sucursal.nombre }}</h3>
+                  <p>{{ sucursal.direccion }}</p>
+                  <a [href]="sucursal.mapa" target="_blank" rel="noopener noreferrer">Cómo llegar ↗</a>
+                </address>
+              </article>
+            }
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-top">
+          <div class="footer-brand">
+            <a class="brand" routerLink="/" aria-label="Club Sharks, ir al inicio">
+              <picture>
+                <source srcset="/img/logo-sharks.webp" type="image/webp" />
+                <img src="/img/logo-sharks.png" alt="Sharks" width="1200" height="733" />
+              </picture>
+            </a>
+            <p>Comunidad, progreso y pertenencia. Una experiencia que acompaña tu movimiento.</p>
+          </div>
+          <div class="footer-nav">
+            <div>
+              <h3>Explorar</h3>
+              <a href="#como-funciona">Cómo funciona</a>
+              <a href="#niveles">Niveles</a>
+              <a href="#beneficios">Beneficios</a>
+              <a href="https://www.sharkstucuman.com.ar" target="_blank" rel="noopener noreferrer">Tienda online ↗</a>
+            </div>
+            <div>
+              <h3>Ayuda y comunidad</h3>
+              <a routerLink="/soporte">Soporte técnico</a>
+              <span class="social-label">Seguinos</span>
+              <div class="social-links" aria-label="Redes sociales y comunidad de Sharks">
+                <a class="social-link" href="https://www.instagram.com/sharkstucuman?igsi=NXZiZWsydWozYnFu" target="_blank" rel="noopener noreferrer" aria-label="Instagram de Sharks Tucumán" title="Instagram">
+                  <app-brand-icon [path]="brandIcons.instagram" />
+                </a>
+                <a class="social-link" href="https://www.tiktok.com/@sharkstucuman_?_r=1&_t=ZS-99Im9LzUpuh" target="_blank" rel="noopener noreferrer" aria-label="TikTok de Sharks Tucumán" title="TikTok">
+                  <app-brand-icon [path]="brandIcons.tiktok" />
+                </a>
+                <a class="social-link" href="https://www.facebook.com/profile.php?id=100068814853561" target="_blank" rel="noopener noreferrer" aria-label="Facebook de Sharks Tucumán" title="Facebook">
+                  <app-brand-icon [path]="brandIcons.facebook" />
+                </a>
+                <span class="social-link is-pending" role="img" aria-label="Comunidad de WhatsApp, enlace pendiente de creación" title="Comunidad de WhatsApp · enlace pendiente">
+                  <app-brand-icon [path]="brandIcons.whatsapp" />
+                </span>
+              </div>
+              <small class="social-status">Comunidad de WhatsApp: enlace pendiente de creación.</small>
+            </div>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <span>© {{ anioActual }} Club Sharks</span>
+          <div><span>Privacidad · pendiente</span><span>Términos · pendiente</span><span>v2.0</span></div>
+        </div>
+      </div>
+    </footer>
   `,
 })
-export class HomeComponent {
+export class HomeComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
-  readonly tiers = TIERS;
-  readonly pesosPorBloque = PESOS_POR_BLOQUE;
-  readonly puntosPorBloque = PUNTOS_POR_BLOQUE;
-  readonly mesesVigencia = MESES_VIGENCIA;
+  private readonly router = inject(Router);
+
+  protected readonly icons = icons;
+  protected readonly brandIcons = {
+    instagram: siInstagram.path,
+    tiktok: siTiktok.path,
+    facebook: siFacebook.path,
+    whatsapp: siWhatsapp.path,
+  };
+
+  readonly anioActual = new Date().getFullYear();
+  readonly scrolleado = signal(false);
+  readonly menuAbierto = signal(false);
+
+  readonly niveles = [
+    { id: 'bronze', orden: '01', etapa: 'Inicio de la ruta', nombre: 'Cobre', copy: 'Entrá a la tribu, empezá a sumar y activá tus primeros canjes.', beneficio: 'Primeros beneficios' },
+    { id: 'silver', orden: '02', etapa: 'Más posibilidades', nombre: 'Silver', copy: 'Accedé a mejores recompensas y beneficios seleccionados.', beneficio: 'Beneficios mejorados' },
+    { id: 'gold', orden: '03', etapa: 'Experiencia premium', nombre: 'Gold', copy: 'Disfrutá prioridad, promociones únicas y alianzas destacadas.', beneficio: 'Acceso prioritario' },
+    { id: 'elite', orden: '04', etapa: 'Máximo rango', nombre: 'Elite', copy: 'Viví la experiencia Sharks completa y su nivel más exclusivo.', beneficio: 'Experiencia completa' },
+  ];
+
+  readonly sucursales = [
+    { orden: '01', nombre: 'San Miguel de Tucumán', direccion: 'San Juan 674, San Miguel de Tucumán.', mapa: 'https://maps.app.goo.gl/wsGQzSXFNMfvKRMB8' },
+    { orden: '02', nombre: 'Yerba Buena', direccion: 'Av. Aconquija 2127, Yerba Buena.', mapa: 'https://maps.app.goo.gl/j7v2xB8H3K9HCMUE8' },
+    { orden: '03', nombre: 'Concepción', direccion: 'Dr. Nicolás Avellaneda 73, Concepción.', mapa: 'https://maps.app.goo.gl/ZuVBdu4NGmrsSJCZ6' },
+  ];
+
+  constructor() {
+    // El bloqueo de scroll del menú móvil vive en el <body> real, no en este componente.
+    effect(() => document.body.classList.toggle('menu-open', this.menuAbierto()));
+  }
+
+  ngOnInit(): void {
+    document.body.classList.add('tema-landing');
+  }
+
+  ngOnDestroy(): void {
+    document.body.classList.remove('tema-landing', 'menu-open');
+  }
+
+  panelDe(): string {
+    return this.auth.esAdmin() ? '/admin' : '/socio';
+  }
+
+  irA(ruta: string): void {
+    this.router.navigate([ruta]);
+  }
+
+  @HostListener('window:scroll')
+  onScroll(): void {
+    this.scrolleado.set(window.scrollY > 8);
+  }
 }

@@ -20,6 +20,7 @@
   --sk-accent: #2f66e8;
   --sk-accent-hover: #2458d6;
   --sk-accent-deep: #1745a3;
+  --sk-accent-rgb: 47, 102, 232;
   --sk-bronze: #b67445;
   --sk-gold: #cfac60;
   --sk-elite-light: #bfceeb;
@@ -29,6 +30,7 @@
   --sk-line-light: #d9e0e630;
   --sk-glass: #071321b8;
   --sk-font-display: 'Manrope Variable', 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --sk-font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
   --sk-container: 1240px;
   --sk-header-height: 88px;
   --sk-radius-sm: 14px;
@@ -44,6 +46,20 @@
   --sk-duration-base: 0.42s;
 
   --navy:#061a2e; --blue:#12517f; --aqua:#16bdd2; --pale:#83e7ef; --white:#fff; --ink:#163142; --muted:#476170; --surface:#f4f9fa; --danger:#b42318; --ok:#15803d; --line:#dbe7ea; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color:var(--ink); background:var(--surface); }
+
+/* Tema oscuro de la landing/portal rediseñados. Un componente Angular con encapsulación
+   emulada nunca llega a tocar el <html>/<body> real, así que estas reglas viven acá y el
+   componente de turno agrega/saca la clase en document.body al entrar/salir. El resto de
+   la app (panel de admin incluido) sigue con el fondo claro de arriba. */
+html { scroll-padding-top: var(--sk-header-height); }
+body.tema-landing {
+  background: var(--sk-black);
+  color: var(--sk-white);
+  font-family: var(--sk-font-body);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+body.tema-landing.menu-open { overflow: hidden; }
 * { box-sizing: border-box; } body { margin:0; min-width:320px; } button,input,select,textarea { font:inherit; } a { color:inherit; } :focus-visible { outline:3px solid var(--aqua); outline-offset:3px; }
 
 /* Utilidades compartidas por las pantallas. Provisorias: cuando llegue el diseño de

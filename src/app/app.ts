@@ -1,12 +1,21 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { NavigationEnd, NavigationError, Router, RouterOutlet } from '@angular/router';
 import { FooterComponent } from './shared/components/footer/footer.component';
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
 
 const CLAVE_RECARGA = 'club-sharks:recarga-por-chunk';
 
+/**
+ * Rutas que ya tienen su propio header/footer rediseñado (traen el suyo en el propio
+ * template de la página) y por eso no usan el navbar/footer genéricos de acá. Se va a ir
+ * agregando a medida que el rediseño llegue al resto de las secciones.
+ */
+const RUTAS_CON_CHROME_PROPIO = new Set(['/']);
+
 @Component({ selector: 'app-root', imports: [RouterOutlet, NavbarComponent, FooterComponent], templateUrl: './app.html', styleUrl: './app.scss' })
 export class App {
+  readonly mostrarChromeGenerico = signal(true);
+
   constructor() {
     // Si alguien tiene la pestaña abierta desde antes de un deploy, el bundle que corre en
     // su navegador todavía apunta a los chunks lazy de la versión vieja — cuando el router
@@ -31,6 +40,9 @@ export class App {
           // Sin sessionStorage no hay guarda contra el loop, pero tampoco hay mucho más
           // por hacer acá: es un caso raro (navegación privada muy restrictiva).
         }
+        // La ruta raíz ya trae su propio header/footer (rediseño); el resto sigue con el
+        // navbar/footer genéricos hasta que le toque su turno de rediseño.
+        this.mostrarChromeGenerico.set(!RUTAS_CON_CHROME_PROPIO.has(evento.urlAfterRedirects.split('?')[0].split('#')[0]));
       }
     });
   }
