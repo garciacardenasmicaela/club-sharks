@@ -1,4 +1,49 @@
-:root { --navy:#061a2e; --blue:#12517f; --aqua:#16bdd2; --pale:#83e7ef; --white:#fff; --ink:#163142; --muted:#476170; --surface:#f4f9fa; --danger:#b42318; --ok:#15803d; --line:#dbe7ea; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color:var(--ink); background:var(--surface); }
+@import '@fontsource-variable/manrope';
+
+:root {
+  /* Paleta y tipografía de marca (landing pública + portal del socio). Conviven con los
+     tokens de abajo, que siguen siendo los que usa el panel de administración: no se
+     tocaron para no arrastrar un rediseño que el pliego no pidió ahí. */
+  --sk-navy-950: #030912;
+  --sk-navy-900: #071321;
+  --sk-navy-800: #0b1d30;
+  --sk-navy-700: #132a40;
+  --sk-black: #05090e;
+  --sk-cream: #f3f0e9;
+  --sk-cream-deep-landing: #e9e4da;
+  --sk-cream-deep-portal: #eae6dd;
+  --sk-white: #fff;
+  --sk-silver: #aeb9c4;
+  --sk-silver-light: #d9e0e6;
+  --sk-muted-dark: #5d6872;
+  --sk-muted-light: #9eabb6;
+  --sk-accent: #2f66e8;
+  --sk-accent-hover: #2458d6;
+  --sk-accent-deep: #1745a3;
+  --sk-bronze: #b67445;
+  --sk-gold: #cfac60;
+  --sk-elite-light: #bfceeb;
+  --sk-elite-deep: #315ea3;
+  --sk-danger: #df3143;
+  --sk-line-dark: #07132124;
+  --sk-line-light: #d9e0e630;
+  --sk-glass: #071321b8;
+  --sk-font-display: 'Manrope Variable', 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --sk-container: 1240px;
+  --sk-header-height: 88px;
+  --sk-radius-sm: 14px;
+  --sk-radius-md-landing: 24px;
+  --sk-radius-lg-landing: 36px;
+  --sk-radius-md-portal: 23px;
+  --sk-radius-lg-portal: 32px;
+  --sk-shadow-soft: 0 20px 70px #03091221;
+  --sk-shadow-dark: 0 28px 90px #00000052;
+  --sk-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --sk-ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --sk-duration-fast: 0.18s;
+  --sk-duration-base: 0.42s;
+
+  --navy:#061a2e; --blue:#12517f; --aqua:#16bdd2; --pale:#83e7ef; --white:#fff; --ink:#163142; --muted:#476170; --surface:#f4f9fa; --danger:#b42318; --ok:#15803d; --line:#dbe7ea; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color:var(--ink); background:var(--surface); }
 * { box-sizing: border-box; } body { margin:0; min-width:320px; } button,input,select,textarea { font:inherit; } a { color:inherit; } :focus-visible { outline:3px solid var(--aqua); outline-offset:3px; }
 
 /* Utilidades compartidas por las pantallas. Provisorias: cuando llegue el diseño de
