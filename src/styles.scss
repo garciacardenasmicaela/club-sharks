@@ -21,6 +21,7 @@
   --sk-accent-hover: #2458d6;
   --sk-accent-deep: #1745a3;
   --sk-accent-rgb: 47, 102, 232;
+  --sk-accent-soft: #2f66e81c;
   --sk-bronze: #b67445;
   --sk-gold: #cfac60;
   --sk-elite-light: #bfceeb;
@@ -1782,4 +1783,152 @@ body[data-active-panel=panel-carnet] .member-main {
   gap: 6px;
   color: #60717e;
   font-size: 0.72rem;
+}
+
+/* ==========================================================================
+   Panel de administración — mismo lenguaje visual que landing/portal,
+   aplicado por extrapolación (todavía sin diseño real del handoff para esta
+   parte). En vez de reescribir cada plantilla de las 8 páginas de admin,
+   redefine acá los tokens y clases utilitarias que ya usan todas
+   (.page/.card/.btn/.field/.badge/.alert/tabla/etc.) bajo body.tema-admin:
+   cada página admin sigue funcionando exactamente igual, solo cambia de
+   piel. Los componentes fuera de /admin no llevan esa clase, así que no
+   se ven afectados.
+   ========================================================================== */
+body.tema-admin {
+  --navy: var(--sk-navy-900);
+  --blue: var(--sk-accent);
+  --aqua: var(--sk-accent);
+  --pale: var(--sk-accent-soft);
+  --white: var(--sk-white);
+  --ink: var(--sk-navy-900);
+  --muted: #5d6872;
+  --surface: var(--sk-cream);
+  --danger: var(--sk-danger);
+  --ok: #15803d;
+  --line: var(--sk-line-dark);
+  background: var(--sk-cream);
+  color: var(--sk-navy-900);
+  color-scheme: light;
+  font-family: var(--sk-font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+body.tema-admin .page {
+  margin: 0;
+  max-width: none;
+  padding: 0;
+}
+body.tema-admin .page h1 {
+  font-family: var(--sk-font-display);
+  letter-spacing: -0.045em;
+  font-size: clamp(1.9rem, 3vw, 2.6rem);
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+body.tema-admin .page > p.lead {
+  color: #5f6f7c;
+  font-size: 0.88rem;
+  margin-bottom: 28px;
+}
+
+body.tema-admin .card {
+  background: #ffffffc7;
+  border: 1px solid var(--sk-line-dark);
+  border-radius: var(--sk-radius-md-portal);
+  box-shadow: 0 12px 36px #0713210b;
+  padding: 24px;
+}
+body.tema-admin .card h2 {
+  font-family: var(--sk-font-display);
+  letter-spacing: -0.03em;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+body.tema-admin .btn {
+  background: var(--sk-accent);
+  border: 0;
+  border-radius: 999px;
+  color: var(--sk-white);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  padding: 0.65rem 1.25rem;
+  transition: background var(--sk-duration-fast), transform var(--sk-duration-base) var(--sk-ease-out), box-shadow var(--sk-duration-base) var(--sk-ease-out);
+  box-shadow: 0 12px 32px rgba(var(--sk-accent-rgb), 0.25);
+}
+body.tema-admin .btn:hover:not(:disabled) {
+  background: var(--sk-accent-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 40px rgba(var(--sk-accent-rgb), 0.36);
+}
+body.tema-admin .btn.ghost {
+  background: transparent;
+  color: var(--sk-navy-900);
+  border: 1px solid var(--sk-line-dark);
+  box-shadow: none;
+}
+body.tema-admin .btn.ghost:hover:not(:disabled) {
+  background: var(--sk-accent-soft);
+  transform: none;
+}
+body.tema-admin .btn.danger {
+  background: var(--sk-danger);
+  box-shadow: none;
+}
+
+body.tema-admin .field label {
+  color: var(--sk-navy-700);
+  font-weight: 800;
+  font-size: 0.7rem;
+}
+body.tema-admin .field input,
+body.tema-admin .field select,
+body.tema-admin .field textarea {
+  border: 1px solid var(--sk-line-dark);
+  border-radius: var(--sk-radius-sm);
+  background: #ffffffe6;
+  min-height: 44px;
+  transition: border-color var(--sk-duration-fast), background var(--sk-duration-fast), box-shadow var(--sk-duration-fast);
+}
+body.tema-admin .field input:focus,
+body.tema-admin .field select:focus,
+body.tema-admin .field textarea:focus {
+  border-color: var(--sk-accent);
+  background: var(--sk-white);
+  box-shadow: 0 0 0 3px var(--sk-accent-soft);
+  outline: none;
+}
+
+body.tema-admin .badge {
+  border-radius: 999px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+body.tema-admin .badge.cobre { background: #f3e2d1; color: #8b451f; }
+body.tema-admin .badge.silver { background: #e3e8ec; color: #4a5a66; }
+body.tema-admin .badge.gold { background: #f7e6bd; color: #7a5b12; }
+body.tema-admin .badge.elite { background: var(--sk-elite-light); color: var(--sk-elite-deep); }
+body.tema-admin .badge.ok { background: #dcfce7; color: var(--ok); }
+body.tema-admin .badge.warn { background: #fde3e6; color: var(--sk-danger); }
+
+body.tema-admin .alert {
+  border-radius: var(--sk-radius-sm);
+  font-size: 0.85rem;
+}
+body.tema-admin .alert.error { background: #fde3e6; color: var(--sk-danger); }
+body.tema-admin .alert.ok { background: #dcfce7; color: var(--ok); }
+body.tema-admin .alert.info { background: var(--sk-accent-soft); color: var(--sk-accent-hover); }
+
+body.tema-admin table { border-collapse: collapse; }
+body.tema-admin th, body.tema-admin td { border-bottom: 1px solid var(--sk-line-dark); }
+body.tema-admin th {
+  color: #60717e;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+body.tema-admin .empty {
+  color: #60717e;
 }

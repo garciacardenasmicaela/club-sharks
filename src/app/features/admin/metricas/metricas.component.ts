@@ -5,16 +5,13 @@ import { TIERS, tierDef } from '../../../core/config/club-rules';
 import { TierId } from '../../../core/models/user.model';
 import { ClubMetrics, MetricsService } from '../../../core/services/metrics.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
-import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
-import { ADMIN_LINKS } from '../admin-nav';
 
 @Component({
   selector: 'app-metricas',
-  imports: [DecimalPipe, RouterLink, SubNavComponent],
+  imports: [DecimalPipe, RouterLink],
   styleUrl: './metricas.component.scss',
   template: `
     <section class="page">
-      <app-sub-nav [links]="links" />
 
       <div class="spread encabezado">
         <div>
@@ -99,8 +96,6 @@ import { ADMIN_LINKS } from '../admin-nav';
 })
 export class MetricasComponent {
   private readonly metrics = inject(MetricsService);
-
-  readonly links = ADMIN_LINKS;
   readonly tiers = TIERS;
   readonly nombreTier = (tier: TierId) => tierDef(tier).nombre;
 

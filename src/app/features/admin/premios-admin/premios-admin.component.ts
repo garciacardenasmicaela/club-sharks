@@ -4,8 +4,6 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@
 import { Reward } from '../../../core/models/reward.model';
 import { RewardService } from '../../../core/services/reward.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
-import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
-import { ADMIN_LINKS } from '../admin-nav';
 
 /**
  * Catálogo de premios.
@@ -15,11 +13,10 @@ import { ADMIN_LINKS } from '../admin-nav';
  */
 @Component({
   selector: 'app-premios-admin',
-  imports: [DecimalPipe, ReactiveFormsModule, SubNavComponent],
+  imports: [DecimalPipe, ReactiveFormsModule],
   styleUrl: './premios-admin.component.scss',
   template: `
     <section class="page">
-      <app-sub-nav [links]="links" />
 
       <h1>Premios</h1>
       <p class="lead">Definí qué se puede canjear y cuántos puntos cuesta.</p>
@@ -152,8 +149,6 @@ import { ADMIN_LINKS } from '../admin-nav';
 export class PremiosAdminComponent {
   private readonly fb = inject(FormBuilder);
   private readonly rewards = inject(RewardService);
-
-  readonly links = ADMIN_LINKS;
   readonly premios = signal<Reward[]>([]);
   readonly cargando = signal(true);
   readonly guardando = signal(false);

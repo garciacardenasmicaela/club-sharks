@@ -3,8 +3,6 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@
 import { CATEGORIAS_COMERCIO, Comercio } from '../../../core/models/comercio.model';
 import { ComercioService } from '../../../core/services/comercio.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
-import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
-import { ADMIN_LINKS } from '../admin-nav';
 
 /**
  * Alta, baja y edición de comercios afiliados (Módulo "Red de Comercios Afiliados").
@@ -13,11 +11,10 @@ import { ADMIN_LINKS } from '../admin-nav';
  */
 @Component({
   selector: 'app-comercios-admin',
-  imports: [ReactiveFormsModule, SubNavComponent],
+  imports: [ReactiveFormsModule],
   styleUrl: './comercios-admin.component.scss',
   template: `
     <section class="page">
-      <app-sub-nav [links]="links" />
 
       <h1>Comercios afiliados</h1>
       <p class="lead">Gestioná las altas, bajas y convenios con marcas aliadas.</p>
@@ -153,8 +150,6 @@ import { ADMIN_LINKS } from '../admin-nav';
 export class ComerciosAdminComponent {
   private readonly fb = inject(FormBuilder);
   private readonly comercioService = inject(ComercioService);
-
-  readonly links = ADMIN_LINKS;
   readonly categorias = CATEGORIAS_COMERCIO;
 
   readonly comercios = signal<Comercio[]>([]);

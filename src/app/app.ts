@@ -12,7 +12,7 @@ const CLAVE_RECARGA = 'club-sharks:recarga-por-chunk';
  * secciones.
  */
 const RUTAS_EXACTAS_CON_CHROME_PROPIO = new Set(['/']);
-const PREFIJOS_CON_CHROME_PROPIO = ['/socio'];
+const PREFIJOS_CON_CHROME_PROPIO = ['/socio', '/admin'];
 
 function tieneChromePropio(url: string): boolean {
   return RUTAS_EXACTAS_CON_CHROME_PROPIO.has(url) || PREFIJOS_CON_CHROME_PROPIO.some((p) => url.startsWith(p));

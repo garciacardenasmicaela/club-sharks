@@ -7,16 +7,13 @@ import { AuthService } from '../../../core/services/auth.service';
 import { PointsService } from '../../../core/services/points.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
-import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
-import { ADMIN_LINKS } from '../admin-nav';
 
 @Component({
   selector: 'app-socios',
-  imports: [DatePipe, DecimalPipe, FormsModule, SubNavComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule],
   styleUrl: './socios.component.scss',
   template: `
     <section class="page">
-      <app-sub-nav [links]="links" />
 
       <h1>Socios</h1>
       <p class="lead">{{ socios().length }} socios registrados.</p>
@@ -155,8 +152,6 @@ export class SociosComponent {
   private readonly users = inject(UserService);
   private readonly points = inject(PointsService);
   private readonly auth = inject(AuthService);
-
-  readonly links = ADMIN_LINKS;
   readonly tiers = TIERS;
   readonly nombre = nombreCompleto;
 

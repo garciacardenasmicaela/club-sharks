@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
 import { authGuard } from './core/guards/auth.guard';
 import { HomeComponent } from './features/home/home.component';
+import { AdminShellComponent } from './features/admin/admin-shell/admin-shell.component';
 import { PortalShellComponent } from './features/socio/portal-shell/portal-shell.component';
 
 export const routes: Routes = [
@@ -81,6 +82,7 @@ export const routes: Routes = [
   {
     path: 'admin',
     canActivate: [adminGuard],
+    component: AdminShellComponent,
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'operaciones' },
       {

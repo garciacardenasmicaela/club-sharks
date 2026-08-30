@@ -10,9 +10,7 @@ import { CouponService } from '../../../core/services/coupon.service';
 import { PointsService, ResultadoCompra } from '../../../core/services/points.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
-import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
 import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
-import { ADMIN_LINKS } from '../admin-nav';
 
 /**
  * Pantalla de caja: acreditar compras, validar cupones y dar de alta socios en el momento.
@@ -20,11 +18,10 @@ import { ADMIN_LINKS } from '../admin-nav';
  */
 @Component({
   selector: 'app-operaciones',
-  imports: [DecimalPipe, ReactiveFormsModule, SubNavComponent],
+  imports: [DecimalPipe, ReactiveFormsModule],
   styleUrl: './operaciones.component.scss',
   template: `
     <section class="page">
-      <app-sub-nav [links]="links" />
 
       <h1>Operaciones</h1>
       <p class="lead">Cargá compras, validá cupones y dá de alta socios en el local.</p>
@@ -238,8 +235,6 @@ export class OperacionesComponent implements OnDestroy {
   private readonly coupons = inject(CouponService);
   private readonly auth = inject(AuthService);
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
-
-  readonly links = ADMIN_LINKS;
   readonly hoy = new Date().toISOString().slice(0, 10);
   readonly nombre = nombreCompleto;
 

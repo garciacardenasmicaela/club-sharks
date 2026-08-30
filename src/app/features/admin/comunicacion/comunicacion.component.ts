@@ -7,16 +7,13 @@ import { TierId } from '../../../core/models/user.model';
 import { NotificationService } from '../../../core/services/notification.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
-import { SubNavComponent } from '../../../shared/components/sub-nav/sub-nav.component';
-import { ADMIN_LINKS } from '../admin-nav';
 
 @Component({
   selector: 'app-comunicacion',
-  imports: [DatePipe, ReactiveFormsModule, SubNavComponent],
+  imports: [DatePipe, ReactiveFormsModule],
   styleUrl: './comunicacion.component.scss',
   template: `
     <section class="page">
-      <app-sub-nav [links]="links" />
 
       <h1>Comunicación</h1>
       <p class="lead">Lema del club, envíos masivos y saludos de cumpleaños.</p>
@@ -232,8 +229,6 @@ export class ComunicacionComponent {
   private readonly fb = inject(FormBuilder);
   private readonly settings = inject(SettingsService);
   private readonly notifications = inject(NotificationService);
-
-  readonly links = ADMIN_LINKS;
   readonly tiers = TIERS;
 
   readonly cargando = signal(true);
