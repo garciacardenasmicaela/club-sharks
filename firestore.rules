@@ -30,8 +30,13 @@ service cloud.firestore {
 
       // El canje (puntosDisponibles) y la verificación (emailVerificado) los escriben las
       // Cloud Functions con el SDK de admin, que no pasa por estas reglas. Del lado del
-      // cliente, el socio no tiene ningún campo propio para tocar.
-      allow update: if esAdmin();
+      // cliente, el único campo propio que el socio puede tocar es Mi perfil — nombre,
+      // apellido y teléfono, nada más: ni puntos, ni nivel, ni DNI, ni email, ni rol.
+      allow update: if esAdmin() || (
+        esDueno(uid) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['nombre', 'apellido', 'telefono'])
+      );
 
       allow delete: if esAdmin();
     }

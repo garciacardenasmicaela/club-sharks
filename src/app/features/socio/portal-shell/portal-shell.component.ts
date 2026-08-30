@@ -94,6 +94,7 @@ export class PortalShellComponent implements OnInit, OnDestroy {
     { path: '/socio/cupones', label: 'Mis cupones', icon: icons.ticketCheck },
     { path: '/socio/movimientos', label: 'Movimientos', icon: icons.history },
     { path: '/socio/carnet', label: 'Mi carnet', icon: icons.badgeCheck },
+    { path: '/socio/perfil', label: 'Mi perfil', icon: icons.userRound },
     { path: '/socio/comercios', label: 'Comercios', icon: icons.store },
     { path: '/socio/soporte', label: 'Soporte', icon: icons.lifeBuoy },
   ];

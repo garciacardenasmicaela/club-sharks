@@ -83,6 +83,11 @@ export const routes: Routes = [
             (m) => m.SoportePortalComponent,
           ),
       },
+      {
+        path: 'perfil',
+        loadComponent: () =>
+          import('./features/socio/perfil/perfil.component').then((m) => m.PerfilComponent),
+      },
     ],
   },
 
