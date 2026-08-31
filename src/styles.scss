@@ -46,7 +46,13 @@
   --sk-duration-fast: 0.18s;
   --sk-duration-base: 0.42s;
 
-  --navy:#061a2e; --blue:#12517f; --aqua:#16bdd2; --pale:#83e7ef; --white:#fff; --ink:#163142; --muted:#476170; --surface:#f4f9fa; --danger:#b42318; --ok:#15803d; --line:#dbe7ea; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color:var(--ink); background:var(--surface); }
+  /* Tokens del tema claro original (pre-rediseño). body.tema-admin y body.tema-auth los
+     redefinen por completo con los --sk-* nuevos (ver más abajo) — estos de acá quedan
+     solo como red de seguridad si algún body se quedara sin ninguna clase de tema. El
+     font-family/color/background que tenía esta regla antes ya no los usa nadie: cada
+     body.tema-* pinta los suyos, así que ese fondo/tipografía de acá nunca se veía. */
+  --navy:#061a2e; --blue:#12517f; --aqua:#16bdd2; --pale:#83e7ef; --white:#fff; --ink:#163142; --muted:#476170; --surface:#f4f9fa; --danger:#b42318; --ok:#15803d; --line:#dbe7ea;
+}
 
 /* Tema oscuro de la landing/portal rediseñados. Un componente Angular con encapsulación
    emulada nunca llega a tocar el <html>/<body> real, así que estas reglas viven acá y el
@@ -73,7 +79,6 @@ body.tema-portal {
   font-family: var(--sk-font-body);
   -webkit-font-smoothing: antialiased;
 }
-body.tema-portal.has-dialog { overflow: hidden; }
 
 /* Variantes de color de la insignia de nivel: el prototipo solo definió la de Cobre (el
    socio de ejemplo del handoff), estas tres siguen la misma paleta que ya usa la landing
@@ -316,10 +321,6 @@ p {
   min-height:calc(100svh - 224px);
   padding-block:clamp(42px,5vw,68px) clamp(76px,8vw,112px);
   scroll-margin-top:154px}
-body[data-active-panel=panel-carnet] .member-main {
-  padding-top:clamp(22px,2.4vw,34px)}
-.member-panel[hidden] {
-  display:none}
 .member-heading {
   justify-content:space-between;
   align-items:flex-end;
@@ -840,12 +841,6 @@ body[data-active-panel=panel-carnet] .member-main {
   max-width:570px;
   margin-top:7px;
   font-size:.76rem}
-#panel-carnet .member-heading {
-  margin-bottom:18px}
-#panel-carnet .member-heading h1 {
-  font-size:clamp(2.55rem,3.6vw,3.65rem)}
-#panel-carnet .member-heading p {
-  margin-top:8px}
 .carnet-layout {
   grid-template-columns:minmax(0,1.12fr) minmax(340px,.88fr);
   align-items:stretch;
@@ -1028,26 +1023,6 @@ body[data-active-panel=panel-carnet] .member-main {
   width:16px}
 .commerce-empty {
   min-height:400px}
-.location-pills {
-  flex-wrap:wrap;
-  gap:9px;
-  margin-top:26px;
-  display:flex}
-.location-pills span {
-  border:1px solid var(--sk-line-dark);
-  background:var(--sk-white);
-  color:#5e6e79;
-  border-radius:999px;
-  align-items:center;
-  gap:7px;
-  min-height:38px;
-  padding:0 13px;
-  font-size:.63rem;
-  font-weight:750;
-  display:inline-flex}
-.location-pills svg {
-  width:14px;
-  color:var(--sk-accent)}
 .profile-layout {
   grid-template-columns:minmax(280px,.68fr) minmax(0,1.55fr);
   align-items:stretch;
@@ -1465,45 +1440,6 @@ body[data-active-panel=panel-carnet] .member-main {
   padding:0}
 .member-footer a:hover,.member-footer button:hover {
   color:var(--sk-white)}
-@media (width>=1041px) {
-  body[data-active-panel=panel-carnet] .member-main {
-  padding-bottom:48px}
-#panel-carnet .carnet-layout {
-  grid-auto-rows:clamp(380px,50svh,410px)}
-#panel-carnet .digital-pass {
-  grid-template-rows:auto 1fr auto;
-  grid-template-columns:minmax(0,1fr) auto;
-  column-gap:22px;
-  height:100%;
-  min-height:0;
-  display:grid}
-#panel-carnet .pass-top {
-  z-index:1;
-  grid-column:1/-1;
-  position:relative}
-#panel-carnet .pass-body {
-  z-index:1;
-  grid-area:2/1;
-  align-self:start;
-  position:relative}
-#panel-carnet .pass-qr {
-  z-index:1;
-  grid-area:2/2;
-  align-self:end;
-  margin-bottom:2px;
-  position:static}
-#panel-carnet .pass-footer {
-  z-index:1;
-  grid-column:1/-1;
-  margin-top:15px;
-  position:relative}
-#panel-carnet .carnet-help {
-  flex-direction:column;
-  height:100%;
-  display:flex}
-#panel-carnet .prototype-disclaimer {
-  margin-top:auto}
-}
 @media (width<=1040px) {
   .dashboard-grid {
   grid-template-columns:repeat(2,minmax(0,1fr))}
