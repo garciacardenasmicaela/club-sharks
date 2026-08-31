@@ -25,6 +25,7 @@
 
 .acciones {
   display: flex;
-  gap: 0.35rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   justify-content: flex-end;
 }
