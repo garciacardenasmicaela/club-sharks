@@ -1,5 +1,6 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, afterNextRender, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { gsap } from 'gsap';
 import type { IconNode } from 'lucide';
 import { AuthService } from '../../../core/services/auth.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
@@ -16,6 +17,10 @@ interface TabPortal {
  * Shell del portal del socio: header con la sesión y las 7 pestañas rediseñadas, envolviendo
  * el `<router-outlet>` de /socio/*. Trae su propio header/nav (como la landing) — por eso
  * "/socio" está en la lista de rutas con chrome propio de `App`.
+ *
+ * Animaciones: acá va GSAP solo, sin Lenis ni ScrollTrigger — el portal es de trabajo, no de
+ * scroll largo. Una entrada breve al cargar y un fade corto cada vez que cambia de pestaña
+ * (vía `(activate)` del router-outlet), respetando `prefers-reduced-motion`.
  */
 @Component({
   selector: 'app-portal-shell',
@@ -66,7 +71,7 @@ interface TabPortal {
     </nav>
 
     <main id="member-content" class="member-main member-shell" tabindex="-1">
-      <router-outlet />
+      <router-outlet (activate)="alCambiarPanel()" />
     </main>
 
     <footer class="member-footer">
@@ -99,12 +104,40 @@ export class PortalShellComponent implements OnInit, OnDestroy {
     { path: '/socio/soporte', label: 'Soporte', icon: icons.lifeBuoy },
   ];
 
+  private readonly reducido =
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private primeraCarga = true;
+
+  constructor() {
+    afterNextRender(() => {
+      if (this.reducido) return;
+      gsap.from('.member-header, .member-nav', {
+        opacity: 0,
+        y: -12,
+        duration: 0.5,
+        ease: 'power2.out',
+        stagger: 0.08,
+      });
+      gsap.from('#member-content', { opacity: 0, y: 14, duration: 0.5, delay: 0.1, ease: 'power2.out' });
+    });
+  }
+
   ngOnInit(): void {
     document.body.classList.add('tema-portal');
   }
 
   ngOnDestroy(): void {
     document.body.classList.remove('tema-portal');
+  }
+
+  /** Fade corto del contenido cada vez que se activa un panel nuevo (no en la primera carga). */
+  alCambiarPanel(): void {
+    if (this.primeraCarga) {
+      this.primeraCarga = false;
+      return;
+    }
+    if (this.reducido) return;
+    gsap.from('#member-content', { opacity: 0, y: 8, duration: 0.35, ease: 'power2.out' });
   }
 
   nombreTier(tier: string): string {

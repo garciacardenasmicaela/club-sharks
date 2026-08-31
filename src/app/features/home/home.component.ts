@@ -1,5 +1,8 @@
-import { Component, HostListener, OnDestroy, OnInit, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
 import { siFacebook, siInstagram, siTiktok, siWhatsapp } from 'simple-icons';
 import { AuthService } from '../../core/services/auth.service';
 import { AccessDialogComponent } from '../auth/access-dialog/access-dialog.component';
@@ -16,6 +19,11 @@ import * as icons from '../../shared/components/icon/lucide-icons';
  * página. /ingresar y /registro siguen existiendo como rutas propias además del modal —
  * hace falta poder entrar por URL directa, y es a donde un gestor de contraseñas redirige
  * al guardar la cuenta.
+ *
+ * Animaciones (GSAP + Lenis, solo en la landing): scroll suave con Lenis enganchado al ticker de
+ * GSAP, entrada del hero con ScrollTrigger para las revelaciones al bajar, y un parallax
+ * sutil de las fotos en desktop. Todo se arma en `afterNextRender` (nunca en el servidor) y
+ * se apaga por completo si el visitante pidió `prefers-reduced-motion`.
  */
 @Component({
   selector: 'app-home',
@@ -392,9 +400,16 @@ export class HomeComponent implements OnInit, OnDestroy {
     { orden: '03', nombre: 'Concepción', direccion: 'Dr. Nicolás Avellaneda 73, Concepción.', mapa: 'https://maps.app.goo.gl/ZuVBdu4NGmrsSJCZ6' },
   ];
 
+  private lenis?: Lenis;
+  private tickerCallback?: (tiempo: number) => void;
+  private contextoAnimaciones?: gsap.Context;
+
   constructor() {
     // El bloqueo de scroll del menú móvil vive en el <body> real, no en este componente.
     effect(() => document.body.classList.toggle('menu-open', this.menuAbierto()));
+
+    // Nunca en el servidor: Lenis y ScrollTrigger necesitan window/document reales.
+    afterNextRender(() => this.configurarAnimaciones());
   }
 
   ngOnInit(): void {
@@ -403,6 +418,134 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     document.body.classList.remove('tema-landing', 'menu-open');
+    this.contextoAnimaciones?.revert();
+    if (this.tickerCallback) gsap.ticker.remove(this.tickerCallback);
+    this.lenis?.destroy();
+  }
+
+  /**
+   * Arma el scroll suave (Lenis) y las animaciones de entrada/scroll (GSAP+ScrollTrigger).
+   * Con `prefers-reduced-motion` no se instancia nada de esto: la página queda tal cual la
+   * pinta el CSS, sin scroll hijackeado ni elementos animándose.
+   */
+  private configurarAnimaciones(): void {
+    const prefiereMenosMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefiereMenosMovimiento) return;
+
+    gsap.registerPlugin(ScrollTrigger);
+
+    this.lenis = new Lenis({ duration: 1.05, easing: (t) => 1 - Math.pow(1 - t, 3) });
+    this.tickerCallback = (tiempo) => this.lenis?.raf(tiempo * 1000);
+    gsap.ticker.add(this.tickerCallback);
+    gsap.ticker.lagSmoothing(0);
+    this.lenis.on('scroll', ScrollTrigger.update);
+
+    this.contextoAnimaciones = gsap.context(() => {
+      this.animarEntradaHero();
+      this.animarRevelados();
+      if (window.innerWidth >= 1024) this.animarParallax();
+    });
+  }
+
+  /** Entrada del hero: líneas del título deslizándose desde su máscara, y el resto en cascada. */
+  private animarEntradaHero(): void {
+    const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+    tl.from('.hero-kicker', { opacity: 0, y: 16, duration: 0.6 })
+      .from('.hero-line > span', { yPercent: 110, duration: 0.85, stagger: 0.12 }, '-=0.3')
+      .from('.hero-lead', { opacity: 0, y: 16, duration: 0.6 }, '-=0.45')
+      .from('.hero-actions', { opacity: 0, y: 16, duration: 0.6 }, '-=0.4')
+      .from('.hero-proof .proof-item', { opacity: 0, y: 12, duration: 0.5, stagger: 0.08 }, '-=0.3');
+
+    // Los dos datos numéricos del hero ("4 niveles", "3 sucursales") cuentan hacia arriba;
+    // "Beneficios" (el del medio) es una palabra, no un número, así que se deja como está.
+    gsap.utils.toArray<HTMLElement>('.hero-proof strong').forEach((el) => {
+      const valor = Number(el.textContent);
+      if (!valor) return;
+      const contador = { n: 0 };
+      gsap.to(contador, {
+        n: valor,
+        duration: 1,
+        delay: 0.5,
+        ease: 'power2.out',
+        onUpdate: () => (el.textContent = String(Math.round(contador.n))),
+      });
+    });
+  }
+
+  /** Revelados al hacer scroll: título de cada sección y sus grupos de tarjetas, en cascada. */
+  private animarRevelados(): void {
+    gsap.utils.toArray<HTMLElement>('.editorial-heading').forEach((el) => {
+      gsap.from(el, {
+        opacity: 0,
+        y: 24,
+        duration: 0.7,
+        ease: 'power3.out',
+        scrollTrigger: { trigger: el, start: 'top 82%' },
+      });
+    });
+
+    gsap.from('.step-card', {
+      opacity: 0,
+      y: 28,
+      duration: 0.6,
+      ease: 'power3.out',
+      stagger: 0.12,
+      scrollTrigger: { trigger: '.steps', start: 'top 78%' },
+    });
+
+    gsap.from('.level-card', {
+      opacity: 0,
+      y: 28,
+      duration: 0.6,
+      ease: 'power3.out',
+      stagger: 0.1,
+      scrollTrigger: { trigger: '.level-list', start: 'top 78%' },
+    });
+
+    gsap.from('.benefit-card', {
+      opacity: 0,
+      y: 32,
+      duration: 0.65,
+      ease: 'power3.out',
+      stagger: 0.12,
+      scrollTrigger: { trigger: '.benefit-grid', start: 'top 78%' },
+    });
+
+    gsap.from('.community-inner > *', {
+      opacity: 0,
+      y: 24,
+      duration: 0.6,
+      ease: 'power3.out',
+      stagger: 0.08,
+      scrollTrigger: { trigger: '.community', start: 'top 70%' },
+    });
+
+    gsap.from('.locations article', {
+      opacity: 0,
+      y: 24,
+      duration: 0.6,
+      ease: 'power3.out',
+      stagger: 0.1,
+      scrollTrigger: { trigger: '.locations', start: 'top 80%' },
+    });
+  }
+
+  /** Parallax sutil de las fotos grandes, solo desktop (en mobile no vale la pena el costo). */
+  private animarParallax(): void {
+    gsap.utils.toArray<HTMLElement>('.hero-media img, .community-media img').forEach((img) => {
+      const seccion = img.closest<HTMLElement>('.hero, .community');
+      if (!seccion) return;
+      gsap.fromTo(
+        img,
+        { yPercent: -6, scale: 1.12 },
+        {
+          yPercent: 6,
+          scale: 1.12,
+          ease: 'none',
+          scrollTrigger: { trigger: seccion, start: 'top bottom', end: 'bottom top', scrub: true },
+        },
+      );
+    });
   }
 
   panelDe(): string {
