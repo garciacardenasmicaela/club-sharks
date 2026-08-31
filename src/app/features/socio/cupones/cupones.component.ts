@@ -25,7 +25,7 @@ type Filtro = 'disponible' | 'usado' | 'vencido';
     </div>
 
     @if (error()) {
-      <p class="alert error">{{ error() }}</p>
+      <p class="alert error" role="alert">{{ error() }}</p>
     }
 
     @if (cargando()) {

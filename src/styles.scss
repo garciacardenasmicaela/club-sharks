@@ -52,13 +52,15 @@
    emulada nunca llega a tocar el <html>/<body> real, así que estas reglas viven acá y el
    componente de turno agrega/saca la clase en document.body al entrar/salir. El resto de
    la app (panel de admin incluido) sigue con el fondo claro de arriba. */
-html { scroll-padding-top: var(--sk-header-height); }
+/* overflow-x acá (no solo en el body de cada tema): el navy es el que realmente gobierna
+   el scroll horizontal del viewport — con esto solo en body.tema-landing, el marquee
+   inclinado (rotate+scale) seguía dejando pasar unos px de scroll horizontal fantasma. */
+html { scroll-padding-top: var(--sk-header-height); overflow-x: hidden; }
 body.tema-landing {
   background: var(--sk-black);
   color: var(--sk-white);
   font-family: var(--sk-font-body);
   -webkit-font-smoothing: antialiased;
-  overflow-x: clip;
 }
 body.tema-landing.menu-open { overflow: hidden; }
 
@@ -325,7 +327,10 @@ body[data-active-panel=panel-carnet] .member-main {
   margin-bottom:30px;
   display:flex}
 .member-eyebrow,.card-kicker,.empty-kicker {
-  color:var(--sk-accent);
+  /* --sk-accent-hover en vez de --sk-accent: a este tamaño (.72rem) el azul de marca da
+     4.4:1 contra el fondo crema del portal, por debajo del 4.5:1 que pide AA para texto
+     chico. Un tono más oscuro (5.4:1) resuelve el contraste sin cambiar la paleta. */
+  color:var(--sk-accent-hover);
   letter-spacing:.11em;
   text-transform:uppercase;
   font-size:.72rem;

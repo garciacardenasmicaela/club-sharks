@@ -25,14 +25,14 @@ import { aplicarTemaBody } from '../../../core/utils/tema-body';
 
       <div class="card">
         @if (error()) {
-          <p class="alert error">{{ error() }}</p>
+          <p class="alert error" role="alert">{{ error() }}</p>
         }
         @if (aviso()) {
-          <p class="alert ok">{{ aviso() }}</p>
+          <p class="alert ok" role="status" aria-live="polite">{{ aviso() }}</p>
         }
 
         @if (auth.estaVerificado()) {
-          <p class="alert ok">Tu cuenta ya está verificada.</p>
+          <p class="alert ok" role="status">Tu cuenta ya está verificada.</p>
           <button class="btn" type="button" (click)="irAlPanel()">Ir a mi panel</button>
         } @else {
           <form (ngSubmit)="verificar()">

@@ -102,7 +102,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
         }
 
         @if (error()) {
-          <p class="alert error">{{ error() }}</p>
+          <p class="alert error" role="alert">{{ error() }}</p>
         }
 
         <button class="primary-action client-support-submit" type="submit" [disabled]="form.invalid || enviando()">

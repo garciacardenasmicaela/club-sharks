@@ -64,7 +64,7 @@ function emailDisponibleValidator(users: UserService): AsyncValidatorFn {
 
       <form class="card" [formGroup]="form" (ngSubmit)="enviar()">
         @if (error()) {
-          <p class="alert error">{{ error() }}</p>
+          <p class="alert error" role="alert">{{ error() }}</p>
         }
 
         <div class="grid cols">

@@ -49,7 +49,7 @@ function passwordsCoinciden(grupo: AbstractControl) {
             <button class="dialog-close" type="button" aria-label="Cerrar ventana de acceso" (click)="cerrar()">×</button>
           </div>
 
-          <div class="dialog-tabs" role="tablist" aria-label="Elegir acceso o registro">
+          <div class="dialog-tabs" role="tablist" aria-label="Elegir acceso o registro" (keydown)="alMoverTab($event)">
             <button
               id="tab-login"
               role="tab"
@@ -187,6 +187,16 @@ export class AccessDialogComponent {
 
   cerrar(): void {
     this.dlg().nativeElement.close();
+  }
+
+  /** Flechas/Home/End para moverse entre pestañas, como espera un lector de pantalla en un tablist. */
+  alMoverTab(evento: KeyboardEvent): void {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(evento.key)) return;
+    evento.preventDefault();
+    const nueva: 'login' | 'signup' =
+      evento.key === 'Home' ? 'login' : evento.key === 'End' ? 'signup' : this.tab() === 'login' ? 'signup' : 'login';
+    this.tab.set(nueva);
+    queueMicrotask(() => document.getElementById(`tab-${nueva}`)?.focus());
   }
 
   /** Dispara tanto al cerrar con el botón como con Escape (evento nativo del <dialog>). */

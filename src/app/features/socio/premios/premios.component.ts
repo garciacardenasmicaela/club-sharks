@@ -24,11 +24,11 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
     </div>
 
     @if (error()) {
-      <p class="alert error">{{ error() }}</p>
+      <p class="alert error" role="alert">{{ error() }}</p>
     }
 
     @if (cuponEmitido(); as cupon) {
-      <div class="alert ok">
+      <div class="alert ok" role="status" aria-live="polite">
         <strong>¡Canje confirmado!</strong> Presentá este código en la caja para retirar
         {{ cupon.rewardNombre }}: <strong class="mono">{{ cupon.codigo }}</strong>.
         <a routerLink="/socio/cupones">Ver todos mis cupones</a>
