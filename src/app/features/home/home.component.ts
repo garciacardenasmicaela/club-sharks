@@ -90,7 +90,7 @@ import * as icons from '../../shared/components/icon/lucide-icons';
       <p>Sumá puntos. Subí de nivel. Sentite parte.</p>
     </div>
 
-    <main id="contenido">
+    <main id="contenido" tabindex="-1">
       <section class="hero" id="inicio" aria-labelledby="hero-title">
         <picture class="hero-media" aria-hidden="true">
           <source

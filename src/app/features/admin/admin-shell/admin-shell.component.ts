@@ -21,6 +21,8 @@ interface TabAdmin {
   imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent],
   styleUrl: './admin-shell.component.scss',
   template: `
+    <a class="skip-link" href="#admin-content">Saltar al contenido</a>
+
     <header class="member-header">
       <div class="member-shell member-header-inner">
         <a class="member-brand" routerLink="/admin/operaciones" aria-label="Club Sharks, administración">
