@@ -17,7 +17,7 @@ const OFFSET_ARGENTINA_MS = 3 * 60 * 60 * 1000;
  * agrupado por mes coincidan con el calendario del club y no con UTC. Sin esto, una compra
  * de las últimas horas del 31/12 (hora Argentina) se contaba en el año o el mes siguiente.
  */
-function aFechaArgentina(fecha: Date): Date {
+export function aFechaArgentina(fecha: Date): Date {
   return new Date(fecha.getTime() - OFFSET_ARGENTINA_MS);
 }
 

@@ -3,21 +3,22 @@ import { Firestore, addDoc, getDocs, runTransaction } from '@angular/fire/firest
 import { AppUser } from '../models/user.model';
 import { PointsService } from './points.service';
 
-vi.mock('@angular/fire/firestore', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@angular/fire/firestore')>();
-  return {
-    ...actual,
-    collection: vi.fn((_db, path) => ({ path })),
-    doc: vi.fn((_db, ...segments) => ({ path: segments.join('/') })),
-    addDoc: vi.fn(),
-    getDocs: vi.fn(),
-    limit: vi.fn(),
-    orderBy: vi.fn(),
-    query: vi.fn((col) => col),
-    runTransaction: vi.fn(),
-    where: vi.fn(),
-  };
-});
+// Sin importOriginal: mezclar el importOriginal de un módulo de @angular/fire con otro
+// spec de la suite que mockea un módulo hermano (auth/functions) sin importOriginal
+// dispara un ciclo de inicialización en el hoist de vi.mock. Alcanza con exportar
+// `Firestore` (el token de DI) además de las funciones que se usan de verdad.
+vi.mock('@angular/fire/firestore', () => ({
+  Firestore: class {},
+  collection: vi.fn((_db, path) => ({ path })),
+  doc: vi.fn((_db, ...segments) => ({ path: segments.join('/') })),
+  addDoc: vi.fn(),
+  getDocs: vi.fn(),
+  limit: vi.fn(),
+  orderBy: vi.fn(),
+  query: vi.fn((col) => col),
+  runTransaction: vi.fn(),
+  where: vi.fn(),
+}));
 
 const getDocsMock = vi.mocked(getDocs);
 const runTransactionMock = vi.mocked(runTransaction);
