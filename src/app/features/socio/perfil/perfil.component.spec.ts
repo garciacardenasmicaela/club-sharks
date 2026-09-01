@@ -1,5 +1,3 @@
-import { registerLocaleData } from '@angular/common';
-import localeEsAr from '@angular/common/locales/es-AR';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
@@ -7,10 +5,6 @@ import { AppUser } from '../../../core/models/user.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 import { PerfilComponent } from './perfil.component';
-
-// El template usa el DatePipe con locale 'es-AR' explícito (para el nombre del mes de
-// alta) — Angular no trae esos datos de localización por default, solo 'en-US'.
-registerLocaleData(localeEsAr);
 
 function fichaBase(overrides: Partial<AppUser> = {}): AppUser {
   return {
@@ -81,6 +75,32 @@ describe('PerfilComponent', () => {
   it('nivel() devuelve el nombre legible del tier', () => {
     crear();
     expect(component.nivel('gold')).toBe('Gold');
+  });
+
+  it('fechaAlta() da el mes y año en español, sin pasar por el DatePipe', () => {
+    // Mediodía UTC, no medianoche: al borde del día, la conversión a la zona horaria local
+    // de donde corra el test podía caer del otro lado y romper el assert.
+    crear();
+    expect(component.fechaAlta('2026-01-15T12:00:00.000Z')).toMatch(/enero de 2026/i);
+  });
+
+  it('si el socio todavía no llegó al construirse, precarga el formulario en cuanto llega', () => {
+    // Reproduce el bug real: appUser() puede estar en null en el momento exacto en que se
+    // instancia el componente (la ficha se resuelve async al cargar la app). Con una
+    // lectura de una sola vez en el constructor, el formulario se quedaba vacío para
+    // siempre — con effect() reacciona cuando el signal cambia después.
+    appUserSignal.set(null);
+    crear();
+    expect(component.form.getRawValue()).toEqual({ nombre: '', apellido: '', telefono: '' });
+
+    appUserSignal.set(fichaBase());
+    fixture.detectChanges();
+
+    expect(component.form.getRawValue()).toEqual({
+      nombre: 'Ana',
+      apellido: 'Test',
+      telefono: '3815551234',
+    });
   });
 
   describe('alternarEdicion', () => {

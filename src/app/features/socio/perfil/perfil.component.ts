@@ -1,5 +1,4 @@
-import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { tierDef } from '../../../core/config/club-rules';
@@ -12,7 +11,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
 
 @Component({
   selector: 'app-perfil',
-  imports: [ReactiveFormsModule, DatePipe, IconComponent, RouterLink],
+  imports: [ReactiveFormsModule, IconComponent, RouterLink],
   template: `
     <div class="member-heading panel-heading">
       <div>
@@ -35,7 +34,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
               <dt>Estado</dt>
               <dd><span class="profile-live-dot" aria-hidden="true"></span> {{ s.activo ? 'Cuenta activa' : 'Cuenta inactiva' }}</dd>
             </div>
-            <div><dt>Fecha de alta</dt><dd>{{ s.creadoEn | date: "MMMM 'de' yyyy":'':'es-AR' }}</dd></div>
+            <div><dt>Fecha de alta</dt><dd>{{ fechaAlta(s.creadoEn) }}</dd></div>
             <div><dt>Correo verificado</dt><dd>{{ s.emailVerificado ? 'Sí' : 'No' }}</dd></div>
           </dl>
           <a class="secondary-action" routerLink="/socio/soporte">
@@ -134,12 +133,31 @@ export class PerfilComponent {
   });
 
   constructor() {
-    const s = this.socio();
-    if (s) this.cargarForm(s);
+    // effect(), no una simple lectura en el constructor: appUser() todavía puede estar en
+    // null en el momento exacto en que se instancia el componente (la ficha se resuelve
+    // async al cargar la app) — con una lectura de una sola vez, si el socio no había
+    // llegado todavía, el formulario se quedaba vacío para siempre, sin reaccionar a que
+    // los datos llegaran después. También reacciona a recargarFicha() tras guardar, así el
+    // formulario refleja lo recién guardado — pero no mientras se está editando, para no
+    // pisar cambios sin guardar.
+    effect(() => {
+      const s = this.socio();
+      if (s && !this.editando()) this.cargarForm(s);
+    });
   }
 
   nivel(tier: Parameters<typeof tierDef>[0]): string {
     return tierDef(tier).nombre;
+  }
+
+  /**
+   * Date nativo en vez de DatePipe con locale 'es-AR': Angular no trae los datos de esa
+   * locale registrados (haría falta un registerLocaleData de más en el bootstrap), y sin
+   * eso el pipe tira NG0701 y se rompe el render de toda la tarjeta — exactamente lo mismo
+   * que ya se resuelve con Date nativo en carnet.component.ts y dashboard-view.component.ts.
+   */
+  fechaAlta(fechaIso: string): string {
+    return new Date(fechaIso).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
   }
 
   private cargarForm(s: { nombre: string; apellido: string; telefono: string }): void {
