@@ -47,6 +47,13 @@
     min-width: 10rem;
   }
 
+  // Sin esto el margin-bottom de .field (global) lo corría hacia arriba del borde
+  // inferior de .spread (align-items:flex-end) — quedaba flotando, desalineado del
+  // título "Facturación por mes".
+  .sin-margen {
+    margin: 0;
+  }
+
   .derecha {
     text-align: right;
   }
