@@ -1,0 +1,172 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { AppUser } from '../../../core/models/user.model';
+import { AuthService } from '../../../core/services/auth.service';
+import { UserService } from '../../../core/services/user.service';
+import { PerfilComponent } from './perfil.component';
+
+// El template usa el DatePipe con locale 'es-AR' explícito (para el nombre del mes de
+// alta) — Angular no trae esos datos de localización por default, solo 'en-US'.
+registerLocaleData(localeEsAr);
+
+function fichaBase(overrides: Partial<AppUser> = {}): AppUser {
+  return {
+    uid: 'socio-1',
+    nombre: 'Ana',
+    apellido: 'Test',
+    dni: '30111222',
+    telefono: '3815551234',
+    fechaNacimiento: '1990-01-01',
+    email: 'ana@test.com',
+    role: 'socio',
+    tier: 'gold',
+    puntosDisponibles: 0,
+    puntosVigentes: 0,
+    puntosHistoricos: 0,
+    emailVerificado: true,
+    ultimaCompra: null,
+    creadoEn: '2026-01-01T00:00:00.000Z',
+    altaEnCaja: false,
+    activo: true,
+    ...overrides,
+  };
+}
+
+describe('PerfilComponent', () => {
+  let fixture: ComponentFixture<PerfilComponent>;
+  let component: PerfilComponent;
+  let actualizarMock: ReturnType<typeof vi.fn>;
+  let recargarFichaMock: ReturnType<typeof vi.fn>;
+  let appUserSignal: ReturnType<typeof signal<AppUser | null>>;
+
+  function crear() {
+    fixture = TestBed.createComponent(PerfilComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    actualizarMock = vi.fn().mockResolvedValue(undefined);
+    recargarFichaMock = vi.fn().mockResolvedValue(undefined);
+    appUserSignal = signal<AppUser | null>(fichaBase());
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { appUser: appUserSignal, recargarFicha: recargarFichaMock } },
+        { provide: UserService, useValue: { actualizar: actualizarMock } },
+      ],
+    });
+  });
+
+  it('se crea correctamente y precarga el formulario con los datos del socio', () => {
+    crear();
+    expect(component).toBeTruthy();
+    expect(component.form.getRawValue()).toEqual({
+      nombre: 'Ana',
+      apellido: 'Test',
+      telefono: '3815551234',
+    });
+  });
+
+  it('enmascara el DNI y el email del socio', () => {
+    crear();
+    expect(component.dniEnmascarado()).toBe('•••• 1222');
+    expect(component.emailEnmascarado()).toBe('a•••@test.com');
+  });
+
+  it('nivel() devuelve el nombre legible del tier', () => {
+    crear();
+    expect(component.nivel('gold')).toBe('Gold');
+  });
+
+  describe('alternarEdicion', () => {
+    it('activa el modo edición', () => {
+      crear();
+      expect(component.editando()).toBe(false);
+      component.alternarEdicion();
+      expect(component.editando()).toBe(true);
+    });
+
+    it('al cancelar la edición, descarta cambios sin guardar y vuelve a los datos del socio', () => {
+      crear();
+      component.alternarEdicion();
+      component.form.patchValue({ nombre: 'Cambiado' });
+
+      component.alternarEdicion();
+
+      expect(component.editando()).toBe(false);
+      expect(component.form.getRawValue().nombre).toBe('Ana');
+    });
+  });
+
+  describe('cancelar', () => {
+    it('resetea el formulario y sale del modo edición', () => {
+      crear();
+      component.alternarEdicion();
+      component.form.patchValue({ telefono: '000' });
+      component.error.set('algo');
+
+      component.cancelar(fichaBase());
+
+      expect(component.editando()).toBe(false);
+      expect(component.form.getRawValue().telefono).toBe('3815551234');
+      expect(component.error()).toBe('');
+    });
+  });
+
+  describe('guardar', () => {
+    it('con el formulario inválido, no llama a UserService', async () => {
+      crear();
+      component.alternarEdicion();
+      component.form.patchValue({ nombre: '' });
+
+      await component.guardar();
+
+      expect(actualizarMock).not.toHaveBeenCalled();
+      expect(component.form.touched).toBe(true);
+    });
+
+    it('en éxito, actualiza la ficha, recarga la sesión y sale de edición', async () => {
+      crear();
+      component.alternarEdicion();
+      component.form.patchValue({ telefono: '3815559999' });
+
+      await component.guardar();
+
+      expect(actualizarMock).toHaveBeenCalledWith('socio-1', {
+        nombre: 'Ana',
+        apellido: 'Test',
+        telefono: '3815559999',
+      });
+      expect(recargarFichaMock).toHaveBeenCalled();
+      expect(component.editando()).toBe(false);
+      expect(component.aviso()).toBe('Listo, guardamos tus datos.');
+      expect(component.guardando()).toBe(false);
+    });
+
+    it('en error, muestra el mensaje y se queda en modo edición', async () => {
+      crear();
+      component.alternarEdicion();
+      actualizarMock.mockRejectedValue(new Error('no se pudo guardar'));
+
+      await component.guardar();
+
+      expect(component.error()).toBe('no se pudo guardar');
+      expect(component.editando()).toBe(true);
+      expect(component.guardando()).toBe(false);
+    });
+
+    it('sin socio logueado, no hace nada', async () => {
+      appUserSignal.set(null);
+      crear();
+
+      await component.guardar();
+
+      expect(actualizarMock).not.toHaveBeenCalled();
+    });
+  });
+});

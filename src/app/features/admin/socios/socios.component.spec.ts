@@ -1,0 +1,274 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AppUser } from '../../../core/models/user.model';
+import { AuthService } from '../../../core/services/auth.service';
+import { PointsService } from '../../../core/services/points.service';
+import { UserService } from '../../../core/services/user.service';
+import { SociosComponent } from './socios.component';
+
+function socio(overrides: Partial<AppUser> = {}): AppUser {
+  return {
+    uid: 'socio-1',
+    nombre: 'Ana',
+    apellido: 'Test',
+    dni: '30111222',
+    telefono: '111',
+    fechaNacimiento: '1990-01-01',
+    email: 'ana@test.com',
+    role: 'socio',
+    tier: 'cobre',
+    puntosDisponibles: 100,
+    puntosVigentes: 100,
+    puntosHistoricos: 100,
+    emailVerificado: true,
+    ultimaCompra: null,
+    creadoEn: '2026-01-01T00:00:00.000Z',
+    altaEnCaja: false,
+    activo: true,
+    ...overrides,
+  };
+}
+
+describe('SociosComponent', () => {
+  let fixture: ComponentFixture<SociosComponent>;
+  let component: SociosComponent;
+  let listarMock: ReturnType<typeof vi.fn>;
+  let actualizarMock: ReturnType<typeof vi.fn>;
+  let eliminarUsuarioMock: ReturnType<typeof vi.fn>;
+  let recalcularVigenciaMock: ReturnType<typeof vi.fn>;
+  let ajustarMock: ReturnType<typeof vi.fn>;
+  let confirmSpy: ReturnType<typeof vi.spyOn>;
+  let promptSpy: ReturnType<typeof vi.spyOn>;
+  const operador = socio({ uid: 'admin-1', role: 'admin' });
+
+  function crearComponente(): void {
+    fixture = TestBed.createComponent(SociosComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    listarMock = vi.fn().mockResolvedValue([]);
+    actualizarMock = vi.fn().mockResolvedValue(undefined);
+    eliminarUsuarioMock = vi.fn().mockResolvedValue(undefined);
+    recalcularVigenciaMock = vi.fn().mockResolvedValue('silver');
+    ajustarMock = vi.fn().mockResolvedValue(undefined);
+    confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    promptSpy = vi.spyOn(window, 'prompt');
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: UserService, useValue: { listar: listarMock, actualizar: actualizarMock, eliminar: eliminarUsuarioMock } },
+        { provide: PointsService, useValue: { recalcularVigencia: recalcularVigenciaMock, ajustar: ajustarMock } },
+        { provide: AuthService, useValue: { appUser: () => operador } },
+      ],
+    });
+  });
+
+  it('se crea correctamente y carga los socios al iniciar', async () => {
+    listarMock.mockResolvedValue([socio()]);
+    crearComponente();
+    expect(component.cargando()).toBe(true);
+    await fixture.whenStable();
+
+    expect(listarMock).toHaveBeenCalledWith({ max: 1000 });
+    expect(component.cargando()).toBe(false);
+    expect(component.socios()).toEqual([socio()]);
+  });
+
+  it('si falla la carga inicial, muestra el error', async () => {
+    listarMock.mockRejectedValue({ code: 'unavailable' });
+    crearComponente();
+    await fixture.whenStable();
+
+    expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+  });
+
+  it('nombreTier devuelve el nombre legible del nivel', () => {
+    crearComponente();
+    expect(component.nombreTier('gold')).toBe('Gold');
+  });
+
+  describe('filtrados', () => {
+    const ana = socio({ uid: '1', nombre: 'Ana', apellido: 'García', dni: '30111222', email: 'ana@test.com', tier: 'cobre' });
+    const beto = socio({ uid: '2', nombre: 'Beto', apellido: 'López', dni: '28999888', email: 'beto@test.com', tier: 'gold' });
+
+    beforeEach(async () => {
+      listarMock.mockResolvedValue([ana, beto]);
+      crearComponente();
+      await fixture.whenStable();
+    });
+
+    it('sin filtro, devuelve todos los socios', () => {
+      expect(component.filtrados()).toEqual([ana, beto]);
+    });
+
+    it('filtra por nivel', () => {
+      component.tierFiltro.set('gold');
+      expect(component.filtrados()).toEqual([beto]);
+    });
+
+    it('filtra por nombre, sin importar mayúsculas', () => {
+      component.filtro.set('BETO');
+      expect(component.filtrados()).toEqual([beto]);
+    });
+
+    it('filtra por dni', () => {
+      component.filtro.set('28999888');
+      expect(component.filtrados()).toEqual([beto]);
+    });
+
+    it('filtra por email', () => {
+      component.filtro.set('ana@test.com');
+      expect(component.filtrados()).toEqual([ana]);
+    });
+
+    it('combinando texto y nivel sin coincidencias, no devuelve nada', () => {
+      component.filtro.set('ana');
+      component.tierFiltro.set('gold');
+      expect(component.filtrados()).toEqual([]);
+    });
+  });
+
+  describe('recalcular', () => {
+    beforeEach(async () => {
+      listarMock.mockResolvedValue([socio()]);
+      crearComponente();
+      await fixture.whenStable();
+    });
+
+    it('recalcula la vigencia y avisa el nuevo nivel', async () => {
+      await component.recalcular(socio());
+
+      expect(recalcularVigenciaMock).toHaveBeenCalledWith('socio-1');
+      expect(component.aviso()).toContain('Silver');
+      expect(component.ocupado()).toBeNull();
+    });
+
+    it('mientras hay una operación en curso, ignora un segundo pedido', () => {
+      component.recalcular(socio());
+      expect(component.ocupado()).toBe('socio-1');
+
+      component.recalcular(socio({ uid: 'otro' }));
+      expect(recalcularVigenciaMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('si falla, muestra el error', async () => {
+      recalcularVigenciaMock.mockRejectedValue({ code: 'unavailable' });
+      await component.recalcular(socio());
+
+      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(component.ocupado()).toBeNull();
+    });
+  });
+
+  describe('ajustar', () => {
+    beforeEach(async () => {
+      listarMock.mockResolvedValue([socio()]);
+      crearComponente();
+      await fixture.whenStable();
+    });
+
+    it('si se cancela el prompt de puntos, no llama al servicio', async () => {
+      promptSpy.mockReturnValueOnce(null);
+      await component.ajustar(socio());
+      expect(ajustarMock).not.toHaveBeenCalled();
+    });
+
+    it('con un valor no entero o en cero, muestra el error y no llama al servicio', async () => {
+      promptSpy.mockReturnValueOnce('0');
+      await component.ajustar(socio());
+
+      expect(component.error()).toBe('El ajuste tiene que ser un número entero distinto de cero.');
+      expect(ajustarMock).not.toHaveBeenCalled();
+    });
+
+    it('sin motivo, muestra el error y no llama al servicio', async () => {
+      promptSpy.mockReturnValueOnce('50').mockReturnValueOnce('   ');
+      await component.ajustar(socio());
+
+      expect(component.error()).toBe('El ajuste necesita un motivo.');
+      expect(ajustarMock).not.toHaveBeenCalled();
+    });
+
+    it('con datos válidos, ajusta los puntos a nombre del operador logueado', async () => {
+      promptSpy.mockReturnValueOnce('-50').mockReturnValueOnce('Corrección de carga');
+      await component.ajustar(socio());
+
+      expect(ajustarMock).toHaveBeenCalledWith('socio-1', -50, 'Corrección de carga', 'admin-1');
+      expect(component.aviso()).toContain('Ana Test');
+    });
+
+    it('si falla, muestra el error', async () => {
+      promptSpy.mockReturnValueOnce('50').mockReturnValueOnce('motivo');
+      ajustarMock.mockRejectedValue({ code: 'unavailable' });
+
+      await component.ajustar(socio());
+
+      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+    });
+  });
+
+  describe('alternarActivo', () => {
+    beforeEach(async () => {
+      listarMock.mockResolvedValue([socio()]);
+      crearComponente();
+      await fixture.whenStable();
+    });
+
+    it('desactiva a un socio activo', async () => {
+      await component.alternarActivo(socio({ activo: true }));
+      expect(actualizarMock).toHaveBeenCalledWith('socio-1', { activo: false });
+    });
+
+    it('reactiva a un socio inactivo', async () => {
+      await component.alternarActivo(socio({ activo: false }));
+      expect(actualizarMock).toHaveBeenCalledWith('socio-1', { activo: true });
+    });
+  });
+
+  describe('eliminar', () => {
+    beforeEach(async () => {
+      listarMock.mockResolvedValue([socio()]);
+      crearComponente();
+      await fixture.whenStable();
+    });
+
+    it('no deja borrar la propia cuenta del operador logueado', async () => {
+      await component.eliminar(socio({ uid: 'admin-1' }));
+
+      expect(component.error()).toBe('No podés borrar tu propia cuenta desde acá.');
+      expect(confirmSpy).not.toHaveBeenCalled();
+      expect(eliminarUsuarioMock).not.toHaveBeenCalled();
+    });
+
+    it('si no se confirma, no borra nada', async () => {
+      confirmSpy.mockReturnValue(false);
+      await component.eliminar(socio());
+      expect(eliminarUsuarioMock).not.toHaveBeenCalled();
+    });
+
+    it('confirmando, borra al socio y lo saca de la lista local', async () => {
+      await component.eliminar(socio());
+
+      expect(eliminarUsuarioMock).toHaveBeenCalledWith('socio-1');
+      expect(component.socios()).toEqual([]);
+      expect(component.aviso()).toContain('Ana Test');
+    });
+
+    it('si falla, muestra el error y no toca la lista', async () => {
+      eliminarUsuarioMock.mockRejectedValue({ code: 'unavailable' });
+      await component.eliminar(socio());
+
+      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(component.socios()).toEqual([socio()]);
+    });
+
+    it('mientras hay una operación en curso, ignora un segundo pedido', () => {
+      component.eliminar(socio());
+      expect(component.ocupado()).toBe('socio-1');
+
+      component.eliminar(socio({ uid: 'otro' }));
+      expect(eliminarUsuarioMock).toHaveBeenCalledTimes(1);
+    });
+  });
+});

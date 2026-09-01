@@ -1,0 +1,290 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Reward } from '../../../core/models/reward.model';
+import { RewardService } from '../../../core/services/reward.service';
+import { PremiosAdminComponent } from './premios-admin.component';
+
+function premio(overrides: Partial<Reward> = {}): Reward {
+  return {
+    id: 'premio-1',
+    nombre: 'Gorra de la marca',
+    descripcion: 'Gorra negra',
+    costoPuntos: 2000,
+    stock: 10,
+    activo: true,
+    orden: 0,
+    ...overrides,
+  };
+}
+
+describe('PremiosAdminComponent', () => {
+  let fixture: ComponentFixture<PremiosAdminComponent>;
+  let component: PremiosAdminComponent;
+  let listarMock: ReturnType<typeof vi.fn>;
+  let crearMock: ReturnType<typeof vi.fn>;
+  let actualizarMock: ReturnType<typeof vi.fn>;
+  let eliminarMock: ReturnType<typeof vi.fn>;
+  let sembrarSugeridosMock: ReturnType<typeof vi.fn>;
+  let confirmSpy: ReturnType<typeof vi.spyOn>;
+
+  function crearComponente(): void {
+    fixture = TestBed.createComponent(PremiosAdminComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    listarMock = vi.fn().mockResolvedValue([]);
+    crearMock = vi.fn().mockResolvedValue('nuevo-id');
+    actualizarMock = vi.fn().mockResolvedValue(undefined);
+    eliminarMock = vi.fn().mockResolvedValue(undefined);
+    sembrarSugeridosMock = vi.fn().mockResolvedValue(6);
+    confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: RewardService,
+          useValue: {
+            listar: listarMock,
+            crear: crearMock,
+            actualizar: actualizarMock,
+            eliminar: eliminarMock,
+            sembrarSugeridos: sembrarSugeridosMock,
+          },
+        },
+      ],
+    });
+  });
+
+  it('se crea correctamente y carga el catálogo al iniciar', async () => {
+    listarMock.mockResolvedValue([premio()]);
+    crearComponente();
+    expect(component.cargando()).toBe(true);
+    await fixture.whenStable();
+
+    expect(listarMock).toHaveBeenCalled();
+    expect(component.cargando()).toBe(false);
+    expect(component.premios()).toEqual([premio()]);
+  });
+
+  it('si falla la carga inicial, muestra el error', async () => {
+    listarMock.mockRejectedValue({ code: 'unavailable' });
+    crearComponente();
+    await fixture.whenStable();
+
+    expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+  });
+
+  describe('invalido', () => {
+    it('costoPuntos por debajo de 1 es inválido una vez tocado', () => {
+      crearComponente();
+      component.form.controls.costoPuntos.setValue(0);
+      component.form.controls.costoPuntos.markAsTouched();
+      expect(component.invalido('costoPuntos')).toBe(true);
+    });
+
+    it('costoPuntos con el valor por default es válido', () => {
+      crearComponente();
+      component.form.controls.costoPuntos.markAsTouched();
+      expect(component.invalido('costoPuntos')).toBe(false);
+    });
+  });
+
+  describe('guardar', () => {
+    beforeEach(() => {
+      crearComponente();
+    });
+
+    it('con el formulario inválido no llama al servicio', async () => {
+      component.form.controls.nombre.setValue('');
+      await component.guardar();
+      expect(crearMock).not.toHaveBeenCalled();
+    });
+
+    it('con datos válidos, crea el premio convirtiendo los números', async () => {
+      component.form.setValue({
+        nombre: 'Remera',
+        descripcion: 'desc',
+        costoPuntos: 1500,
+        stock: 20,
+        orden: 2,
+        activo: true,
+      });
+
+      await component.guardar();
+
+      expect(crearMock).toHaveBeenCalledWith({
+        nombre: 'Remera',
+        descripcion: 'desc',
+        costoPuntos: 1500,
+        stock: 20,
+        orden: 2,
+        activo: true,
+      });
+      expect(component.editandoId()).toBeNull();
+      expect(listarMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('con el stock vacío (null), lo manda como ilimitado', async () => {
+      component.form.setValue({
+        nombre: 'Remera',
+        descripcion: '',
+        costoPuntos: 1500,
+        stock: null,
+        orden: 0,
+        activo: true,
+      });
+
+      await component.guardar();
+
+      expect(crearMock).toHaveBeenCalledWith(expect.objectContaining({ stock: null }));
+    });
+
+    it('con el stock como cadena vacía, también lo trata como ilimitado', async () => {
+      component.form.setValue({
+        nombre: 'Remera',
+        descripcion: '',
+        costoPuntos: 1500,
+        stock: '' as unknown as number | null,
+        orden: 0,
+        activo: true,
+      });
+
+      await component.guardar();
+
+      expect(crearMock).toHaveBeenCalledWith(expect.objectContaining({ stock: null }));
+    });
+
+    it('editando un premio existente, llama a actualizar con su id', async () => {
+      component.editar(premio({ id: 'premio-9' }));
+      await component.guardar();
+
+      expect(actualizarMock).toHaveBeenCalledWith('premio-9', expect.objectContaining({ nombre: premio().nombre }));
+      expect(crearMock).not.toHaveBeenCalled();
+    });
+
+    it('si el servicio rechaza, muestra el error', async () => {
+      component.form.setValue({
+        nombre: 'X',
+        descripcion: '',
+        costoPuntos: 500,
+        stock: null,
+        orden: 0,
+        activo: true,
+      });
+      crearMock.mockRejectedValue({ code: 'permission-denied' });
+
+      await component.guardar();
+
+      expect(component.error()).toBe('No tenés permisos para hacer esta operación.');
+      expect(component.guardando()).toBe(false);
+    });
+  });
+
+  describe('editar / cancelar', () => {
+    beforeEach(() => {
+      crearComponente();
+    });
+
+    it('editar() carga los datos del premio, incluido el stock', () => {
+      const p = premio({ id: 'premio-5', stock: null });
+      component.editar(p);
+
+      expect(component.editandoId()).toBe('premio-5');
+      expect(component.form.getRawValue()).toEqual({
+        nombre: p.nombre,
+        descripcion: p.descripcion,
+        costoPuntos: p.costoPuntos,
+        stock: null,
+        orden: p.orden,
+        activo: true,
+      });
+    });
+
+    it('cancelar() sale de edición y vuelve a los valores por default', () => {
+      component.editar(premio());
+      component.cancelar();
+
+      expect(component.editandoId()).toBeNull();
+      expect(component.form.controls.nombre.value).toBe('');
+      expect(component.form.controls.costoPuntos.value).toBe(1000);
+      expect(component.form.controls.stock.value).toBeNull();
+    });
+  });
+
+  describe('sembrar', () => {
+    beforeEach(() => {
+      crearComponente();
+    });
+
+    it('carga el catálogo sugerido y recarga la lista', async () => {
+      await component.sembrar();
+
+      expect(sembrarSugeridosMock).toHaveBeenCalled();
+      expect(listarMock).toHaveBeenCalledTimes(2);
+      expect(component.sembrando()).toBe(false);
+    });
+
+    it('mientras está sembrando, ignora un segundo pedido', () => {
+      component.sembrar();
+      expect(component.sembrando()).toBe(true);
+
+      component.sembrar();
+      expect(sembrarSugeridosMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('si falla, muestra el error', async () => {
+      sembrarSugeridosMock.mockRejectedValue({ code: 'unavailable' });
+      await component.sembrar();
+
+      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(component.sembrando()).toBe(false);
+    });
+  });
+
+  describe('eliminar', () => {
+    beforeEach(() => {
+      crearComponente();
+    });
+
+    it('si no se confirma, no borra nada', async () => {
+      confirmSpy.mockReturnValue(false);
+      await component.eliminar(premio());
+      expect(eliminarMock).not.toHaveBeenCalled();
+    });
+
+    it('confirmando, borra el premio y recarga el catálogo', async () => {
+      await component.eliminar(premio({ id: 'premio-7' }));
+
+      expect(eliminarMock).toHaveBeenCalledWith('premio-7');
+      expect(listarMock).toHaveBeenCalledTimes(2);
+      expect(component.eliminandoId()).toBeNull();
+    });
+
+    it('si se borra el premio que se estaba editando, sale del modo edición', async () => {
+      const p = premio({ id: 'premio-3' });
+      component.editar(p);
+
+      await component.eliminar(p);
+
+      expect(component.editandoId()).toBeNull();
+      expect(component.form.controls.nombre.value).toBe('');
+    });
+
+    it('mientras hay un borrado en curso, ignora un segundo pedido', () => {
+      component.eliminar(premio({ id: 'premio-1' }));
+      expect(component.eliminandoId()).toBe('premio-1');
+
+      component.eliminar(premio({ id: 'premio-2' }));
+      expect(eliminarMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('si el borrado falla, muestra el error', async () => {
+      eliminarMock.mockRejectedValue({ code: 'unavailable' });
+      await component.eliminar(premio());
+
+      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(component.eliminandoId()).toBeNull();
+    });
+  });
+});

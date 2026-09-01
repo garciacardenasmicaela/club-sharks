@@ -1,0 +1,401 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Campaign } from '../../../core/models/notification.model';
+import { ClubSettings } from '../../../core/models/settings.model';
+import { NotificationService } from '../../../core/services/notification.service';
+import { SettingsService } from '../../../core/services/settings.service';
+import { ComunicacionComponent } from './comunicacion.component';
+
+function settingsBase(overrides: Partial<ClubSettings> = {}): ClubSettings {
+  return {
+    lema: 'Bienvenido al club',
+    puntosCumpleanos: 1000,
+    actualizadoEn: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function campanaBase(overrides: Partial<Campaign> = {}): Campaign {
+  return {
+    id: 'campana-1',
+    asunto: 'Promo de verano',
+    cuerpo: 'Traé este correo para el descuento.',
+    tiersDestino: [],
+    estado: 'enviada',
+    destinatarios: 40,
+    creadaEn: '2026-01-01T00:00:00.000Z',
+    enviadaEn: '2026-01-01T00:05:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('ComunicacionComponent', () => {
+  let fixture: ComponentFixture<ComunicacionComponent>;
+  let component: ComunicacionComponent;
+  let cargarMock: ReturnType<typeof vi.fn>;
+  let guardarMock: ReturnType<typeof vi.fn>;
+  let listarCampanasMock: ReturnType<typeof vi.fn>;
+  let eliminarCampanasMock: ReturnType<typeof vi.fn>;
+  let enviarMock: ReturnType<typeof vi.fn>;
+  let guardarBorradorMock: ReturnType<typeof vi.fn>;
+  let correrCumpleanosMock: ReturnType<typeof vi.fn>;
+  let confirmSpy: ReturnType<typeof vi.spyOn>;
+
+  function crearComponente(): void {
+    fixture = TestBed.createComponent(ComunicacionComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    cargarMock = vi.fn().mockResolvedValue(settingsBase());
+    guardarMock = vi.fn().mockResolvedValue(undefined);
+    listarCampanasMock = vi.fn().mockResolvedValue([]);
+    eliminarCampanasMock = vi.fn().mockResolvedValue(undefined);
+    enviarMock = vi.fn();
+    guardarBorradorMock = vi.fn();
+    correrCumpleanosMock = vi.fn();
+    confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SettingsService, useValue: { cargar: cargarMock, guardar: guardarMock } },
+        {
+          provide: NotificationService,
+          useValue: {
+            listarCampanas: listarCampanasMock,
+            eliminarCampanas: eliminarCampanasMock,
+            enviar: enviarMock,
+            guardarBorrador: guardarBorradorMock,
+            correrCumpleanos: correrCumpleanosMock,
+          },
+        },
+      ],
+    });
+  });
+
+  it('se crea correctamente y carga el lema, los puntos de cumpleaños y las campañas', async () => {
+    cargarMock.mockResolvedValue(settingsBase({ lema: 'Hola socios', puntosCumpleanos: 500 }));
+    listarCampanasMock.mockResolvedValue([campanaBase()]);
+    crearComponente();
+    expect(component.cargando()).toBe(true);
+    await fixture.whenStable();
+
+    expect(component.cargando()).toBe(false);
+    expect(component.lemaForm.value.lema).toBe('Hola socios');
+    expect(component.cumpleanosForm.value.puntosCumpleanos).toBe(500);
+    expect(component.campanas()).toEqual([campanaBase()]);
+  });
+
+  it('si falla la carga inicial, muestra el error', async () => {
+    cargarMock.mockRejectedValue({ code: 'unavailable' });
+    crearComponente();
+    await fixture.whenStable();
+
+    expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+    expect(component.cargando()).toBe(false);
+  });
+
+  describe('invalido', () => {
+    it('false mientras el campo no fue tocado, aunque esté vacío', () => {
+      crearComponente();
+      expect(component.invalido(component.campanaForm, 'asunto')).toBe(false);
+    });
+
+    it('true una vez tocado si sigue inválido', () => {
+      crearComponente();
+      component.campanaForm.controls.asunto.markAsTouched();
+      expect(component.invalido(component.campanaForm, 'asunto')).toBe(true);
+    });
+  });
+
+  describe('destinos y selección de campañas', () => {
+    beforeEach(async () => {
+      listarCampanasMock.mockResolvedValue([campanaBase({ id: 'c1' }), campanaBase({ id: 'c2' })]);
+      crearComponente();
+      await fixture.whenStable();
+    });
+
+    it('alternarDestino agrega y saca un nivel de la lista de destinos', () => {
+      component.alternarDestino('gold');
+      expect(component.destinos()).toEqual(['gold']);
+      component.alternarDestino('gold');
+      expect(component.destinos()).toEqual([]);
+    });
+
+    it('todasSeleccionadas es false hasta que se marcan todas las campañas', () => {
+      expect(component.todasSeleccionadas()).toBe(false);
+      component.alternarSeleccion('c1');
+      expect(component.todasSeleccionadas()).toBe(false);
+      component.alternarSeleccion('c2');
+      expect(component.todasSeleccionadas()).toBe(true);
+    });
+
+    it('alternarSeleccion agrega y saca un id del set de seleccionadas', () => {
+      component.alternarSeleccion('c1');
+      expect(component.seleccionadas().has('c1')).toBe(true);
+      component.alternarSeleccion('c1');
+      expect(component.seleccionadas().has('c1')).toBe(false);
+    });
+
+    it('alternarTodas con checked=true selecciona todas, con false las limpia', () => {
+      component.alternarTodas({ target: { checked: true } } as unknown as Event);
+      expect(component.seleccionadas()).toEqual(new Set(['c1', 'c2']));
+
+      component.alternarTodas({ target: { checked: false } } as unknown as Event);
+      expect(component.seleccionadas()).toEqual(new Set());
+    });
+  });
+
+  describe('borrarSeleccionadas', () => {
+    beforeEach(async () => {
+      listarCampanasMock.mockResolvedValue([campanaBase({ id: 'c1' }), campanaBase({ id: 'c2' })]);
+      crearComponente();
+      await fixture.whenStable();
+      component.alternarSeleccion('c1');
+    });
+
+    it('sin nada seleccionado, no hace nada', async () => {
+      component.seleccionadas.set(new Set());
+      await component.borrarSeleccionadas();
+      expect(confirmSpy).not.toHaveBeenCalled();
+      expect(eliminarCampanasMock).not.toHaveBeenCalled();
+    });
+
+    it('si no se confirma, no borra nada', async () => {
+      confirmSpy.mockReturnValue(false);
+      await component.borrarSeleccionadas();
+      expect(eliminarCampanasMock).not.toHaveBeenCalled();
+    });
+
+    it('confirmando, borra las campañas seleccionadas y las saca de la lista', async () => {
+      await component.borrarSeleccionadas();
+
+      expect(eliminarCampanasMock).toHaveBeenCalledWith(['c1']);
+      expect(component.campanas().map((c) => c.id)).toEqual(['c2']);
+      expect(component.seleccionadas()).toEqual(new Set());
+      expect(component.aviso()).toBe('1 campaña borrada.');
+    });
+
+    it('con más de una campaña, pluraliza el aviso', async () => {
+      component.alternarSeleccion('c2');
+      await component.borrarSeleccionadas();
+      expect(component.aviso()).toBe('2 campañas borradas.');
+    });
+
+    it('si falla, muestra el error', async () => {
+      eliminarCampanasMock.mockRejectedValue({ code: 'unavailable' });
+      await component.borrarSeleccionadas();
+
+      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(component.borrandoCampanas()).toBe(false);
+    });
+
+    it('mientras hay un borrado en curso, ignora un segundo pedido', () => {
+      component.borrarSeleccionadas();
+      expect(component.borrandoCampanas()).toBe(true);
+
+      component.borrarSeleccionadas();
+      expect(eliminarCampanasMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('guardarLema', () => {
+    beforeEach(() => crearComponente());
+
+    it('guarda el lema tal cual está en el formulario', async () => {
+      component.lemaForm.setValue({ lema: 'Nuevo lema del club' });
+      await component.guardarLema();
+
+      expect(guardarMock).toHaveBeenCalledWith({ lema: 'Nuevo lema del club' });
+      expect(component.aviso()).toBe('Lema guardado.');
+    });
+
+    it('si falla, muestra el error', async () => {
+      guardarMock.mockRejectedValue({ code: 'permission-denied' });
+      await component.guardarLema();
+
+      expect(component.error()).toBe('No tenés permisos para hacer esta operación.');
+      expect(component.guardandoLema()).toBe(false);
+    });
+
+    it('mientras se está guardando, ignora un segundo pedido', () => {
+      component.guardarLema();
+      expect(component.guardandoLema()).toBe(true);
+
+      component.guardarLema();
+      expect(guardarMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('guardarPuntosCumpleanos', () => {
+    beforeEach(() => crearComponente());
+
+    it('con un valor negativo, el formulario queda inválido y no llama al servicio', async () => {
+      component.cumpleanosForm.controls.puntosCumpleanos.setValue(-5);
+      await component.guardarPuntosCumpleanos();
+      expect(guardarMock).not.toHaveBeenCalled();
+    });
+
+    it('con un valor válido, guarda los puntos convertidos a número', async () => {
+      component.cumpleanosForm.controls.puntosCumpleanos.setValue(2500);
+      await component.guardarPuntosCumpleanos();
+
+      expect(guardarMock).toHaveBeenCalledWith({ puntosCumpleanos: 2500 });
+      expect(component.aviso()).toBe('Puntos de cumpleaños guardados.');
+    });
+
+    it('si falla, muestra el error', async () => {
+      guardarMock.mockRejectedValue({ code: 'unavailable' });
+      await component.guardarPuntosCumpleanos();
+
+      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+    });
+
+    it('mientras se está guardando, ignora un segundo pedido', () => {
+      component.guardarPuntosCumpleanos();
+      expect(component.guardandoPuntosCumpleanos()).toBe(true);
+
+      component.guardarPuntosCumpleanos();
+      expect(guardarMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('enviarCampana', () => {
+    beforeEach(() => crearComponente());
+
+    function completarFormularioValido() {
+      component.campanaForm.setValue({ asunto: 'Asunto', cuerpo: 'Cuerpo del mensaje' });
+    }
+
+    it('con el formulario incompleto no llama al servicio', async () => {
+      await component.enviarCampana();
+      expect(enviarMock).not.toHaveBeenCalled();
+    });
+
+    it('con datos válidos, envía la campaña con los niveles destino elegidos', async () => {
+      completarFormularioValido();
+      component.alternarDestino('gold');
+      component.alternarDestino('elite');
+      enviarMock.mockResolvedValue({ campanaId: 'nueva', destinatarios: 12 });
+
+      await component.enviarCampana();
+
+      expect(enviarMock).toHaveBeenCalledWith({
+        asunto: 'Asunto',
+        cuerpo: 'Cuerpo del mensaje',
+        tiersDestino: ['gold', 'elite'],
+      });
+      expect(component.aviso()).toBe('Campaña enviada a 12 socios.');
+      expect(component.campanaForm.value.asunto).toBeFalsy();
+      expect(component.destinos()).toEqual([]);
+      expect(listarCampanasMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('si falla el envío, muestra el error y no resetea el formulario', async () => {
+      completarFormularioValido();
+      enviarMock.mockRejectedValue({ code: 'unavailable' });
+
+      await component.enviarCampana();
+
+      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(component.campanaForm.value.asunto).toBe('Asunto');
+      expect(component.enviando()).toBe(false);
+    });
+
+    it('mientras se está enviando, ignora un segundo pedido', () => {
+      completarFormularioValido();
+      component.enviarCampana();
+      expect(component.enviando()).toBe(true);
+
+      component.enviarCampana();
+      expect(enviarMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('guardarBorrador', () => {
+    beforeEach(() => crearComponente());
+
+    function completarFormularioValido() {
+      component.campanaForm.setValue({ asunto: 'Asunto', cuerpo: 'Cuerpo del mensaje' });
+    }
+
+    it('con el formulario incompleto no llama al servicio', async () => {
+      await component.guardarBorrador();
+      expect(guardarBorradorMock).not.toHaveBeenCalled();
+    });
+
+    it('con datos válidos, guarda el borrador con los niveles destino elegidos y recarga la lista', async () => {
+      completarFormularioValido();
+      component.alternarDestino('silver');
+      guardarBorradorMock.mockResolvedValue('borrador-1');
+
+      await component.guardarBorrador();
+
+      expect(guardarBorradorMock).toHaveBeenCalledWith({
+        asunto: 'Asunto',
+        cuerpo: 'Cuerpo del mensaje',
+        tiersDestino: ['silver'],
+      });
+      expect(component.aviso()).toBe('Borrador guardado.');
+      expect(listarCampanasMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('si falla, muestra el error', async () => {
+      completarFormularioValido();
+      guardarBorradorMock.mockRejectedValue({ code: 'unavailable' });
+
+      await component.guardarBorrador();
+
+      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+    });
+
+    it('mientras se está guardando o enviando, ignora un segundo pedido', () => {
+      completarFormularioValido();
+      component.guardarBorrador();
+      expect(component.guardandoBorrador()).toBe(true);
+
+      component.guardarBorrador();
+      expect(guardarBorradorMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('correrCumples', () => {
+    beforeEach(() => crearComponente());
+
+    it('sin socios que cumplan años, avisa que no hubo nadie', async () => {
+      correrCumpleanosMock.mockResolvedValue({
+        fecha: '2026-09-01',
+        socios: [],
+        puntosPorSocio: 1000,
+        ejecutadaEn: '2026-09-01T12:00:00.000Z',
+      });
+
+      await component.correrCumples();
+
+      expect(component.resultadoCumples()).toBe('Hoy no cumple años ningún socio.');
+    });
+
+    it('con socios que cumplen años, informa cuántos y cuántos puntos recibieron', async () => {
+      correrCumpleanosMock.mockResolvedValue({
+        fecha: '2026-09-01',
+        socios: ['socio-1', 'socio-2', 'socio-3'],
+        puntosPorSocio: 1000,
+        ejecutadaEn: '2026-09-01T12:00:00.000Z',
+      });
+
+      await component.correrCumples();
+
+      expect(component.resultadoCumples()).toBe('3 socios recibieron 1000 puntos de regalo.');
+    });
+
+    it('si falla, muestra el error y no deja un resultado a medias', async () => {
+      correrCumpleanosMock.mockRejectedValue({ code: 'unavailable' });
+
+      await component.correrCumples();
+
+      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(component.resultadoCumples()).toBe('');
+      expect(component.corriendoCumples()).toBe(false);
+    });
+  });
+});

@@ -1,0 +1,544 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import jsQR from 'jsqr';
+import { Coupon } from '../../../core/models/coupon.model';
+import { AppUser } from '../../../core/models/user.model';
+import { AuthService } from '../../../core/services/auth.service';
+import { CouponService } from '../../../core/services/coupon.service';
+import { PointsService, ResultadoCompra } from '../../../core/services/points.service';
+import { UserService } from '../../../core/services/user.service';
+import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
+import { OperacionesComponent } from './operaciones.component';
+
+// El decodificador real analiza píxeles de un <canvas>; se mockea la librería entera para
+// poder simular "se detectó" / "no se detectó" un QR sin depender de su algoritmo.
+vi.mock('jsqr', () => ({ default: vi.fn() }));
+const jsQRMock = vi.mocked(jsQR);
+
+// jsdom no implementa <video>.play(): sin esto, iniciarEscaneo() revienta apenas
+// encuentra el elemento en pantalla.
+HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+  return Promise.resolve();
+};
+
+function socioBase(overrides: Partial<AppUser> = {}): AppUser {
+  return {
+    uid: 'socio-1',
+    nombre: 'Ana',
+    apellido: 'Test',
+    dni: '30111222',
+    telefono: '3815551234',
+    fechaNacimiento: '1990-01-01',
+    email: 'ana@test.com',
+    role: 'socio',
+    tier: 'cobre',
+    puntosDisponibles: 500,
+    puntosVigentes: 500,
+    puntosHistoricos: 500,
+    emailVerificado: true,
+    ultimaCompra: null,
+    creadoEn: '2026-01-01T00:00:00.000Z',
+    altaEnCaja: false,
+    activo: true,
+    ...overrides,
+  };
+}
+
+function cuponBase(overrides: Partial<Coupon> = {}): Coupon {
+  return {
+    codigo: 'SHARK-89X2',
+    uid: 'socio-1',
+    socioNombre: 'Ana Test',
+    tipo: 'premio',
+    rewardId: 'premio-1',
+    rewardNombre: 'Gorra de la marca',
+    costoPuntos: 2000,
+    descuentoPorcentaje: null,
+    estado: 'usado',
+    creadoEn: '2026-01-01T00:00:00.000Z',
+    vencimiento: '2026-04-01T00:00:00.000Z',
+    usadoEn: '2026-01-05T00:00:00.000Z',
+    usadoPorUid: 'admin-1',
+    ...overrides,
+  };
+}
+
+function resultadoCompraBase(overrides: Partial<ResultadoCompra> = {}): ResultadoCompra {
+  return {
+    puntosOtorgados: 500,
+    puntosDisponibles: 1000,
+    tierAnterior: 'cobre',
+    tierNuevo: 'cobre',
+    subioDeNivel: false,
+    ...overrides,
+  };
+}
+
+describe('OperacionesComponent', () => {
+  let fixture: ComponentFixture<OperacionesComponent>;
+  let component: OperacionesComponent;
+  let buscarMock: ReturnType<typeof vi.fn>;
+  let obtenerMock: ReturnType<typeof vi.fn>;
+  let existeDniMock: ReturnType<typeof vi.fn>;
+  let altaEnCajaMock: ReturnType<typeof vi.fn>;
+  let registrarCompraMock: ReturnType<typeof vi.fn>;
+  let quemarMock: ReturnType<typeof vi.fn>;
+  let appUserMock: ReturnType<typeof vi.fn>;
+  const operador = socioBase({ uid: 'admin-1', role: 'admin' });
+
+  function crearComponente(): void {
+    fixture = TestBed.createComponent(OperacionesComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    buscarMock = vi.fn().mockResolvedValue([]);
+    obtenerMock = vi.fn();
+    existeDniMock = vi.fn().mockResolvedValue(false);
+    altaEnCajaMock = vi.fn();
+    registrarCompraMock = vi.fn();
+    quemarMock = vi.fn();
+    appUserMock = vi.fn().mockReturnValue(operador);
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: UserService, useValue: { buscar: buscarMock, obtener: obtenerMock, existeDni: existeDniMock } },
+        { provide: PointsService, useValue: { registrarCompra: registrarCompraMock } },
+        { provide: CouponService, useValue: { quemar: quemarMock } },
+        { provide: AuthService, useValue: { appUser: appUserMock, altaEnCaja: altaEnCajaMock } },
+      ],
+    });
+    crearComponente();
+  });
+
+  it('se crea correctamente, sin ningún socio seleccionado', () => {
+    expect(component).toBeTruthy();
+    expect(component.socio()).toBeNull();
+  });
+
+  describe('invalido', () => {
+    it('false mientras el campo no fue tocado', () => {
+      expect(component.invalido(component.altaForm, 'dni')).toBe(false);
+    });
+
+    it('true una vez tocado si sigue inválido', () => {
+      component.altaForm.controls.dni.markAsTouched();
+      expect(component.invalido(component.altaForm, 'dni')).toBe(true);
+    });
+  });
+
+  describe('cálculos client-side', () => {
+    it('montoIngresado devuelve 0 sin nada cargado', () => {
+      expect(component.montoIngresado()).toBe(0);
+    });
+
+    it('montoIngresado refleja el valor del formulario', () => {
+      component.compraForm.controls.monto.setValue(5000);
+      expect(component.montoIngresado()).toBe(5000);
+    });
+
+    it('puntosPreview calcula el 10% del monto como puntos', () => {
+      component.compraForm.controls.monto.setValue(5000);
+      expect(component.puntosPreview()).toBe(500);
+    });
+
+    it('tierNombre y descuento usan la definición de club-rules', () => {
+      const socio = socioBase({ tier: 'gold' });
+      expect(component.tierNombre(socio)).toBe('Gold');
+      expect(component.descuento(socio)).toBe(10);
+    });
+
+    it('nombreDeTier devuelve el nombre legible del nivel', () => {
+      expect(component.nombreDeTier('elite')).toBe('Elite');
+    });
+
+    it('detalleCupon describe un cupón de cumpleaños', () => {
+      const cupon = cuponBase({ tipo: 'cumpleanos', descuentoPorcentaje: 20, rewardNombre: null, rewardId: null });
+      expect(component.detalleCupon(cupon)).toBe('Aplicar 20% OFF por cumpleaños. Entregá el descuento.');
+    });
+
+    it('detalleCupon describe un cupón de premio', () => {
+      const cupon = cuponBase({ tipo: 'premio', rewardNombre: 'Remera Sharks' });
+      expect(component.detalleCupon(cupon)).toBe('Remera Sharks. Entregá el premio.');
+    });
+  });
+
+  describe('buscar', () => {
+    it('con el formulario vacío no llama al servicio', async () => {
+      await component.buscar();
+      expect(buscarMock).not.toHaveBeenCalled();
+      expect(component.busquedaForm.controls.termino.touched).toBe(true);
+    });
+
+    it('sin resultados, avisa que no se encontró al socio', async () => {
+      component.busquedaForm.setValue({ termino: '30111222' });
+      buscarMock.mockResolvedValue([]);
+
+      await component.buscar();
+
+      expect(component.errorBusqueda()).toBe('No encontramos un socio con ese DNI o correo.');
+      expect(component.socio()).toBeNull();
+    });
+
+    it('con resultados, selecciona al primero y resetea el formulario de compra', async () => {
+      component.compraForm.controls.monto.setValue(1000);
+      component.busquedaForm.setValue({ termino: 'ana@test.com' });
+      buscarMock.mockResolvedValue([socioBase({ uid: 'a' }), socioBase({ uid: 'b' })]);
+
+      await component.buscar();
+
+      expect(component.socio()?.uid).toBe('a');
+      expect(component.compraForm.value.monto).toBeNull();
+      expect(component.errorBusqueda()).toBe('');
+    });
+
+    it('si falla la búsqueda, muestra el error', async () => {
+      component.busquedaForm.setValue({ termino: '30111222' });
+      buscarMock.mockRejectedValue({ code: 'unavailable' });
+
+      await component.buscar();
+
+      expect(component.errorBusqueda()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(component.buscando()).toBe(false);
+    });
+
+    it('mientras hay una búsqueda en curso, ignora un segundo pedido', () => {
+      component.busquedaForm.setValue({ termino: '30111222' });
+      component.buscar();
+      expect(component.buscando()).toBe(true);
+
+      component.buscar();
+      expect(buscarMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('registrarCompra', () => {
+    beforeEach(() => {
+      component.compraForm.controls.monto.setValue(5000);
+    });
+
+    it('sin socio seleccionado, no llama al servicio', async () => {
+      await component.registrarCompra();
+      expect(registrarCompraMock).not.toHaveBeenCalled();
+    });
+
+    it('sin operador logueado, no llama al servicio', async () => {
+      component.socio.set(socioBase());
+      appUserMock.mockReturnValue(null);
+
+      await component.registrarCompra();
+
+      expect(registrarCompraMock).not.toHaveBeenCalled();
+    });
+
+    it('con un socio y monto válidos, registra la compra a nombre del operador y refresca la ficha', async () => {
+      component.socio.set(socioBase({ uid: 'socio-9', puntosDisponibles: 100 }));
+      registrarCompraMock.mockResolvedValue(resultadoCompraBase({ puntosOtorgados: 500, puntosDisponibles: 600 }));
+      obtenerMock.mockResolvedValue(socioBase({ uid: 'socio-9', puntosDisponibles: 600 }));
+
+      await component.registrarCompra();
+
+      expect(registrarCompraMock).toHaveBeenCalledWith('socio-9', 5000, 'admin-1');
+      expect(component.resultado()?.puntosDisponibles).toBe(600);
+      expect(obtenerMock).toHaveBeenCalledWith('socio-9');
+      expect(component.socio()?.puntosDisponibles).toBe(600);
+      expect(component.compraForm.value.monto).toBeNull();
+    });
+
+    it('si la compra hace subir de nivel, el resultado lo refleja', async () => {
+      component.socio.set(socioBase({ uid: 'socio-9' }));
+      registrarCompraMock.mockResolvedValue(
+        resultadoCompraBase({ subioDeNivel: true, tierAnterior: 'cobre', tierNuevo: 'silver' }),
+      );
+      obtenerMock.mockResolvedValue(socioBase({ uid: 'socio-9', tier: 'silver' }));
+
+      await component.registrarCompra();
+
+      expect(component.resultado()?.subioDeNivel).toBe(true);
+      expect(component.resultado()?.tierNuevo).toBe('silver');
+    });
+
+    it('si falla, muestra el error y no toca la ficha en pantalla', async () => {
+      const socioActual = socioBase({ uid: 'socio-9' });
+      component.socio.set(socioActual);
+      registrarCompraMock.mockRejectedValue({ code: 'unavailable' });
+
+      await component.registrarCompra();
+
+      expect(component.errorCompra()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(component.socio()).toEqual(socioActual);
+      expect(component.registrando()).toBe(false);
+    });
+
+    it('mientras se está registrando, ignora un segundo pedido', () => {
+      component.socio.set(socioBase({ uid: 'socio-9' }));
+      component.registrarCompra();
+      expect(component.registrando()).toBe(true);
+
+      component.registrarCompra();
+      expect(registrarCompraMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('validarCupon', () => {
+    beforeEach(() => {
+      component.cuponForm.setValue({ codigo: 'SHARK-89X2' });
+    });
+
+    it('sin operador logueado, no llama al servicio', async () => {
+      appUserMock.mockReturnValue(null);
+      await component.validarCupon();
+      expect(quemarMock).not.toHaveBeenCalled();
+    });
+
+    it('con un código válido, lo quema a nombre del operador y resetea el formulario', async () => {
+      quemarMock.mockResolvedValue(cuponBase());
+
+      await component.validarCupon();
+
+      expect(quemarMock).toHaveBeenCalledWith('SHARK-89X2', 'admin-1');
+      expect(component.cuponQuemado()).toEqual(cuponBase());
+      expect(component.cuponForm.value.codigo).toBeFalsy();
+    });
+
+    it('si el cupón ya fue usado, muestra el error', async () => {
+      quemarMock.mockRejectedValue(new Error('Ese cupón ya fue utilizado.'));
+
+      await component.validarCupon();
+
+      expect(component.errorCupon()).toBe('Ese cupón ya fue utilizado.');
+      expect(component.cuponQuemado()).toBeNull();
+    });
+
+    it('mientras se está validando, ignora un segundo pedido', () => {
+      component.validarCupon();
+      expect(component.validando()).toBe(true);
+
+      component.validarCupon();
+      expect(quemarMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('darDeAlta', () => {
+    function completarFormularioValido() {
+      component.altaForm.setValue({
+        nombre: 'Beto',
+        apellido: 'López',
+        dni: '28999888',
+        telefono: '3815550000',
+        fechaNacimiento: '1995-03-20',
+        email: 'beto@test.com',
+      });
+    }
+
+    it('con el formulario inválido, no consulta el DNI ni da de alta', async () => {
+      await component.darDeAlta();
+      expect(existeDniMock).not.toHaveBeenCalled();
+      expect(altaEnCajaMock).not.toHaveBeenCalled();
+    });
+
+    // Corresponde exactamente al chequeo que evita el DNI-squatting que existió como bug
+    // real en las reglas de Firestore: acá es el aviso previo al operador, antes de que
+    // crearFicha (con la reserva atómica en dniIndex) sea la garantía real.
+    it('si el DNI ya está registrado, avisa y no crea la cuenta', async () => {
+      completarFormularioValido();
+      existeDniMock.mockResolvedValue(true);
+
+      await component.darDeAlta();
+
+      expect(existeDniMock).toHaveBeenCalledWith('28999888');
+      expect(component.errorAlta()).toBe('Ese DNI ya está registrado en el club.');
+      expect(altaEnCajaMock).not.toHaveBeenCalled();
+    });
+
+    it('con datos válidos, da de alta al socio con los datos del formulario', async () => {
+      completarFormularioValido();
+      altaEnCajaMock.mockResolvedValue(socioBase({ uid: 'nuevo-1', nombre: 'Beto', apellido: 'López', email: 'beto@test.com' }));
+
+      await component.darDeAlta();
+
+      expect(altaEnCajaMock).toHaveBeenCalledWith({
+        nombre: 'Beto',
+        apellido: 'López',
+        dni: '28999888',
+        telefono: '3815550000',
+        fechaNacimiento: '1995-03-20',
+        email: 'beto@test.com',
+      });
+      expect(component.avisoAlta()).toBe('Beto López quedó dado de alta. Le enviamos los correos a beto@test.com.');
+      expect(component.altaForm.value.nombre).toBeFalsy();
+    });
+
+    it('deja al socio recién creado seleccionado, para cargarle la primera compra', async () => {
+      completarFormularioValido();
+      const nuevaFicha = socioBase({ uid: 'nuevo-1' });
+      altaEnCajaMock.mockResolvedValue(nuevaFicha);
+
+      await component.darDeAlta();
+
+      expect(component.socio()).toEqual(nuevaFicha);
+    });
+
+    it('si falla el alta, muestra el error', async () => {
+      completarFormularioValido();
+      altaEnCajaMock.mockRejectedValue({ code: 'email-already-in-use' });
+
+      await component.darDeAlta();
+
+      expect(component.errorAlta()).toBe('Ocurrió un error inesperado. Probá de nuevo.');
+      expect(component.dandoAlta()).toBe(false);
+    });
+
+    it('mientras se está dando de alta, ignora un segundo pedido', () => {
+      completarFormularioValido();
+      component.darDeAlta();
+      expect(component.dandoAlta()).toBe(true);
+
+      component.darDeAlta();
+      expect(existeDniMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('escaneo de carnet', () => {
+    let stopTrack: ReturnType<typeof vi.fn>;
+    let getUserMediaMock: ReturnType<typeof vi.fn>;
+    let rafMock: ReturnType<typeof vi.fn>;
+    let rafCallback: FrameRequestCallback | null;
+
+    beforeEach(() => {
+      stopTrack = vi.fn();
+      const stream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream;
+      getUserMediaMock = vi.fn().mockResolvedValue(stream);
+      Object.defineProperty(navigator, 'mediaDevices', {
+        value: { getUserMedia: getUserMediaMock },
+        configurable: true,
+      });
+
+      rafCallback = null;
+      rafMock = vi.fn((cb: FrameRequestCallback) => {
+        rafCallback = cb;
+        return 1;
+      });
+      vi.stubGlobal('requestAnimationFrame', rafMock);
+      vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it('si no se puede acceder a la cámara, muestra el error y no arranca el escaneo', async () => {
+      getUserMediaMock.mockRejectedValue(new Error('denegado'));
+
+      await component.iniciarEscaneo();
+
+      expect(component.errorEscaneo()).toBe('No se pudo acceder a la cámara. Revisá los permisos del navegador.');
+      expect(component.escaneando()).toBe(false);
+    });
+
+    /** Deja el <video> renderido en pantalla y el bucle de lectura listo para simular un cuadro. */
+    async function iniciarConVideoRenderizado(): Promise<HTMLVideoElement> {
+      const ctx = {
+        drawImage: vi.fn(),
+        getImageData: vi.fn().mockReturnValue({ data: new Uint8ClampedArray(4), width: 1, height: 1 }),
+      };
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+        ctx as unknown as CanvasRenderingContext2D,
+      );
+
+      const promesa = component.iniciarEscaneo();
+      await Promise.resolve();
+      fixture.detectChanges(); // recién ahora aparece el <video #video> en el DOM
+      await promesa;
+
+      const video = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+      Object.defineProperty(video, 'readyState', { value: 4, configurable: true });
+      return video;
+    }
+
+    it('un carnet válido detiene el escaneo y busca al socio por el uid del QR', async () => {
+      await iniciarConVideoRenderizado();
+      jsQRMock.mockReturnValue({ data: `${PREFIJO_QR_CARNET}socio-42` } as never);
+      obtenerMock.mockResolvedValue(socioBase({ uid: 'socio-42' }));
+
+      expect(rafCallback).not.toBeNull();
+      rafCallback!(0);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(obtenerMock).toHaveBeenCalledWith('socio-42');
+      expect(component.socio()?.uid).toBe('socio-42');
+      expect(component.escaneando()).toBe(false);
+      expect(stopTrack).toHaveBeenCalled();
+    });
+
+    it('un QR sin el prefijo del carnet sigue escaneando el siguiente cuadro', async () => {
+      await iniciarConVideoRenderizado();
+      jsQRMock.mockReturnValue(null);
+
+      rafCallback!(0);
+
+      expect(component.socio()).toBeNull();
+      expect(obtenerMock).not.toHaveBeenCalled();
+      expect(component.escaneando()).toBe(true);
+      // leerCuadro() se volvió a agendar a sí mismo para el próximo cuadro.
+      expect(rafCallback).not.toBeNull();
+      expect(stopTrack).not.toHaveBeenCalled();
+    });
+
+    it('si el uid del carnet no corresponde a ningún socio, avisa por el canal de escaneo', async () => {
+      await iniciarConVideoRenderizado();
+      jsQRMock.mockReturnValue({ data: `${PREFIJO_QR_CARNET}fantasma` } as never);
+      obtenerMock.mockResolvedValue(null);
+
+      rafCallback!(0);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(component.errorEscaneo()).toBe('El carnet no corresponde a ningún socio registrado.');
+      expect(component.socio()).toBeNull();
+    });
+
+    it('si falla la búsqueda tras el escaneo, muestra el error', async () => {
+      await iniciarConVideoRenderizado();
+      jsQRMock.mockReturnValue({ data: `${PREFIJO_QR_CARNET}socio-42` } as never);
+      obtenerMock.mockRejectedValue({ code: 'unavailable' });
+
+      rafCallback!(0);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(component.errorBusqueda()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+    });
+
+    it('sin contexto de canvas disponible, corta el escaneo', async () => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+
+      const promesa = component.iniciarEscaneo();
+      await Promise.resolve();
+      fixture.detectChanges();
+      await promesa;
+
+      expect(component.escaneando()).toBe(false);
+      expect(stopTrack).toHaveBeenCalled();
+    });
+
+    it('detenerEscaneo corta la transmisión de la cámara y cancela el cuadro pendiente', async () => {
+      await iniciarConVideoRenderizado();
+
+      component.detenerEscaneo();
+
+      expect(stopTrack).toHaveBeenCalled();
+      expect(component.escaneando()).toBe(false);
+    });
+
+    it('ngOnDestroy corta la cámara si el operador se va con el escaneo abierto', async () => {
+      await iniciarConVideoRenderizado();
+
+      component.ngOnDestroy();
+
+      expect(stopTrack).toHaveBeenCalled();
+    });
+  });
+});

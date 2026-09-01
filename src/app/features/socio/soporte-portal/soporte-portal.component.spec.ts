@@ -1,0 +1,171 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { AppUser } from '../../../core/models/user.model';
+import { SoporteTicket } from '../../../core/models/soporte-ticket.model';
+import { AuthService } from '../../../core/services/auth.service';
+import { SoporteService } from '../../../core/services/soporte.service';
+import { SoportePortalComponent } from './soporte-portal.component';
+
+function fichaBase(overrides: Partial<AppUser> = {}): AppUser {
+  return {
+    uid: 'socio-1',
+    nombre: 'Ana',
+    apellido: 'Test',
+    dni: '30111222',
+    telefono: '111',
+    fechaNacimiento: '1990-01-01',
+    email: 'ana@test.com',
+    role: 'socio',
+    tier: 'cobre',
+    puntosDisponibles: 0,
+    puntosVigentes: 0,
+    puntosHistoricos: 0,
+    emailVerificado: true,
+    ultimaCompra: null,
+    creadoEn: '2026-01-01T00:00:00.000Z',
+    altaEnCaja: false,
+    activo: true,
+    ...overrides,
+  };
+}
+
+function ticketBase(overrides: Partial<SoporteTicket> = {}): SoporteTicket {
+  return {
+    id: 'ticket-1',
+    uid: 'socio-1',
+    nombre: 'Ana Test',
+    email: 'ana@test.com',
+    tipo: 'Acceso a mi cuenta',
+    asunto: 'No puedo entrar',
+    sucursal: null,
+    dispositivo: null,
+    detalle: 'No me deja iniciar sesión desde el celular.',
+    estado: 'abierto',
+    creadoEn: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('SoportePortalComponent', () => {
+  let fixture: ComponentFixture<SoportePortalComponent>;
+  let component: SoportePortalComponent;
+  let misSolicitudesMock: ReturnType<typeof vi.fn>;
+  let enviarMock: ReturnType<typeof vi.fn>;
+  let appUserSignal: ReturnType<typeof signal<AppUser | null>>;
+
+  function crear() {
+    fixture = TestBed.createComponent(SoportePortalComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  function completarFormularioValido() {
+    component.form.setValue({
+      tipo: 'Acceso a mi cuenta',
+      asunto: 'No puedo entrar',
+      dispositivo: 'iPhone',
+      sucursal: '',
+      detalle: 'No me deja iniciar sesión desde el celular.',
+    });
+  }
+
+  beforeEach(() => {
+    misSolicitudesMock = vi.fn().mockResolvedValue([]);
+    enviarMock = vi.fn().mockResolvedValue({ ticketId: 'ticket-1' });
+    appUserSignal = signal<AppUser | null>(fichaBase());
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { appUser: appUserSignal } },
+        { provide: SoporteService, useValue: { misSolicitudes: misSolicitudesMock, enviar: enviarMock } },
+      ],
+    });
+  });
+
+  it('se crea correctamente', () => {
+    crear();
+    expect(component).toBeTruthy();
+  });
+
+  it('sin sesión, no consulta el historial y deja de cargar', async () => {
+    appUserSignal.set(null);
+    crear();
+    await fixture.whenStable();
+
+    expect(misSolicitudesMock).not.toHaveBeenCalled();
+    expect(component.cargando()).toBe(false);
+    expect(component.solicitudes()).toEqual([]);
+  });
+
+  it('con sesión, carga el historial de solicitudes del socio', async () => {
+    misSolicitudesMock.mockResolvedValue([ticketBase()]);
+    crear();
+    await fixture.whenStable();
+
+    expect(misSolicitudesMock).toHaveBeenCalledWith('socio-1');
+    expect(component.cargando()).toBe(false);
+    expect(component.solicitudes().length).toBe(1);
+  });
+
+  it('si falla el historial, no rompe la pantalla ni deja un error visible', async () => {
+    misSolicitudesMock.mockRejectedValue(new Error('no se pudo leer'));
+    crear();
+    await fixture.whenStable();
+
+    expect(component.cargando()).toBe(false);
+    expect(component.solicitudes()).toEqual([]);
+    expect(component.error()).toBe('');
+  });
+
+  describe('enviar', () => {
+    it('con el formulario inválido, no llama al servicio', async () => {
+      crear();
+      await fixture.whenStable();
+
+      await component.enviar();
+
+      expect(enviarMock).not.toHaveBeenCalled();
+      expect(component.form.touched).toBe(true);
+    });
+
+    it('un detalle demasiado corto deja el formulario inválido', () => {
+      crear();
+      component.form.controls.detalle.setValue('muy corto');
+      expect(component.form.controls.detalle.hasError('minlength')).toBe(true);
+    });
+
+    it('en éxito, envía la solicitud, avisa, resetea el formulario y recarga el historial', async () => {
+      crear();
+      await fixture.whenStable();
+      completarFormularioValido();
+      misSolicitudesMock.mockClear();
+
+      await component.enviar();
+
+      expect(enviarMock).toHaveBeenCalledWith({
+        asunto: 'No puedo entrar',
+        cuerpo: 'No me deja iniciar sesión desde el celular.',
+        tipo: 'Acceso a mi cuenta',
+        sucursal: '',
+        dispositivo: 'iPhone',
+      });
+      expect(component.aviso()).toContain('recibimos tu solicitud');
+      expect(component.form.getRawValue().asunto).toBe('');
+      expect(misSolicitudesMock).toHaveBeenCalledTimes(1);
+      expect(component.enviando()).toBe(false);
+    });
+
+    it('en error, muestra el mensaje y no resetea el formulario', async () => {
+      crear();
+      await fixture.whenStable();
+      completarFormularioValido();
+      enviarMock.mockRejectedValue(new Error('no se pudo enviar'));
+
+      await component.enviar();
+
+      expect(component.error()).toBe('no se pudo enviar');
+      expect(component.form.getRawValue().asunto).toBe('No puedo entrar');
+      expect(component.enviando()).toBe(false);
+    });
+  });
+});
