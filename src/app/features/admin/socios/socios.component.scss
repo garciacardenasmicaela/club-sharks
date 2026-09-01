@@ -46,3 +46,30 @@
     z-index: 1;
   }
 }
+
+/* Con 9 columnas + 4 botones de acción, esta es la tabla más ancha de todo el admin: a
+   diferencia de las demás (comercios, premios, historial), en tablet ya no entra sin
+   scroll horizontal. Se sacan las columnas menos importantes de un vistazo (Rol, Vigentes,
+   Última compra siguen en el detalle del socio) y las acciones pasan a apilarse en una
+   columna angosta en vez de una fila de 4 botones. */
+@media (width<=800px) {
+  th:nth-child(2),
+  td:nth-child(2),
+  th:nth-child(6),
+  td:nth-child(6),
+  th:nth-child(7),
+  td:nth-child(7) {
+    display: none;
+  }
+
+  th,
+  td {
+    padding: 0.5rem 0.4rem;
+  }
+
+  .acciones {
+    gap: 0.35rem;
+    margin-left: auto;
+    max-width: 9.5rem;
+  }
+}

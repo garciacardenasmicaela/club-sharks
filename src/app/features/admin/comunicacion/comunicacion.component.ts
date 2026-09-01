@@ -83,7 +83,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
           </form>
 
           <button
-            class="btn"
+            class="btn corrida"
             type="button"
             [disabled]="corriendoCumples()"
             (click)="correrCumples()"

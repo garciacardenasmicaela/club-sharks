@@ -89,7 +89,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
           @if (cargando()) {
             <p class="empty"><span class="spinner" aria-hidden="true"></span> Cargando…</p>
           } @else if (premios().length === 0) {
-            <div class="empty">
+            <div class="empty vacio">
               <p>Todavía no cargaste premios.</p>
               <button class="btn ghost" type="button" [disabled]="sembrando()" (click)="sembrar()">
                 @if (sembrando()) {

@@ -320,6 +320,7 @@ p {
   font-size:.6rem}
 .member-logout {
   min-height:42px;
+  background:none;
   color:var(--sk-silver-light);
   transition:color var(--sk-duration-fast), border-color var(--sk-duration-fast), background var(--sk-duration-fast);
   border:1px solid #d9e0e64d;
