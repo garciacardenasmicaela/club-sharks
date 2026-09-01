@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TIERS, tierDef } from '../../../core/config/club-rules';
@@ -10,7 +10,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
 
 @Component({
   selector: 'app-socios',
-  imports: [DatePipe, DecimalPipe, FormsModule],
+  imports: [DatePipe, DecimalPipe, FormsModule, NgTemplateOutlet],
   styleUrl: './socios.component.scss',
   template: `
     <section class="page">
@@ -46,7 +46,13 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
       } @else if (filtrados().length === 0) {
         <p class="empty">No hay socios que coincidan con el filtro.</p>
       } @else {
-        <div class="table-wrap acotado card">
+        <!-- Tabla completa: de escritorio en adelante. Con 9 columnas + 4 botones de acción
+             por fila, forzarla a caber en un teléfono (ocultando columnas, achicando los
+             botones) terminaba en filas altísimas y vacías: cada <td> de una fila mide lo
+             que pida su celda más alta, así que 4 botones apilados en la columna de
+             acciones estiraba TODA la fila aunque el resto del contenido fuera de una sola
+             línea. Por eso en mobile se cambia de estructura en vez de comprimir esta. -->
+        <div class="table-wrap acotado card solo-escritorio">
           <table>
             <thead>
               <tr>
@@ -81,70 +87,105 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
                     {{ socio.ultimaCompra ? (socio.ultimaCompra | date: 'dd/MM/yyyy') : '—' }}
                   </td>
                   <td>
-                    @if (!socio.activo) {
-                      <span class="badge warn">Inactivo</span>
-                    } @else if (socio.emailVerificado) {
-                      <span class="badge ok">Verificado</span>
-                    } @else {
-                      <span class="badge warn">Sin verificar</span>
-                    }
+                    <ng-container *ngTemplateOutlet="estadoBadge; context: { socio }" />
                   </td>
                   <td class="acciones">
-                    <button
-                      class="btn ghost sm"
-                      type="button"
-                      [disabled]="ocupado() === socio.uid"
-                      (click)="recalcular(socio)"
-                      title="Reaplica la regla de vigencia y reacomoda el nivel"
-                    >
-                      @if (accion() === 'recalcular' && ocupado() === socio.uid) {
-                        <span class="spinner" aria-hidden="true"></span>
-                      }
-                      Recalcular
-                    </button>
-                    <button
-                      class="btn ghost sm"
-                      type="button"
-                      [disabled]="ocupado() === socio.uid"
-                      (click)="ajustar(socio)"
-                    >
-                      @if (accion() === 'ajustar' && ocupado() === socio.uid) {
-                        <span class="spinner" aria-hidden="true"></span>
-                      }
-                      Ajustar puntos
-                    </button>
-                    <button
-                      class="btn ghost sm"
-                      type="button"
-                      [disabled]="ocupado() === socio.uid"
-                      (click)="alternarActivo(socio)"
-                    >
-                      @if (accion() === 'activar' && ocupado() === socio.uid) {
-                        <span class="spinner" aria-hidden="true"></span>
-                      }
-                      {{ socio.activo ? 'Desactivar' : 'Reactivar' }}
-                    </button>
-                    <button
-                      class="btn danger sm"
-                      type="button"
-                      [disabled]="ocupado() === socio.uid"
-                      (click)="eliminar(socio)"
-                      title="Borrar socio definitivamente"
-                      aria-label="Borrar socio definitivamente"
-                    >
-                      @if (accion() === 'eliminar' && ocupado() === socio.uid) {
-                        <span class="spinner" aria-hidden="true"></span>
-                      } @else {
-                        🗑
-                      }
-                    </button>
+                    <ng-container *ngTemplateOutlet="acciones; context: { socio }" />
                   </td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
+
+        <!-- Lista de tarjetas: solo mobile/tablet angosto (ver .solo-mobile en el scss). -->
+        <div class="socios-cards solo-mobile">
+          @for (socio of filtrados(); track socio.uid) {
+            <article class="card socio-card">
+              <div class="socio-card-top">
+                <div>
+                  <strong>{{ nombre(socio) }}</strong>
+                  <br /><span class="muted correo">{{ socio.email }}</span>
+                </div>
+                <ng-container *ngTemplateOutlet="estadoBadge; context: { socio }" />
+              </div>
+              <div class="socio-card-datos">
+                <span class="mono">DNI {{ socio.dni }}</span>
+                <span class="badge" [class]="socio.tier">{{ nombreTier(socio.tier) }}</span>
+                <span class="badge" [class.ok]="socio.role === 'admin'">
+                  {{ socio.role === 'admin' ? 'Admin' : 'Socio' }}
+                </span>
+                <span>{{ socio.puntosDisponibles | number: '1.0-0' }} disponibles</span>
+                <span class="muted">{{ socio.puntosVigentes | number: '1.0-0' }} vigentes</span>
+              </div>
+              <div class="acciones">
+                <ng-container *ngTemplateOutlet="acciones; context: { socio }" />
+              </div>
+            </article>
+          }
+        </div>
       }
+
+      <ng-template #estadoBadge let-socio="socio">
+        @if (!socio.activo) {
+          <span class="badge warn">Inactivo</span>
+        } @else if (socio.emailVerificado) {
+          <span class="badge ok">Verificado</span>
+        } @else {
+          <span class="badge warn">Sin verificar</span>
+        }
+      </ng-template>
+
+      <ng-template #acciones let-socio="socio">
+        <button
+          class="btn ghost sm"
+          type="button"
+          [disabled]="ocupado() === socio.uid"
+          (click)="recalcular(socio)"
+          title="Reaplica la regla de vigencia y reacomoda el nivel"
+        >
+          @if (accion() === 'recalcular' && ocupado() === socio.uid) {
+            <span class="spinner" aria-hidden="true"></span>
+          }
+          Recalcular
+        </button>
+        <button
+          class="btn ghost sm"
+          type="button"
+          [disabled]="ocupado() === socio.uid"
+          (click)="ajustar(socio)"
+        >
+          @if (accion() === 'ajustar' && ocupado() === socio.uid) {
+            <span class="spinner" aria-hidden="true"></span>
+          }
+          Ajustar puntos
+        </button>
+        <button
+          class="btn ghost sm"
+          type="button"
+          [disabled]="ocupado() === socio.uid"
+          (click)="alternarActivo(socio)"
+        >
+          @if (accion() === 'activar' && ocupado() === socio.uid) {
+            <span class="spinner" aria-hidden="true"></span>
+          }
+          {{ socio.activo ? 'Desactivar' : 'Reactivar' }}
+        </button>
+        <button
+          class="btn danger sm"
+          type="button"
+          [disabled]="ocupado() === socio.uid"
+          (click)="eliminar(socio)"
+          title="Borrar socio definitivamente"
+          aria-label="Borrar socio definitivamente"
+        >
+          @if (accion() === 'eliminar' && ocupado() === socio.uid) {
+            <span class="spinner" aria-hidden="true"></span>
+          } @else {
+            🗑
+          }
+        </button>
+      </ng-template>
     </section>
   `,
 })
