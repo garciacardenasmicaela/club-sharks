@@ -12,7 +12,13 @@
   box-shadow:0 40px 120px #0000009e;
   opacity:1;
   transform:translateY(0) scale(1);
-  transition:opacity .22s var(--sk-ease-out), transform .22s var(--sk-ease-out), overlay .22s allow-discrete, display .22s allow-discrete}
+  transition:opacity .22s var(--sk-ease-out), transform .22s var(--sk-ease-out), overlay .22s allow-discrete, display .22s allow-discrete;
+  /* flex column: sin esto, .dialog-shell (bloque normal) crece a la altura de su
+     contenido sin que max-height de acá arriba lo frene — con el formulario de
+     Registrarme (8 campos) eso pasaba de sobra los 760px, y como overflow acá es
+     hidden (no auto), lo que no entraba quedaba cortado en vez de poder scrollearse. */
+  display:flex;
+  flex-direction:column}
 .access-dialog::backdrop {
   -webkit-backdrop-filter:blur(13px);
   backdrop-filter:blur(13px);
@@ -35,7 +41,12 @@
 }
 .dialog-shell {
   grid-template-columns:.88fr 1.12fr;
-  min-height:650px;
+  /* flex:1 (no min-height:650px fijo) para que ocupe el alto disponible del dialog sin
+     pasarse — y min-height:0 porque un flex item, por default, no se achica más allá de
+     lo que pide su contenido (auto), lo que anulaba el overflow-y:auto de .dialog-content
+     de acá abajo. */
+  flex:1;
+  min-height:0;
   display:grid}
 .dialog-visual {
   background:var(--sk-navy-950);
@@ -109,7 +120,11 @@
   display:block}
 .dialog-content {
   padding:38px 42px 30px;
-  overflow-y:auto}
+  overflow-y:auto;
+  /* mismo motivo que el min-height:0 de .dialog-shell: como grid item, sin esto no se
+     achica más allá de lo que pide el formulario adentro, y el overflow-y:auto no llega
+     a activarse nunca. */
+  min-height:0}
 .dialog-header {
   justify-content:space-between;
   gap:24px;
