@@ -46,57 +46,12 @@ address {
 .container {
   width:min(var(--sk-container), calc(100% - 48px));
   margin-inline:auto}
-.button {
-  letter-spacing:.04em;
-  min-height:52px;
-  transition:color var(--sk-duration-fast), background var(--sk-duration-fast), border-color var(--sk-duration-fast), transform var(--sk-duration-base) var(--sk-ease-out), box-shadow var(--sk-duration-base) var(--sk-ease-out);
-  border:0;
-  border-radius:999px;
-  justify-content:center;
-  align-items:center;
-  gap:18px;
-  padding:0 23px;
-  font-size:.78rem;
-  font-weight:800;
-  line-height:1;
-  display:inline-flex}
-.button:hover {
-  transform:translateY(-3px)}
-.button-small {
-  min-height:44px;
-  padding-inline:19px}
-.button-primary {
-  color:var(--sk-white);
-  background:var(--sk-accent);
-  box-shadow:0 12px 32px rgba(var(--sk-accent-rgb), .25)}
-.button-primary:hover {
-  background:var(--sk-accent-hover);
-  box-shadow:0 16px 40px rgba(var(--sk-accent-rgb), .36)}
-.button-ghost {
-  color:var(--sk-white);
-  -webkit-backdrop-filter:blur(12px);
-  backdrop-filter:blur(12px);
-  background:#ffffff09;
-  border:1px solid #ffffff3b}
-.button-ghost:hover {
-  background:#ffffff1a;
-  border-color:#ffffff6b}
-.button-light {
-  color:var(--sk-navy-900);
-  background:var(--sk-cream)}
-.button-light:hover {
-  background:var(--sk-white);
-  box-shadow:0 16px 45px #0000002e}
-.button-arrow {
-  width:26px;
-  height:26px;
-  transition:transform var(--sk-duration-base) var(--sk-ease-out);
-  background:#ffffff2b;
-  border-radius:50%;
-  place-items:center;
-  display:grid}
-.button:hover .button-arrow {
-  transform:rotate(45deg)}
+/* La familia .button (.button-primary/-ghost/-light/-small/-arrow) vive en styles.scss,
+   no acá — la usa tanto esta página como AccessDialogComponent (el modal de acceso), y la
+   encapsulación emulada de Angular hace que el CSS de un componente nunca alcance el HTML
+   que renderiza otro. Quedó ahí abajo del todo sin estilos reales (el botón "Ingresar a mi
+   cuenta"/"Crear mi cuenta" caía al <button> sin estilar del navegador) hasta que se
+   encontró este bug. */
 .site-header {
   z-index:100;
   height:var(--sk-header-height);
