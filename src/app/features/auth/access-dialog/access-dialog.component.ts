@@ -100,7 +100,7 @@ function emailDisponibleValidator(users: UserService): AsyncValidatorFn {
               [attr.aria-selected]="tab() === 'login'"
               aria-controls="panel-login"
               [tabIndex]="tab() === 'login' ? 0 : -1"
-              (click)="tab.set('login')"
+              (click)="cambiarTab('login')"
             >
               Iniciar sesión
             </button>
@@ -111,7 +111,7 @@ function emailDisponibleValidator(users: UserService): AsyncValidatorFn {
               [attr.aria-selected]="tab() === 'signup'"
               aria-controls="panel-signup"
               [tabIndex]="tab() === 'signup' ? 0 : -1"
-              (click)="tab.set('signup')"
+              (click)="cambiarTab('signup')"
             >
               Registrarme
             </button>
@@ -153,7 +153,7 @@ function emailDisponibleValidator(users: UserService): AsyncValidatorFn {
                 </div>
                 <div class="field">
                   <label for="signup-dni">DNI</label>
-                  <input id="signup-dni" formControlName="dni" inputmode="numeric" autocomplete="off" placeholder="Sin puntos" [attr.aria-invalid]="dniInvalido()" aria-describedby="signup-dni-error" />
+                  <input id="signup-dni" formControlName="dni" inputmode="numeric" autocomplete="off" placeholder="30123456" [attr.aria-invalid]="dniInvalido()" aria-describedby="signup-dni-error" />
                   @if (signupForm.controls.dni.pending) {
                     <span id="signup-dni-error" class="field-help">Comprobando…</span>
                   } @else if (signupForm.controls.dni.hasError('dniTomado') && signupForm.controls.dni.touched) {
@@ -253,6 +253,13 @@ export class AccessDialogComponent {
     });
   }
 
+  /** Cambiar de pestaña no debería arrastrar el error de la anterior (ej. login fallido
+   *  quedando visible arriba del formulario de registro). */
+  cambiarTab(tab: 'login' | 'signup'): void {
+    this.tab.set(tab);
+    this.error.set('');
+  }
+
   dniInvalido(): boolean {
     return this.signupForm.controls.dni.invalid && this.signupForm.controls.dni.touched;
   }
@@ -280,7 +287,7 @@ export class AccessDialogComponent {
     evento.preventDefault();
     const nueva: 'login' | 'signup' =
       evento.key === 'Home' ? 'login' : evento.key === 'End' ? 'signup' : this.tab() === 'login' ? 'signup' : 'login';
-    this.tab.set(nueva);
+    this.cambiarTab(nueva);
     queueMicrotask(() => document.getElementById(`tab-${nueva}`)?.focus());
   }
 

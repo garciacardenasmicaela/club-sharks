@@ -1,5 +1,17 @@
-/* Entrada breve: sin @starting-style el paso display:none -> block no tiene nada que
-   animar. Con prefers-reduced-motion, el bloque de más abajo la desactiva. */
+/* Entrada breve con @keyframes + animation en vez de @starting-style/allow-discrete:
+   esa combinación (pensada para transicionar el paso display:none -> block) es muy
+   reciente y algunas versiones de Safari la renderizan mal — el diálogo abre pero queda
+   invisible, solo se ve el fondo desenfocado. @keyframes es un mecanismo mucho más viejo
+   y sostenido, no necesita ninguna de las dos features nuevas. Se pierde la animación de
+   salida al cerrar (antes con transition se podía desvanecer antes de close()), pero abre
+   siempre, que es lo que importa. Con prefers-reduced-motion, el bloque de más abajo la
+   desactiva.
+
+   display:flex SOLO en [open]: iba sin condicionar, y el <dialog> nativo sin el atributo
+   open ya no entra en el "top layer" pero de todos modos sigue en el DOM — su display:none
+   por default (hoja de estilos del navegador) es lo único que lo saca de la vista. Un
+   display:flex de acá pisando ese default para siempre significaba que, al cerrar
+   (close()), el diálogo quedaba viéndose igual que abierto, tapando toda la página. */
 .access-dialog {
   border-radius:var(--sk-radius-lg-landing);
   background:var(--sk-navy-900);
@@ -9,35 +21,30 @@
   border:1px solid #ffffff29;
   padding:0;
   overflow:hidden;
-  box-shadow:0 40px 120px #0000009e;
-  opacity:1;
-  transform:translateY(0) scale(1);
-  transition:opacity .22s var(--sk-ease-out), transform .22s var(--sk-ease-out), overlay .22s allow-discrete, display .22s allow-discrete;
+  box-shadow:0 40px 120px #0000009e}
+.access-dialog[open] {
   /* flex column: sin esto, .dialog-shell (bloque normal) crece a la altura de su
      contenido sin que max-height de acá arriba lo frene — con el formulario de
      Registrarme (8 campos) eso pasaba de sobra los 760px, y como overflow acá es
      hidden (no auto), lo que no entraba quedaba cortado en vez de poder scrollearse. */
   display:flex;
-  flex-direction:column}
+  flex-direction:column;
+  animation:dialog-in .22s var(--sk-ease-out)}
 .access-dialog::backdrop {
   -webkit-backdrop-filter:blur(13px);
   backdrop-filter:blur(13px);
-  background:#02060bc2;
-  opacity:1;
-  transition:opacity .22s var(--sk-ease-out), overlay .22s allow-discrete, display .22s allow-discrete}
-@starting-style {
-  .access-dialog[open] {
+  background:#02060bc2}
+@keyframes dialog-in {
+  from {
     opacity:0;
     transform:translateY(10px) scale(.97)}
-  .access-dialog[open]::backdrop {
-    opacity:0}
+  to {
+    opacity:1;
+    transform:translateY(0) scale(1)}
 }
-.access-dialog:not([open]) {
-  opacity:0;
-  transform:translateY(10px) scale(.97)}
 @media (prefers-reduced-motion:reduce) {
-  .access-dialog,.access-dialog::backdrop {
-    transition:none}
+  .access-dialog[open] {
+    animation:none}
 }
 .dialog-shell {
   grid-template-columns:.88fr 1.12fr;
