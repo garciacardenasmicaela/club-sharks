@@ -4,6 +4,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { db } from './admin.js';
 import { generarCodigoCupon } from './codigos.js';
 import { DESCUENTO_CUMPLEANOS, DIAS_VIGENCIA_CUPON_CUMPLEANOS } from './config.js';
+import { aFechaArgentina, finDeDiaArgentina } from './fecha-argentina.js';
 import { ajustarPuntos } from './puntos.js';
 import { enviarCorreo, RESEND_API_KEY } from './resend.js';
 import { AppUser, BirthdayRun, Coupon, SETTINGS_POR_DEFECTO } from './types.js';
@@ -15,8 +16,15 @@ async function esAdmin(uid: string): Promise<boolean> {
 
 const INTENTOS_CODIGO = 5;
 
+/**
+ * "Qué día es" en Argentina, no en el huso en el que corre Cloud Functions (UTC) — sin
+ * aFechaArgentina, un click en el botón manual entre las 21:00 y las 23:59 hora Argentina
+ * ya cae del otro lado de la medianoche en UTC, y tanto la clave de birthdayRuns como el
+ * filtro de cumpleañeros del día terminan usando la fecha de mañana.
+ */
 function claveFecha(fecha: Date): string {
-  return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
+  const enArgentina = aFechaArgentina(fecha);
+  return `${enArgentina.getUTCFullYear()}-${String(enArgentina.getUTCMonth() + 1).padStart(2, '0')}-${String(enArgentina.getUTCDate()).padStart(2, '0')}`;
 }
 
 function nombreCompleto(user: Pick<AppUser, 'nombre' | 'apellido'>): string {
@@ -24,7 +32,8 @@ function nombreCompleto(user: Pick<AppUser, 'nombre' | 'apellido'>): string {
 }
 
 async function cumpleanosDe(fecha: Date): Promise<AppUser[]> {
-  const mesDia = `${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
+  const enArgentina = aFechaArgentina(fecha);
+  const mesDia = `${String(enArgentina.getUTCMonth() + 1).padStart(2, '0')}-${String(enArgentina.getUTCDate()).padStart(2, '0')}`;
   const snap = await db.collection('users').where('activo', '==', true).get();
   return snap.docs
     .map((d) => d.data() as AppUser)
@@ -33,9 +42,7 @@ async function cumpleanosDe(fecha: Date): Promise<AppUser[]> {
 
 /** Emite el cupón de 20% de cumpleaños, vigente ese día y dos más. */
 async function emitirCuponCumpleanos(socio: AppUser, ahora: Date): Promise<Coupon> {
-  const vencimiento = new Date(ahora);
-  vencimiento.setDate(vencimiento.getDate() + DIAS_VIGENCIA_CUPON_CUMPLEANOS);
-  vencimiento.setHours(23, 59, 59, 999);
+  const vencimiento = finDeDiaArgentina(ahora, DIAS_VIGENCIA_CUPON_CUMPLEANOS);
 
   for (let intento = 0; intento < INTENTOS_CODIGO; intento++) {
     const codigo = generarCodigoCupon();

@@ -27,13 +27,16 @@ describe('inicioVentanaVigencia', () => {
   });
 
   it('usa la fecha actual si no se pasa ninguna', () => {
-    const antes = Date.now();
+    // Nada de aproximar 6 meses en milisegundos (28 a 31 días por mes: el margen de
+    // tolerancia terminaba dependiendo de en qué 6 meses del año cayera "hoy" al correr
+    // el test — llegó a fallar el día que le tocó un semestre de 184 días). Repetimos la
+    // misma cuenta que hace la función (restar 6 meses vía setMonth) y comparamos con
+    // eso, con apenas unos segundos de margen por el tiempo que tarda en correr el test.
+    const esperado = new Date();
+    esperado.setMonth(esperado.getMonth() - 6);
+
     const inicio = inicioVentanaVigencia();
-    const despues = Date.now();
-    // Sin mockear el reloj: solo verificamos que cae en la ventana [antes, después] menos 6 meses,
-    // dentro de un margen amplio para no depender de en qué día del mes corre el test.
-    const seisMesesMs = 6 * 30 * 24 * 60 * 60 * 1000;
-    expect(inicio.getTime()).toBeGreaterThan(antes - seisMesesMs - 3 * 24 * 60 * 60 * 1000);
-    expect(inicio.getTime()).toBeLessThan(despues - seisMesesMs + 3 * 24 * 60 * 60 * 1000);
+
+    expect(Math.abs(inicio.getTime() - esperado.getTime())).toBeLessThan(5_000);
   });
 });

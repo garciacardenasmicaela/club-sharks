@@ -2,23 +2,12 @@ import { logger } from 'firebase-functions/v2';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { db } from './admin.js';
+import { aFechaArgentina } from './fecha-argentina.js';
 import { AppUser, Coupon, HistorialAnual, Transaction } from './types.js';
 
 async function esAdmin(uid: string): Promise<boolean> {
   const snap = await db.collection('users').doc(uid).get();
   return snap.exists && (snap.data() as AppUser).role === 'admin';
-}
-
-/** Argentina está en UTC-3 todo el año (no tiene horario de verano). */
-const OFFSET_ARGENTINA_MS = 3 * 60 * 60 * 1000;
-
-/**
- * Traduce un instante a la fecha/hora de Argentina, para que el corte de año y el
- * agrupado por mes coincidan con el calendario del club y no con UTC. Sin esto, una compra
- * de las últimas horas del 31/12 (hora Argentina) se contaba en el año o el mes siguiente.
- */
-export function aFechaArgentina(fecha: Date): Date {
-  return new Date(fecha.getTime() - OFFSET_ARGENTINA_MS);
 }
 
 /**
