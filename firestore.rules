@@ -20,9 +20,10 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if esDueno(uid) || esAdmin();
 
-      // Auto-registro: el rol arranca siempre en socio y los contadores en cero, para que
-      // nadie se cree una cuenta de admin o con puntos regalados.
-      allow create: if esDueno(uid)
+      // Auto-registro (esDueno) o alta en caja (esAdmin, ver dniIndex más abajo): el rol
+      // arranca siempre en socio y los contadores en cero, para que nadie se cree una
+      // cuenta de admin o con puntos regalados — ni siquiera el propio admin de caja.
+      allow create: if (esDueno(uid) || esAdmin())
         && request.resource.data.role == 'socio'
         && request.resource.data.puntosDisponibles == 0
         && request.resource.data.puntosVigentes == 0
@@ -45,7 +46,18 @@ service cloud.firestore {
     match /dniIndex/{dni} {
       allow get: if logueado();
       allow list: if esAdmin();
-      allow create: if logueado() && request.resource.data.uid == request.auth.uid;
+      // El "!exists(users/uid)" es lo que impide que un socio YA registrado reserve DNIs
+      // ajenos desde afuera de crearFicha (que crea dniIndex y la ficha en la misma
+      // transacción): solo puede crear una reserva mientras su propia ficha todavía no
+      // existe, es decir, durante su propio alta. El alta en caja pasa por acá también
+      // (crearFicha crea las dos cosas juntas), pero autenticada como el operador —
+      // request.resource.data.uid ahí es el socio nuevo, no el admin, por eso ese caso
+      // necesita su propia rama en vez de colar por la del auto-registro.
+      allow create: if esAdmin() || (
+        logueado()
+        && request.resource.data.uid == request.auth.uid
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+      );
       allow update: if false;
       allow delete: if esAdmin();
     }
