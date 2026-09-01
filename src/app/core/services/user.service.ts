@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, inject, runInInjectionContext } from '@angular/core';
 import {
   Firestore,
   collection,
@@ -28,6 +28,7 @@ export interface Disponibilidad {
 export class UserService {
   private readonly firestore = inject(Firestore);
   private readonly functions = inject(Functions);
+  private readonly injector = inject(Injector);
 
   private col() {
     return collection(this.firestore, 'users');
@@ -126,14 +127,22 @@ export class UserService {
    * Chequeo de disponibilidad para el formulario de registro, antes de que exista sesión.
    * `dniIndex` y `users` no se pueden leer sin estar logueado, así que esto pasa por la
    * Cloud Function `chequearDisponibilidad`.
+   *
+   * runInInjectionContext a propósito: esto lo llaman los async validators del formulario
+   * de registro, que Angular Forms dispara desde su propia maquinaria interna, fuera de
+   * cualquier contexto de inyección — sin esto, httpsCallable (que sí lo necesita) nunca
+   * llega a resolver, y el campo se queda trabado en "Comprobando…" para siempre, sin
+   * fallar ni avisar nada.
    */
   async chequearDisponibilidad(datos: { dni?: string; email?: string }): Promise<Disponibilidad> {
-    const fn = httpsCallable<{ dni?: string; email?: string }, Disponibilidad>(
-      this.functions,
-      'chequearDisponibilidad',
-    );
-    const resultado = await fn(datos);
-    return resultado.data;
+    return runInInjectionContext(this.injector, async () => {
+      const fn = httpsCallable<{ dni?: string; email?: string }, Disponibilidad>(
+        this.functions,
+        'chequearDisponibilidad',
+      );
+      const resultado = await fn(datos);
+      return resultado.data;
+    });
   }
 
   /**

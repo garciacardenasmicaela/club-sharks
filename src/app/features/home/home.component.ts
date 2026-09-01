@@ -1,11 +1,11 @@
-import { Component, HostListener, OnDestroy, OnInit, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, afterNextRender, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { siFacebook, siInstagram, siTiktok, siWhatsapp } from 'simple-icons';
 import { AuthService } from '../../core/services/auth.service';
-import { AccessDialogComponent } from '../auth/access-dialog/access-dialog.component';
+import { AccessDialogService } from '../auth/access-dialog/access-dialog.service';
 import { BrandIconComponent } from '../../shared/components/icon/brand-icon.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import * as icons from '../../shared/components/icon/lucide-icons';
@@ -15,10 +15,9 @@ import * as icons from '../../shared/components/icon/lucide-icons';
  * header y footer — por eso la ruta raíz está marcada en `App` para no mostrar el
  * navbar/footer genéricos encima.
  *
- * "Ingresar"/"Ser parte" abren el modal de acceso (AccessDialogComponent) sin salir de la
- * página. /ingresar y /registro siguen existiendo como rutas propias además del modal —
- * hace falta poder entrar por URL directa, y es a donde un gestor de contraseñas redirige
- * al guardar la cuenta.
+ * "Ingresar"/"Ser parte" abren el modal de acceso (AccessDialogComponent, montado una sola
+ * vez en App) a través de AccessDialogService, sin salir de la página. Es la única forma de
+ * entrar o registrarse — no hay páginas /ingresar ni /registro por separado.
  *
  * Animaciones (GSAP + Lenis, solo en la landing): scroll suave con Lenis enganchado al ticker de
  * GSAP, entrada del hero con ScrollTrigger para las revelaciones al bajar, y un parallax
@@ -27,7 +26,7 @@ import * as icons from '../../shared/components/icon/lucide-icons';
  */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, IconComponent, BrandIconComponent, AccessDialogComponent],
+  imports: [RouterLink, IconComponent, BrandIconComponent],
   styleUrl: './home.component.scss',
   template: `
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -367,13 +366,11 @@ import * as icons from '../../shared/components/icon/lucide-icons';
         </div>
       </div>
     </footer>
-
-    <app-access-dialog #accessDialog />
   `,
 })
 export class HomeComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
-  private readonly accessDialog = viewChild.required(AccessDialogComponent);
+  private readonly accessDialogService = inject(AccessDialogService);
 
   protected readonly icons = icons;
   protected readonly brandIcons = {
@@ -553,7 +550,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   abrirAcceso(tab: 'login' | 'signup'): void {
-    this.accessDialog().abrir(tab);
+    this.accessDialogService.abrir(tab);
   }
 
   @HostListener('window:scroll')

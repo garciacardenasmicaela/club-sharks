@@ -2,9 +2,8 @@ header { align-items:center; background:var(--navy); color:var(--white); display
 .brand { align-items:center; display:flex; font-size:1rem; gap:.7rem; letter-spacing:.08em; text-decoration:none; }
 .brand b { align-items:center; background:var(--aqua); border-radius:50% 50% 50% 14%; color:var(--navy); display:flex; font-size:1.25rem; font-style:italic; height:2.25rem; justify-content:center; transform:rotate(-15deg); width:2.25rem; }
 nav { display:flex; gap:1.25rem; align-items:center; }
-nav a { color:var(--white); font-weight:700; text-decoration:none; }
-nav a:hover { color:var(--pale); }
+nav a, nav button { background:none; border:0; color:var(--white); cursor:pointer; font-weight:700; text-decoration:none; }
+nav a:hover, nav button:hover { color:var(--pale); }
 .login { border:1px solid var(--pale); border-radius:99px; padding:.55rem .95rem; }
-.salir { background:none; border:1px solid var(--pale); border-radius:99px; color:var(--white); cursor:pointer; font-weight:700; padding:.55rem .95rem; }
-.salir:hover { color:var(--pale); }
+.salir { border:1px solid var(--pale); border-radius:99px; padding:.55rem .95rem; }
 @media(max-width:540px){header{padding-inline:1rem}.brand{font-size:.88rem}nav{gap:.6rem}}

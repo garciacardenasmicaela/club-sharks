@@ -1,0 +1,344 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { AppUser } from '../../../core/models/user.model';
+import { AuthService } from '../../../core/services/auth.service';
+import { UserService } from '../../../core/services/user.service';
+import { AccessDialogComponent } from './access-dialog.component';
+import { AccessDialogService } from './access-dialog.service';
+
+// jsdom (el DOM que usan los tests) no implementa showModal()/close() de <dialog> de forma
+// completa — showModal ni existe, y no hay garantía de que un close() nativo dispare el
+// evento "close" (del que depende alCerrar()). Se pisan las dos, sin condicional: más
+// predecible que confiar en un soporte parcial.
+HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+  this.setAttribute('open', '');
+};
+HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+  this.removeAttribute('open');
+  this.dispatchEvent(new Event('close'));
+};
+
+function fichaBase(overrides: Partial<AppUser> = {}): AppUser {
+  return {
+    uid: 'socio-1',
+    nombre: 'Ana',
+    apellido: 'Test',
+    dni: '30111222',
+    telefono: '111',
+    fechaNacimiento: '1990-01-01',
+    email: 'ana@test.com',
+    role: 'socio',
+    tier: 'cobre',
+    puntosDisponibles: 0,
+    puntosVigentes: 0,
+    puntosHistoricos: 0,
+    emailVerificado: true,
+    ultimaCompra: null,
+    creadoEn: '2026-01-01T00:00:00.000Z',
+    altaEnCaja: false,
+    activo: true,
+    ...overrides,
+  };
+}
+
+describe('AccessDialogComponent', () => {
+  let fixture: ComponentFixture<AccessDialogComponent>;
+  let component: AccessDialogComponent;
+  let accessDialogService: AccessDialogService;
+  let ingresarMock: ReturnType<typeof vi.fn>;
+  let registrarMock: ReturnType<typeof vi.fn>;
+  let recuperarPasswordMock: ReturnType<typeof vi.fn>;
+  let chequearDisponibilidadMock: ReturnType<typeof vi.fn>;
+  let navigateByUrlMock: ReturnType<typeof vi.fn>;
+  let navigateMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    ingresarMock = vi.fn();
+    registrarMock = vi.fn();
+    recuperarPasswordMock = vi.fn();
+    // Disponible por default: los tests de disponibilidad la pisan puntualmente.
+    chequearDisponibilidadMock = vi.fn().mockResolvedValue({ dniDisponible: true, emailDisponible: true });
+    navigateByUrlMock = vi.fn().mockResolvedValue(true);
+    navigateMock = vi.fn().mockResolvedValue(true);
+
+    TestBed.configureTestingModule({
+      providers: [
+        AccessDialogService,
+        {
+          provide: AuthService,
+          useValue: {
+            ingresar: ingresarMock,
+            registrar: registrarMock,
+            recuperarPassword: recuperarPasswordMock,
+          },
+        },
+        { provide: UserService, useValue: { chequearDisponibilidad: chequearDisponibilidadMock } },
+        { provide: Router, useValue: { navigateByUrl: navigateByUrlMock, navigate: navigateMock } },
+      ],
+    });
+
+    fixture = TestBed.createComponent(AccessDialogComponent);
+    component = fixture.componentInstance;
+    accessDialogService = TestBed.inject(AccessDialogService);
+    fixture.detectChanges();
+  });
+
+  describe('abrir/cerrar', () => {
+    it('abre el <dialog> nativo en la pestaña pedida', () => {
+      component.abrir('signup');
+      expect(component.tab()).toBe('signup');
+      expect(fixture.nativeElement.querySelector('dialog').open).toBe(true);
+    });
+
+    it('abrir() de nuevo mientras ya está abierto no revienta — solo cambia de pestaña', () => {
+      component.abrir('login');
+      expect(() => component.abrir('signup')).not.toThrow();
+      expect(component.tab()).toBe('signup');
+      expect(fixture.nativeElement.querySelector('dialog').open).toBe(true);
+    });
+
+    it('cerrar() lo cierra', () => {
+      component.abrir('login');
+      component.cerrar();
+      expect(fixture.nativeElement.querySelector('dialog').open).toBe(false);
+    });
+
+    it('alCerrar() le avisa a AccessDialogService que ya no hay nada pendiente', () => {
+      accessDialogService.abrir('login', '/socio/premios');
+      fixture.detectChanges();
+      component.alCerrar();
+      expect(accessDialogService.pedido()).toBeNull();
+    });
+  });
+
+  describe('AccessDialogService abre el modal desde afuera', () => {
+    it('un pedido de AccessDialogService abre el modal en la pestaña correcta', () => {
+      expect(fixture.nativeElement.querySelector('dialog').open).toBe(false);
+
+      accessDialogService.abrir('signup', '/admin/socios');
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('dialog').open).toBe(true);
+      expect(component.tab()).toBe('signup');
+    });
+  });
+
+  describe('alMoverTab', () => {
+    function evento(key: string): KeyboardEvent {
+      return { key, preventDefault: vi.fn() } as unknown as KeyboardEvent;
+    }
+
+    it('ArrowRight/ArrowLeft alternan entre las dos pestañas', () => {
+      component.tab.set('login');
+      component.alMoverTab(evento('ArrowRight'));
+      expect(component.tab()).toBe('signup');
+      component.alMoverTab(evento('ArrowLeft'));
+      expect(component.tab()).toBe('login');
+    });
+
+    it('Home/End van directo a login/signup sin importar la pestaña actual', () => {
+      component.tab.set('signup');
+      component.alMoverTab(evento('Home'));
+      expect(component.tab()).toBe('login');
+
+      component.tab.set('login');
+      component.alMoverTab(evento('End'));
+      expect(component.tab()).toBe('signup');
+    });
+
+    it('otras teclas no hacen nada', () => {
+      component.tab.set('login');
+      component.alMoverTab(evento('a'));
+      expect(component.tab()).toBe('login');
+    });
+  });
+
+  describe('enviarLogin', () => {
+    beforeEach(() => {
+      component.abrir('login');
+      component.loginForm.setValue({ email: 'ana@test.com', password: 'clave123' });
+    });
+
+    it('con credenciales válidas, entra y navega al panel según el rol (sin volverA)', async () => {
+      ingresarMock.mockResolvedValue(fichaBase({ role: 'socio' }));
+      await component.enviarLogin();
+
+      expect(ingresarMock).toHaveBeenCalledWith('ana@test.com', 'clave123');
+      expect(navigateByUrlMock).toHaveBeenCalledWith('/socio');
+      expect(fixture.nativeElement.querySelector('dialog').open).toBe(false);
+    });
+
+    it('un admin va a /admin', async () => {
+      ingresarMock.mockResolvedValue(fichaBase({ role: 'admin' }));
+      await component.enviarLogin();
+      expect(navigateByUrlMock).toHaveBeenCalledWith('/admin');
+    });
+
+    it('si el guard pidió volverA, vuelve ahí en vez del destino por rol', async () => {
+      accessDialogService.abrir('login', '/socio/premios');
+      ingresarMock.mockResolvedValue(fichaBase({ role: 'socio' }));
+      await component.enviarLogin();
+      expect(navigateByUrlMock).toHaveBeenCalledWith('/socio/premios');
+    });
+
+    it('credenciales inválidas: muestra el error y no navega', async () => {
+      ingresarMock.mockRejectedValue({ code: 'auth/wrong-password' });
+      await component.enviarLogin();
+
+      expect(component.error()).toBe('La contraseña no es correcta.');
+      expect(navigateByUrlMock).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelector('dialog').open).toBe(true);
+    });
+
+    it('con el formulario incompleto no llama a AuthService', async () => {
+      component.loginForm.patchValue({ email: '' });
+      await component.enviarLogin();
+      expect(ingresarMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('recuperar', () => {
+    it('sin correo cargado, pide que lo escriba y no llama a AuthService', async () => {
+      component.loginForm.patchValue({ email: '' });
+      await component.recuperar();
+      expect(recuperarPasswordMock).not.toHaveBeenCalled();
+      expect(component.error()).toContain('Escribí tu correo');
+    });
+
+    it('con correo cargado, manda el mail y avisa', async () => {
+      component.loginForm.patchValue({ email: 'ana@test.com' });
+      recuperarPasswordMock.mockResolvedValue(undefined);
+      await component.recuperar();
+      expect(recuperarPasswordMock).toHaveBeenCalledWith('ana@test.com');
+      expect(component.error()).toContain('ana@test.com');
+    });
+  });
+
+  describe('signupForm: DNI/email ya registrados', () => {
+    // El validador espera 300ms (debounce) antes de llamar a chequearDisponibilidad. Reloj
+    // falso no sirve acá: RxJS timer() termina usando el setTimeout ya parchado por
+    // Zone.js, y vi.useFakeTimers() no lo intercepta de forma confiable en ese combo — así
+    // que se espera con reloj real, de punta a punta.
+    beforeEach(() => {
+      component.abrir('signup');
+    });
+
+    async function esperarDebounce() {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+
+    it('un DNI ya tomado deja el campo inválido con dniTomado', async () => {
+      chequearDisponibilidadMock.mockResolvedValue({ dniDisponible: false });
+
+      // markAsDirty() antes de setValue(): al revés no sirve — markAsDirty() por sí solo
+      // no vuelve a correr los validadores, así que si el campo todavía estaba pristine
+      // cuando setValue() disparó la validación, el validador async ni se entera.
+      const dni = component.signupForm.controls.dni;
+      dni.markAsDirty();
+      dni.setValue('30111222');
+      await esperarDebounce();
+
+      expect(dni.hasError('dniTomado')).toBe(true);
+      expect(component.signupForm.invalid).toBe(true);
+    });
+
+    it('un DNI disponible no deja ningún error de disponibilidad', async () => {
+      chequearDisponibilidadMock.mockResolvedValue({ dniDisponible: true });
+
+      const dni = component.signupForm.controls.dni;
+      dni.markAsDirty();
+      dni.setValue('30111222');
+      await esperarDebounce();
+
+      expect(chequearDisponibilidadMock).toHaveBeenCalledWith({ dni: '30111222' });
+      expect(dni.hasError('dniTomado')).toBe(false);
+    });
+
+    it('un DNI con formato inválido no llega a chequear disponibilidad', async () => {
+      const dni = component.signupForm.controls.dni;
+      dni.markAsDirty();
+      dni.setValue('abc');
+      await esperarDebounce();
+
+      expect(chequearDisponibilidadMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('enviarSignup', () => {
+    function completarFormularioValido() {
+      component.signupForm.setValue({
+        nombre: 'Ana',
+        apellido: 'Test',
+        dni: '30111222',
+        telefono: '3815551234',
+        fechaNacimiento: '1990-01-01',
+        email: 'ana@test.com',
+        password: 'clave123',
+        repetirPassword: 'clave123',
+      });
+    }
+
+    it('con el formulario completo, registra y va a /verificar', async () => {
+      component.abrir('signup');
+      completarFormularioValido();
+      await fixture.whenStable();
+      registrarMock.mockResolvedValue(fichaBase());
+
+      await component.enviarSignup();
+
+      expect(registrarMock).toHaveBeenCalled();
+      expect(navigateMock).toHaveBeenCalledWith(['/verificar']);
+      expect(fixture.nativeElement.querySelector('dialog').open).toBe(false);
+    });
+
+    it('no manda repetirPassword a AuthService.registrar', async () => {
+      component.abrir('signup');
+      completarFormularioValido();
+      await fixture.whenStable();
+      registrarMock.mockResolvedValue(fichaBase());
+
+      await component.enviarSignup();
+
+      const datosEnviados = registrarMock.mock.calls[0][0] as Record<string, unknown>;
+      expect(datosEnviados['repetirPassword']).toBeUndefined();
+      expect(datosEnviados['email']).toBe('ana@test.com');
+    });
+
+    it('con contraseñas que no coinciden, el formulario queda inválido y no se envía', async () => {
+      component.abrir('signup');
+      completarFormularioValido();
+      component.signupForm.patchValue({ repetirPassword: 'otra-clave' });
+      await fixture.whenStable();
+
+      await component.enviarSignup();
+
+      expect(registrarMock).not.toHaveBeenCalled();
+    });
+
+    it('si falla el registro, muestra el error sin navegar', async () => {
+      component.abrir('signup');
+      completarFormularioValido();
+      await fixture.whenStable();
+      registrarMock.mockRejectedValue({ code: 'auth/email-already-in-use' });
+
+      await component.enviarSignup();
+
+      expect(component.error()).toBe('Ese correo ya tiene una cuenta en el club.');
+      expect(navigateMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('dniInvalido / emailInvalido', () => {
+    it('false mientras el campo no fue tocado, aunque esté vacío', () => {
+      expect(component.dniInvalido()).toBe(false);
+      expect(component.emailInvalido()).toBe(false);
+    });
+
+    it('true una vez tocado si sigue inválido', () => {
+      component.signupForm.controls.dni.markAsTouched();
+      component.signupForm.controls.email.markAsTouched();
+      expect(component.dniInvalido()).toBe(true);
+      expect(component.emailInvalido()).toBe(true);
+    });
+  });
+});

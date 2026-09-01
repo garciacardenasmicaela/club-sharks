@@ -14,16 +14,6 @@ export const routes: Routes = [
     component: HomeComponent,
   },
   {
-    path: 'registro',
-    loadComponent: () =>
-      import('./features/auth/registro/registro.component').then((m) => m.RegistroComponent),
-  },
-  {
-    path: 'ingresar',
-    loadComponent: () =>
-      import('./features/auth/ingresar/ingresar.component').then((m) => m.IngresarComponent),
-  },
-  {
     path: 'soporte',
     loadComponent: () =>
       import('./features/soporte/soporte.component').then((m) => m.SoporteComponent),

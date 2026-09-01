@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { NavigationEnd, NavigationError, Router, RouterOutlet } from '@angular/router';
+import { AccessDialogComponent } from './features/auth/access-dialog/access-dialog.component';
 import { FooterComponent } from './shared/components/footer/footer.component';
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
 
@@ -18,7 +19,12 @@ function tieneChromePropio(url: string): boolean {
   return RUTAS_EXACTAS_CON_CHROME_PROPIO.has(url) || PREFIJOS_CON_CHROME_PROPIO.some((p) => url.startsWith(p));
 }
 
-@Component({ selector: 'app-root', imports: [RouterOutlet, NavbarComponent, FooterComponent], templateUrl: './app.html', styleUrl: './app.scss' })
+@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet, NavbarComponent, FooterComponent, AccessDialogComponent],
+  templateUrl: './app.html',
+  styleUrl: './app.scss',
+})
 export class App {
   readonly mostrarChromeGenerico = signal(true);
 

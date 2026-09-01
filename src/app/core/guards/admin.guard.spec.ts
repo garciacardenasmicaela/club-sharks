@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { AccessDialogService } from '../../features/auth/access-dialog/access-dialog.service';
 import { AuthService } from '../services/auth.service';
 import { adminGuard } from './admin.guard';
 
-function correr() {
-  return TestBed.runInInjectionContext(() =>
-    adminGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
-  );
+function correr(url = '/admin/socios') {
+  const estadoFalso = { url } as RouterStateSnapshot;
+  return TestBed.runInInjectionContext(() => adminGuard({} as ActivatedRouteSnapshot, estadoFalso));
 }
 
 describe('adminGuard', () => {
@@ -40,17 +40,21 @@ describe('adminGuard', () => {
     expect(createUrlTreeMock).not.toHaveBeenCalled();
   });
 
-  it('manda a un socio común de vuelta a su panel, no a /ingresar', async () => {
+  it('manda a un socio común de vuelta a su panel, no al modal de acceso', async () => {
     esAdmin = false;
     estaLogueado = true;
     await correr();
     expect(createUrlTreeMock).toHaveBeenCalledWith(['/socio']);
   });
 
-  it('manda a /ingresar si ni siquiera hay sesión', async () => {
+  it('sin sesión, manda al inicio y abre el modal de acceso', async () => {
     esAdmin = false;
     estaLogueado = false;
-    await correr();
-    expect(createUrlTreeMock).toHaveBeenCalledWith(['/ingresar']);
+    await correr('/admin/socios');
+
+    expect(createUrlTreeMock).toHaveBeenCalledWith(['/']);
+
+    const accessDialog = TestBed.inject(AccessDialogService);
+    expect(accessDialog.pedido()).toEqual({ tab: 'login', volverA: '/admin/socios' });
   });
 });

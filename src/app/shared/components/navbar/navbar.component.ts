@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { AccessDialogService } from '../../../features/auth/access-dialog/access-dialog.service';
 import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
@@ -20,8 +21,8 @@ import { AuthService } from '../../../core/services/auth.service';
           <a routerLink="/socio">Dashboard</a>
           <button class="salir" type="button" (click)="salir()">Salir</button>
         } @else {
-          <a routerLink="/registro">Crear cuenta</a>
-          <a class="login" routerLink="/ingresar">Iniciar sesión</a>
+          <button type="button" (click)="accessDialog.abrir('signup')">Crear cuenta</button>
+          <button class="login" type="button" (click)="accessDialog.abrir('login')">Iniciar sesión</button>
         }
       </nav>
     </header>
@@ -29,6 +30,7 @@ import { AuthService } from '../../../core/services/auth.service';
 })
 export class NavbarComponent {
   readonly auth = inject(AuthService);
+  readonly accessDialog = inject(AccessDialogService);
   private readonly router = inject(Router);
 
   async salir(): Promise<void> {

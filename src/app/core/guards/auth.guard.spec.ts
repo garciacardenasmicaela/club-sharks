@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { AccessDialogService } from '../../features/auth/access-dialog/access-dialog.service';
 import { AuthService } from '../services/auth.service';
 import { authGuard } from './auth.guard';
 
@@ -37,12 +38,13 @@ describe('authGuard', () => {
     expect(createUrlTreeMock).not.toHaveBeenCalled();
   });
 
-  it('manda a /ingresar si no hay sesión, guardando a dónde quería ir', async () => {
+  it('sin sesión, manda al inicio y abre el modal de acceso guardando a dónde quería ir', async () => {
     estaLogueado = false;
     await correr('/socio/premios');
 
-    expect(createUrlTreeMock).toHaveBeenCalledWith(['/ingresar'], {
-      queryParams: { volverA: '/socio/premios' },
-    });
+    expect(createUrlTreeMock).toHaveBeenCalledWith(['/']);
+
+    const accessDialog = TestBed.inject(AccessDialogService);
+    expect(accessDialog.pedido()).toEqual({ tab: 'login', volverA: '/socio/premios' });
   });
 });

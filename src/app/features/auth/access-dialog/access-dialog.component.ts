@@ -1,8 +1,18 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  AbstractControl,
+  AsyncValidatorFn,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { Router } from '@angular/router';
+import { catchError, map, of, switchMap, timer } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
+import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { AccessDialogService } from './access-dialog.service';
 
 /** Las contraseñas tienen que coincidir. Se valida a nivel del grupo, no del campo. */
 function passwordsCoinciden(grupo: AbstractControl) {
@@ -12,10 +22,43 @@ function passwordsCoinciden(grupo: AbstractControl) {
 }
 
 /**
- * Modal de acceso/registro, porteado del handoff. A diferencia de /ingresar y /registro
- * (que siguen existiendo como rutas propias, para entrar por URL directa o que el
- * gestor de contraseñas guarde algo con sentido), esto es lo que abren los botones
- * "Ingresar"/"Ser parte" de la landing, sin salir de la página.
+ * Chequea contra la Cloud Function si el DNI ya está registrado.
+ *
+ * Se dispara solo cuando el campo ya pasó sus validaciones sincrónicas (formato), para no
+ * gastar una llamada con un DNI a medio escribir.
+ */
+function dniDisponibleValidator(users: UserService): AsyncValidatorFn {
+  return (control: AbstractControl) => {
+    if (control.pristine || !control.value || Validators.pattern(/^\d{7,9}$/)(control)) {
+      return of(null);
+    }
+    return timer(300).pipe(
+      switchMap(() => users.chequearDisponibilidad({ dni: control.value })),
+      map((r): ValidationErrors | null => (r.dniDisponible === false ? { dniTomado: true } : null)),
+      catchError(() => of(null)),
+    );
+  };
+}
+
+function emailDisponibleValidator(users: UserService): AsyncValidatorFn {
+  return (control: AbstractControl) => {
+    if (control.pristine || !control.value || Validators.email(control)) {
+      return of(null);
+    }
+    return timer(300).pipe(
+      switchMap(() => users.chequearDisponibilidad({ email: control.value })),
+      map((r): ValidationErrors | null => (r.emailDisponible === false ? { emailTomado: true } : null)),
+      catchError(() => of(null)),
+    );
+  };
+}
+
+/**
+ * Modal de acceso/registro — la única puerta de entrada para iniciar sesión o crear una
+ * cuenta. Vive montado una sola vez en App (no acá adentro de esta misma clase, sino en el
+ * template raíz), así que cualquier parte de la app lo puede abrir a través de
+ * AccessDialogService: los botones de la landing, los links del navbar genérico
+ * (/verificar, /soporte), o un guard que te frena en una ruta protegida sin sesión.
  *
  * <dialog nativo en vez de armar el focus trap a mano: showModal() ya deja el foco
  * atrapado adentro y Escape lo cierra solo, gratis y bien.
@@ -110,7 +153,12 @@ function passwordsCoinciden(grupo: AbstractControl) {
                 </div>
                 <div class="field">
                   <label for="signup-dni">DNI</label>
-                  <input id="signup-dni" formControlName="dni" inputmode="numeric" autocomplete="off" placeholder="Sin puntos" />
+                  <input id="signup-dni" formControlName="dni" inputmode="numeric" autocomplete="off" placeholder="Sin puntos" [attr.aria-invalid]="dniInvalido()" aria-describedby="signup-dni-error" />
+                  @if (signupForm.controls.dni.pending) {
+                    <span id="signup-dni-error" class="field-help">Comprobando…</span>
+                  } @else if (signupForm.controls.dni.hasError('dniTomado') && signupForm.controls.dni.touched) {
+                    <span id="signup-dni-error" class="field-error">Ese DNI ya está registrado en el club.</span>
+                  }
                 </div>
                 <div class="field">
                   <label for="signup-telefono">Teléfono</label>
@@ -122,7 +170,12 @@ function passwordsCoinciden(grupo: AbstractControl) {
                 </div>
                 <div class="field">
                   <label for="signup-email">Email</label>
-                  <input id="signup-email" type="email" formControlName="email" autocomplete="email" placeholder="nombre&#64;email.com" />
+                  <input id="signup-email" type="email" formControlName="email" autocomplete="email" placeholder="nombre&#64;email.com" [attr.aria-invalid]="emailInvalido()" aria-describedby="signup-email-error" />
+                  @if (signupForm.controls.email.pending) {
+                    <span id="signup-email-error" class="field-help">Comprobando…</span>
+                  } @else if (signupForm.controls.email.hasError('emailTomado') && signupForm.controls.email.touched) {
+                    <span id="signup-email-error" class="field-error">Ese correo ya tiene una cuenta en el club.</span>
+                  }
                 </div>
                 <div class="field">
                   <label for="signup-password">Contraseña</label>
@@ -132,7 +185,7 @@ function passwordsCoinciden(grupo: AbstractControl) {
                   <label for="signup-repetir">Repetir contraseña</label>
                   <input id="signup-repetir" type="password" formControlName="repetirPassword" autocomplete="new-password" placeholder="Repetí tu contraseña" />
                 </div>
-                <button class="button button-primary button-full submit-button" [class.is-loading]="enviando()" type="submit" [disabled]="signupForm.invalid || enviando()">
+                <button class="button button-primary button-full submit-button" [class.is-loading]="enviando()" type="submit" [disabled]="signupForm.invalid || signupForm.pending || enviando()">
                   <span>{{ enviando() ? 'Creando cuenta…' : 'Crear mi cuenta' }}</span><i aria-hidden="true">↗</i>
                 </button>
               </form>
@@ -148,7 +201,9 @@ function passwordsCoinciden(grupo: AbstractControl) {
 export class AccessDialogComponent {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
+  private readonly users = inject(UserService);
   private readonly router = inject(Router);
+  private readonly servicio = inject(AccessDialogService);
   private readonly dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
 
   readonly hoy = new Date().toISOString().slice(0, 10);
@@ -167,19 +222,49 @@ export class AccessDialogComponent {
     {
       nombre: ['', Validators.required],
       apellido: ['', Validators.required],
-      dni: ['', [Validators.required, Validators.pattern(/^\d{7,9}$/)]],
+      dni: [
+        '',
+        {
+          validators: [Validators.required, Validators.pattern(/^\d{7,9}$/)],
+          asyncValidators: [dniDisponibleValidator(this.users)],
+        },
+      ],
       telefono: ['', [Validators.required, Validators.minLength(6)]],
       fechaNacimiento: ['', Validators.required],
-      email: ['', [Validators.required, Validators.email]],
+      email: [
+        '',
+        {
+          validators: [Validators.required, Validators.email],
+          asyncValidators: [emailDisponibleValidator(this.users)],
+        },
+      ],
       password: ['', [Validators.required, Validators.minLength(6)]],
       repetirPassword: ['', Validators.required],
     },
     { validators: passwordsCoinciden },
   );
 
+  constructor() {
+    // Reacciona a cualquier pedido de abrir el modal desde afuera (guards, navbar
+    // genérico, etc.) — el modal no tiene que estar en la misma página que lo pide.
+    effect(() => {
+      const pedido = this.servicio.pedido();
+      if (pedido) this.abrir(pedido.tab);
+    });
+  }
+
+  dniInvalido(): boolean {
+    return this.signupForm.controls.dni.invalid && this.signupForm.controls.dni.touched;
+  }
+
+  emailInvalido(): boolean {
+    return this.signupForm.controls.email.invalid && this.signupForm.controls.email.touched;
+  }
+
   /** Abre el modal en la pestaña indicada, guardando el foco actual para devolverlo al cerrar. */
   abrir(tab: 'login' | 'signup' = 'login'): void {
     this.tab.set(tab);
+    if (this.dlg().nativeElement.open) return; // ya estaba abierto: solo cambiar de pestaña alcanza.
     this.error.set('');
     this.focoPrevio = document.activeElement as HTMLElement | null;
     this.dlg().nativeElement.showModal();
@@ -202,6 +287,7 @@ export class AccessDialogComponent {
   /** Dispara tanto al cerrar con el botón como con Escape (evento nativo del <dialog>). */
   alCerrar(): void {
     this.focoPrevio?.focus();
+    this.servicio.consumir();
   }
 
   async enviarLogin(): Promise<void> {
@@ -214,8 +300,9 @@ export class AccessDialogComponent {
     try {
       const { email, password } = this.loginForm.getRawValue();
       const ficha = await this.auth.ingresar(email, password);
+      const volverA = this.servicio.pedido()?.volverA;
       this.cerrar();
-      await this.router.navigateByUrl(ficha?.role === 'admin' ? '/admin' : '/socio');
+      await this.router.navigateByUrl(volverA ?? (ficha?.role === 'admin' ? '/admin' : '/socio'));
     } catch (error) {
       this.error.set(mensajeDeError(error));
     } finally {
@@ -225,7 +312,7 @@ export class AccessDialogComponent {
 
   async enviarSignup(): Promise<void> {
     this.signupForm.markAllAsTouched();
-    if (this.signupForm.invalid || this.enviando()) return;
+    if (this.signupForm.invalid || this.signupForm.pending || this.enviando()) return;
 
     this.enviando.set(true);
     this.error.set('');
