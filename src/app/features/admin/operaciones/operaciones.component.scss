@@ -1,6 +1,19 @@
 .dos-columnas {
-  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  // Con auto-fit, minmax(22rem,1fr) el grid reserva tantas columnas de ~22rem como entren
+  // en el ancho disponible ANTES de mirar cuántos elementos hay — en desktop entraban 3,
+  // pero acá solo hay dos cards, así que quedaba una columna fantasma vacía a la derecha
+  // (el "Validar cupón" no llegaba al borde, y sobraba casi un tercio de la fila).
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
+}
+
+@media (width<=760px) {
+  .dos-columnas {
+    // minmax(0,1fr), no 1fr solo: una sola columna igual respeta el mínimo "auto"
+    // implícito de la pista si no se lo saca — con contenido ancho adentro (el input de
+    // "Cargar compra"), la pista terminaba más ancha que la card y se cortaba en el borde.
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .alta {

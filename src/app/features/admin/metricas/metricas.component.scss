@@ -27,7 +27,17 @@
 }
 
 .columnas {
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  // Sin auto-fit: son siempre dos cards ("Socios por nivel" / "Facturación por mes"), y
+  // auto-fit reservaba una tercera columna fantasma en pantallas anchas (ver el mismo
+  // arreglo en operaciones.component.scss).
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (width<=760px) {
+  .columnas {
+    // minmax(0,1fr), no 1fr solo: ver el comentario en operaciones.component.scss.
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .segunda {
