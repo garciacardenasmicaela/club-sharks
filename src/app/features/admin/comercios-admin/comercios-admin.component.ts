@@ -144,6 +144,15 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
           }
         </article>
       </div>
+
+      <div class="ayuda-admin">
+        <strong>Cómo funciona</strong>
+        <ul>
+          <li>Cargá acá los comercios aliados que ven los socios, agrupados por categoría.</li>
+          <li>El "Beneficio para socios" es texto libre, por ejemplo "15% OFF" o "2x1 los martes".</li>
+          <li>Desmarcá "Visible para los socios" para ocultarlo sin borrarlo.</li>
+        </ul>
+      </div>
     </section>
   `,
 })

@@ -39,6 +39,14 @@ import { DashboardViewComponent } from '../../../shared/components/dashboard-vie
       <div class="vista-previa">
         <app-dashboard-view [socio]="socioEjemplo()" [mostrarAcciones]="false" />
       </div>
+
+      <div class="ayuda-admin">
+        <strong>Cómo funciona</strong>
+        <ul>
+          <li>Así ve un socio su panel; el socio de ejemplo no es una cuenta real.</li>
+          <li>Cambiá el nivel arriba para revisar cómo se ve cada caso, por ejemplo después de cargar un lema nuevo en Comunicación.</li>
+        </ul>
+      </div>
     </section>
   `,
 })

@@ -143,6 +143,16 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
           }
         </article>
       </div>
+
+      <div class="ayuda-admin">
+        <strong>Cómo funciona</strong>
+        <ul>
+          <li>Cargá acá los premios que los socios pueden canjear con sus puntos.</li>
+          <li>Dejá "Stock" vacío para que sea ilimitado.</li>
+          <li>Desmarcá "Visible para los socios" para ocultar un premio sin borrarlo.</li>
+          <li>"Cargar catálogo de ejemplo" sirve para arrancar rápido con premios típicos.</li>
+        </ul>
+      </div>
     </section>
   `,
 })

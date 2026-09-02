@@ -91,6 +91,14 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
           </article>
         </div>
       }
+
+      <div class="ayuda-admin">
+        <strong>Cómo funciona</strong>
+        <ul>
+          <li>Resume los últimos 30 días: socios, facturación, cupones y distribución por nivel.</li>
+          <li>"Historial de años anteriores" guarda un cierre por año, armado solo cada 1° de enero.</li>
+        </ul>
+      </div>
     </section>
   `,
 })

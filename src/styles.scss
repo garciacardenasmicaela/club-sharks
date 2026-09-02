@@ -1949,3 +1949,33 @@ body.tema-admin th, body.tema-auth th{
 body.tema-admin .empty, body.tema-auth .empty{
   color: #60717e;
 }
+
+/* Caja de ayuda al pie de cada pantalla de admin: explica en dos líneas cómo se usa esa
+   pantalla, para quien la ve por primera vez. Borde punteado en vez de sólido a propósito,
+   el mismo lenguaje que ya usa .vista-previa (dashboard) para "esto es auxiliar, no es un
+   dato real de la pantalla". */
+body.tema-admin .ayuda-admin {
+  background: var(--surface);
+  border: 1px dashed var(--line);
+  border-radius: .8rem;
+  color: var(--muted);
+  font-size: .82rem;
+  line-height: 1.6;
+  margin-top: 2rem;
+  padding: 1.1rem 1.3rem;
+}
+body.tema-admin .ayuda-admin strong {
+  color: var(--ink);
+  display: block;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  margin-bottom: .55rem;
+  text-transform: uppercase;
+}
+body.tema-admin .ayuda-admin ul {
+  display: grid;
+  gap: .4rem;
+  margin: 0;
+  padding-left: 1.15rem;
+}

@@ -126,6 +126,16 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
         </div>
       }
 
+      <div class="ayuda-admin">
+        <strong>Cómo funciona</strong>
+        <ul>
+          <li>Buscá por nombre, DNI o correo, o filtrá por nivel.</li>
+          <li>"Recalcular" reaplica la regla de los 6 meses y reacomoda el nivel del socio.</li>
+          <li>"Ajustar puntos" suma o resta puntos a mano, por ejemplo para corregir un error.</li>
+          <li>"Desactivar" bloquea al socio sin borrar su historial; 🗑 lo elimina para siempre.</li>
+        </ul>
+      </div>
+
       <ng-template #estadoBadge let-socio="socio">
         @if (!socio.activo) {
           <span class="badge warn">Inactivo</span>

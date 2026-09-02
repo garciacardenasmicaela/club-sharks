@@ -222,6 +222,16 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
         </article>
       </div>
       }
+
+      <div class="ayuda-admin">
+        <strong>Cómo funciona</strong>
+        <ul>
+          <li>El lema aparece en el panel de todos los socios; vacío, se muestra uno por defecto.</li>
+          <li>Los puntos de cumpleaños se acreditan solos todos los días; "Ejecutar corrida de hoy" lo fuerza a mano.</li>
+          <li>El envío masivo manda un correo a los socios verificados, o solo a los niveles que marques.</li>
+          <li>"Guardar borrador" deja la campaña lista sin enviarla todavía.</li>
+        </ul>
+      </div>
     </section>
   `,
 })

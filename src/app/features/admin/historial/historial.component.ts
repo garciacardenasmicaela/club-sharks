@@ -129,6 +129,14 @@ const NOMBRES_MES = [
           </article>
         }
       }
+
+      <div class="ayuda-admin">
+        <strong>Cómo funciona</strong>
+        <ul>
+          <li>Muestra un año ya cerrado: facturación, compras, altas, puntos y cupones.</li>
+          <li>Se archiva solo cada 1° de enero; acá solo se consulta, no se puede editar.</li>
+        </ul>
+      </div>
     </section>
   `,
 })
