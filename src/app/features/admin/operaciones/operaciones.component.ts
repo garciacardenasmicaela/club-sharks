@@ -5,9 +5,10 @@ import jsQR from 'jsqr';
 import { puntosPorCompra, tierDef } from '../../../core/config/club-rules';
 import { Coupon } from '../../../core/models/coupon.model';
 import { AppUser, nombreCompleto } from '../../../core/models/user.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CouponService } from '../../../core/services/coupon.service';
-import { PointsService, ResultadoCompra } from '../../../core/services/points.service';
+import { PointsService } from '../../../core/services/points.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
 import { SelectorFechaComponent } from '../../../shared/components/selector-fecha/selector-fecha.component';
@@ -98,7 +99,7 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
                   <span class="error">Ingresá un monto mayor a cero.</span>
                 } @else if (montoIngresado() > 0) {
                   <span class="muted">
-                    Otorga {{ puntosPreview() | number: '1.0-0' }} puntos.
+                    Otorga {{ puntosPreview() | number: '1.0-0' }} puntos y {{ puntosPreview() | number: '1.0-0' }} créditos.
                   </span>
                 }
               </div>
@@ -109,19 +110,6 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
                 {{ registrando() ? 'Registrando…' : 'Registrar compra' }}
               </button>
             </form>
-
-            @if (errorCompra()) {
-              <p class="alert error">{{ errorCompra() }}</p>
-            }
-            @if (resultado(); as r) {
-              <div class="alert ok">
-                Se acreditaron <strong>{{ r.puntosOtorgados | number: '1.0-0' }} puntos</strong>.
-                Saldo: {{ r.puntosDisponibles | number: '1.0-0' }}.
-                @if (r.subioDeNivel) {
-                  <br />¡Subió a nivel <strong>{{ nombreDeTier(r.tierNuevo) }}</strong>!
-                }
-              </div>
-            }
           }
         </article>
 
@@ -146,16 +134,6 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
               }
             </div>
           </form>
-
-          @if (errorCupon()) {
-            <p class="alert error">{{ errorCupon() }}</p>
-          }
-          @if (cuponQuemado(); as c) {
-            <div class="alert ok">
-              <strong>Cupón válido y marcado como usado.</strong>
-              <p class="sin-margen">{{ detalleCupon(c) }} — {{ c.socioNombre }}.</p>
-            </div>
-          }
         </article>
 
         <article class="card alta">
@@ -217,13 +195,6 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
               {{ dandoAlta() ? 'Creando…' : 'Dar de alta' }}
             </button>
           </form>
-
-          @if (errorAlta()) {
-            <p class="alert error">{{ errorAlta() }}</p>
-          }
-          @if (avisoAlta()) {
-            <p class="alert ok">{{ avisoAlta() }}</p>
-          }
         </article>
       </div>
 
@@ -248,6 +219,7 @@ export class OperacionesComponent implements OnDestroy {
   private readonly points = inject(PointsService);
   private readonly coupons = inject(CouponService);
   private readonly auth = inject(AuthService);
+  private readonly alerts = inject(AlertService);
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
   readonly nombre = nombreCompleto;
 
@@ -261,16 +233,8 @@ export class OperacionesComponent implements OnDestroy {
   private cuadroAnimacion: number | null = null;
 
   readonly registrando = signal(false);
-  readonly errorCompra = signal('');
-  readonly resultado = signal<ResultadoCompra | null>(null);
-
   readonly validando = signal(false);
-  readonly errorCupon = signal('');
-  readonly cuponQuemado = signal<Coupon | null>(null);
-
   readonly dandoAlta = signal(false);
-  readonly errorAlta = signal('');
-  readonly avisoAlta = signal('');
 
   readonly busquedaForm = this.fb.nonNullable.group({
     termino: ['', Validators.required],
@@ -338,7 +302,6 @@ export class OperacionesComponent implements OnDestroy {
 
     this.buscando.set(true);
     this.errorBusqueda.set('');
-    this.resultado.set(null);
     this.socio.set(null);
 
     try {
@@ -432,7 +395,6 @@ export class OperacionesComponent implements OnDestroy {
   private async buscarPorUid(uid: string): Promise<void> {
     this.buscando.set(true);
     this.errorBusqueda.set('');
-    this.resultado.set(null);
     this.socio.set(null);
 
     try {
@@ -464,21 +426,34 @@ export class OperacionesComponent implements OnDestroy {
     // Confirmación antes de acreditar: es plata real, y un typo en el monto (ej. un cero de
     // más) queda mal hecho hasta que alguien lo note y lo corrija a mano. Cancelar deja el
     // monto tal cual está escrito, para corregirlo sin perder lo demás.
-    if (!confirm(`¿El monto abonado es $${monto.toLocaleString('es-AR')}? Se van a acreditar ${this.puntosPreview()} puntos.`)) {
+    if (
+      !confirm(
+        `¿El monto abonado es $${monto.toLocaleString('es-AR')}? Se van a acreditar ${this.puntosPreview()} puntos y ${this.puntosPreview()} créditos.`,
+      )
+    ) {
       return;
     }
 
     this.registrando.set(true);
-    this.errorCompra.set('');
-    this.resultado.set(null);
 
     try {
-      this.resultado.set(await this.points.registrarCompra(socio.uid, monto, operadorUid));
-      // La ficha en pantalla quedó con los puntos viejos.
-      this.socio.set(await this.users.obtener(socio.uid));
+      const resultado = await this.points.registrarCompra(socio.uid, monto, operadorUid);
+      let mensaje = `Se acreditaron ${resultado.puntosOtorgados.toLocaleString('es-AR')} puntos y ${resultado.puntosOtorgados.toLocaleString('es-AR')} créditos a ${nombreCompleto(socio)}. Saldo: ${resultado.puntosDisponibles.toLocaleString('es-AR')}.`;
+      if (resultado.subioDeNivel) {
+        mensaje += ` ¡Subió a nivel ${this.nombreDeTier(resultado.tierNuevo)}!`;
+      }
+      this.alerts.ok(mensaje);
+      // Vuelve todo el bloque "Cargar compra" al estado inicial de búsqueda, listo para la
+      // próxima — no solo el monto: si quedaba el socio anterior en pantalla, parecía que
+      // la próxima compra se le fuera a cargar a él sin buscar de nuevo.
+      this.socio.set(null);
+      this.busquedaForm.reset();
       this.compraForm.reset();
     } catch (error) {
-      this.errorCompra.set(mensajeDeError(error));
+      this.alerts.error(
+        `No pudimos acreditar la compra de ${nombreCompleto(socio)}. ${mensajeDeError(error)}`,
+        'Si el socio ya abonó, ajustá los puntos a mano desde Socios → "Ajustar puntos" mientras se resuelve, y avisale a soporte.',
+      );
     } finally {
       this.registrando.set(false);
     }
@@ -490,16 +465,16 @@ export class OperacionesComponent implements OnDestroy {
     if (!operadorUid || this.cuponForm.invalid || this.validando()) return;
 
     this.validando.set(true);
-    this.errorCupon.set('');
-    this.cuponQuemado.set(null);
 
     try {
-      this.cuponQuemado.set(
-        await this.coupons.quemar(this.cuponForm.getRawValue().codigo, operadorUid),
-      );
+      const cupon = await this.coupons.quemar(this.cuponForm.getRawValue().codigo, operadorUid);
+      this.alerts.ok(`Cupón válido y marcado como usado. ${this.detalleCupon(cupon)} — ${cupon.socioNombre}.`);
       this.cuponForm.reset();
     } catch (error) {
-      this.errorCupon.set(mensajeDeError(error));
+      this.alerts.error(
+        mensajeDeError(error),
+        'Si el socio insiste en que el cupón es válido, revisá "Mis cupones" en su cuenta y avisale a soporte antes de entregar el premio.',
+      );
     } finally {
       this.validando.set(false);
     }
@@ -514,25 +489,24 @@ export class OperacionesComponent implements OnDestroy {
     if (!confirm('¿Verificaste que los datos ingresados son correctos?')) return;
 
     this.dandoAlta.set(true);
-    this.errorAlta.set('');
-    this.avisoAlta.set('');
 
     try {
       const datos = this.altaForm.getRawValue();
       if (await this.users.existeDni(datos.dni)) {
-        this.errorAlta.set('Ese DNI ya está registrado en el club.');
+        this.alerts.error('Ese DNI ya está registrado en el club.');
         return;
       }
 
       const ficha = await this.auth.altaEnCaja(datos);
-      this.avisoAlta.set(
-        `${nombreCompleto(ficha)} quedó dado de alta. Le enviamos los correos a ${ficha.email}.`,
-      );
+      this.alerts.ok(`${nombreCompleto(ficha)} quedó dado de alta. Le enviamos los correos a ${ficha.email}.`);
       this.altaForm.reset();
       // Queda seleccionado para cargarle la primera compra en el momento.
       this.socio.set(ficha);
     } catch (error) {
-      this.errorAlta.set(mensajeDeError(error));
+      this.alerts.error(
+        mensajeDeError(error),
+        'Si el socio ya te dio sus datos, avisale a soporte antes de volver a intentar el alta.',
+      );
     } finally {
       this.dandoAlta.set(false);
     }

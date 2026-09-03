@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { NavigationEnd, NavigationError, Router, RouterOutlet } from '@angular/router';
 import { AccessDialogComponent } from './features/auth/access-dialog/access-dialog.component';
+import { AlertComponent } from './shared/components/alert/alert.component';
 import { FooterComponent } from './shared/components/footer/footer.component';
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
 
@@ -21,7 +22,7 @@ function tieneChromePropio(url: string): boolean {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, NavbarComponent, FooterComponent, AccessDialogComponent],
+  imports: [RouterOutlet, NavbarComponent, FooterComponent, AccessDialogComponent, AlertComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })

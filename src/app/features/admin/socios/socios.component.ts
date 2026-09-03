@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TIERS, tierDef } from '../../../core/config/club-rules';
 import { AppUser, TierId, nombreCompleto } from '../../../core/models/user.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PointsService } from '../../../core/services/points.service';
 import { UserService } from '../../../core/services/user.service';
@@ -22,9 +23,6 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
 
       @if (error()) {
         <p class="alert error">{{ error() }}</p>
-      }
-      @if (aviso()) {
-        <p class="alert ok">{{ aviso() }}</p>
       }
 
       <div class="card filtros">
@@ -205,6 +203,7 @@ export class SociosComponent {
   private readonly users = inject(UserService);
   private readonly points = inject(PointsService);
   private readonly auth = inject(AuthService);
+  private readonly alerts = inject(AlertService);
   readonly tiers = TIERS;
   readonly nombre = nombreCompleto;
   protected readonly icons = icons;
@@ -212,7 +211,6 @@ export class SociosComponent {
   readonly socios = signal<AppUser[]>([]);
   readonly cargando = signal(true);
   readonly error = signal('');
-  readonly aviso = signal('');
   /** uid del socio sobre el que hay una operación en curso. */
   readonly ocupado = signal<string | null>(null);
   /** Cuál de las acciones de fila está en curso, para mostrar el spinner correcto. */
@@ -261,14 +259,13 @@ export class SociosComponent {
     this.ocupado.set(socio.uid);
     this.accion.set('recalcular');
     this.error.set('');
-    this.aviso.set('');
 
     try {
       const tier = await this.points.recalcularVigencia(socio.uid);
-      this.aviso.set(`${nombreCompleto(socio)} quedó en nivel ${tierDef(tier).nombre}.`);
+      this.alerts.ok(`${nombreCompleto(socio)} quedó en nivel ${tierDef(tier).nombre}.`);
       await this.cargar();
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Si el nivel sigue sin verse bien, avisale a soporte.');
     } finally {
       this.ocupado.set(null);
       this.accion.set(null);
@@ -284,13 +281,13 @@ export class SociosComponent {
 
     const puntos = Number(ingresado);
     if (!Number.isInteger(puntos) || puntos === 0) {
-      this.error.set('El ajuste tiene que ser un número entero distinto de cero.');
+      this.alerts.error('El ajuste tiene que ser un número entero distinto de cero.');
       return;
     }
 
     const motivo = prompt('Motivo del ajuste (queda en el historial del socio):') ?? '';
     if (!motivo.trim()) {
-      this.error.set('El ajuste necesita un motivo.');
+      this.alerts.error('El ajuste necesita un motivo.');
       return;
     }
 
@@ -298,14 +295,13 @@ export class SociosComponent {
     this.ocupado.set(socio.uid);
     this.accion.set('ajustar');
     this.error.set('');
-    this.aviso.set('');
 
     try {
       await this.points.ajustar(socio.uid, puntos, motivo.trim(), this.auth.appUser()!.uid);
-      this.aviso.set(`Ajuste aplicado a ${nombreCompleto(socio)}.`);
+      this.alerts.ok(`Ajuste aplicado a ${nombreCompleto(socio)}.`);
       await this.cargar();
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar el ajuste.');
     } finally {
       this.ocupado.set(null);
       this.accion.set(null);
@@ -317,13 +313,13 @@ export class SociosComponent {
     this.ocupado.set(socio.uid);
     this.accion.set('activar');
     this.error.set('');
-    this.aviso.set('');
 
     try {
       await this.users.actualizar(socio.uid, { activo: !socio.activo });
+      this.alerts.ok(`${nombreCompleto(socio)} quedó ${socio.activo ? 'desactivado' : 'reactivado'}.`);
       await this.cargar();
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar.');
     } finally {
       this.ocupado.set(null);
       this.accion.set(null);
@@ -338,7 +334,7 @@ export class SociosComponent {
   async eliminar(socio: AppUser): Promise<void> {
     if (this.ocupado()) return;
     if (socio.uid === this.auth.appUser()?.uid) {
-      this.error.set('No podés borrar tu propia cuenta desde acá.');
+      this.alerts.error('No podés borrar tu propia cuenta desde acá.');
       return;
     }
     if (
@@ -352,14 +348,13 @@ export class SociosComponent {
     this.ocupado.set(socio.uid);
     this.accion.set('eliminar');
     this.error.set('');
-    this.aviso.set('');
 
     try {
       await this.users.eliminar(socio.uid);
       this.socios.update((actuales) => actuales.filter((s) => s.uid !== socio.uid));
-      this.aviso.set(`${nombreCompleto(socio)} fue borrado del club.`);
+      this.alerts.ok(`${nombreCompleto(socio)} fue borrado del club.`);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar el borrado.');
     } finally {
       this.ocupado.set(null);
       this.accion.set(null);

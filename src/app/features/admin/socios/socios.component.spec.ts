@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AppUser } from '../../../core/models/user.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PointsService } from '../../../core/services/points.service';
 import { UserService } from '../../../core/services/user.service';
@@ -38,11 +39,13 @@ describe('SociosComponent', () => {
   let ajustarMock: ReturnType<typeof vi.fn>;
   let confirmSpy: ReturnType<typeof vi.spyOn>;
   let promptSpy: ReturnType<typeof vi.spyOn>;
+  let alerts: AlertService;
   const operador = socio({ uid: 'admin-1', role: 'admin' });
 
   function crearComponente(): void {
     fixture = TestBed.createComponent(SociosComponent);
     component = fixture.componentInstance;
+    alerts = TestBed.inject(AlertService);
     fixture.detectChanges();
   }
 
@@ -140,7 +143,8 @@ describe('SociosComponent', () => {
       await component.recalcular(socio());
 
       expect(recalcularVigenciaMock).toHaveBeenCalledWith('socio-1');
-      expect(component.aviso()).toContain('Silver');
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toContain('Silver');
       expect(component.ocupado()).toBeNull();
     });
 
@@ -152,11 +156,12 @@ describe('SociosComponent', () => {
       expect(recalcularVigenciaMock).toHaveBeenCalledTimes(1);
     });
 
-    it('si falla, muestra el error', async () => {
+    it('si falla, avisa por AlertService', async () => {
       recalcularVigenciaMock.mockRejectedValue({ code: 'unavailable' });
       await component.recalcular(socio());
 
-      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.ocupado()).toBeNull();
     });
   });
@@ -174,19 +179,21 @@ describe('SociosComponent', () => {
       expect(ajustarMock).not.toHaveBeenCalled();
     });
 
-    it('con un valor no entero o en cero, muestra el error y no llama al servicio', async () => {
+    it('con un valor no entero o en cero, avisa por AlertService y no llama al servicio', async () => {
       promptSpy.mockReturnValueOnce('0');
       await component.ajustar(socio());
 
-      expect(component.error()).toBe('El ajuste tiene que ser un número entero distinto de cero.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('El ajuste tiene que ser un número entero distinto de cero.');
       expect(ajustarMock).not.toHaveBeenCalled();
     });
 
-    it('sin motivo, muestra el error y no llama al servicio', async () => {
+    it('sin motivo, avisa por AlertService y no llama al servicio', async () => {
       promptSpy.mockReturnValueOnce('50').mockReturnValueOnce('   ');
       await component.ajustar(socio());
 
-      expect(component.error()).toBe('El ajuste necesita un motivo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('El ajuste necesita un motivo.');
       expect(ajustarMock).not.toHaveBeenCalled();
     });
 
@@ -195,16 +202,18 @@ describe('SociosComponent', () => {
       await component.ajustar(socio());
 
       expect(ajustarMock).toHaveBeenCalledWith('socio-1', -50, 'Corrección de carga', 'admin-1');
-      expect(component.aviso()).toContain('Ana Test');
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toContain('Ana Test');
     });
 
-    it('si falla, muestra el error', async () => {
+    it('si falla, avisa por AlertService', async () => {
       promptSpy.mockReturnValueOnce('50').mockReturnValueOnce('motivo');
       ajustarMock.mockRejectedValue({ code: 'unavailable' });
 
       await component.ajustar(socio());
 
-      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
     });
   });
 
@@ -218,11 +227,15 @@ describe('SociosComponent', () => {
     it('desactiva a un socio activo', async () => {
       await component.alternarActivo(socio({ activo: true }));
       expect(actualizarMock).toHaveBeenCalledWith('socio-1', { activo: false });
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toContain('desactivado');
     });
 
     it('reactiva a un socio inactivo', async () => {
       await component.alternarActivo(socio({ activo: false }));
       expect(actualizarMock).toHaveBeenCalledWith('socio-1', { activo: true });
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toContain('reactivado');
     });
   });
 
@@ -236,7 +249,8 @@ describe('SociosComponent', () => {
     it('no deja borrar la propia cuenta del operador logueado', async () => {
       await component.eliminar(socio({ uid: 'admin-1' }));
 
-      expect(component.error()).toBe('No podés borrar tu propia cuenta desde acá.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No podés borrar tu propia cuenta desde acá.');
       expect(confirmSpy).not.toHaveBeenCalled();
       expect(eliminarUsuarioMock).not.toHaveBeenCalled();
     });
@@ -252,14 +266,16 @@ describe('SociosComponent', () => {
 
       expect(eliminarUsuarioMock).toHaveBeenCalledWith('socio-1');
       expect(component.socios()).toEqual([]);
-      expect(component.aviso()).toContain('Ana Test');
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toContain('Ana Test');
     });
 
-    it('si falla, muestra el error y no toca la lista', async () => {
+    it('si falla, avisa por AlertService y no toca la lista', async () => {
       eliminarUsuarioMock.mockRejectedValue({ code: 'unavailable' });
       await component.eliminar(socio());
 
-      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.socios()).toEqual([socio()]);
     });
 

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import jsQR from 'jsqr';
 import { Coupon } from '../../../core/models/coupon.model';
 import { AppUser } from '../../../core/models/user.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CouponService } from '../../../core/services/coupon.service';
 import { PointsService, ResultadoCompra } from '../../../core/services/points.service';
@@ -84,6 +85,7 @@ describe('OperacionesComponent', () => {
   let quemarMock: ReturnType<typeof vi.fn>;
   let appUserMock: ReturnType<typeof vi.fn>;
   let confirmSpy: ReturnType<typeof vi.spyOn>;
+  let alerts: AlertService;
   const operador = socioBase({ uid: 'admin-1', role: 'admin' });
 
   function crearComponente(): void {
@@ -114,6 +116,7 @@ describe('OperacionesComponent', () => {
       ],
     });
     crearComponente();
+    alerts = TestBed.inject(AlertService);
   });
 
   it('se crea correctamente, sin ningún socio seleccionado', () => {
@@ -246,41 +249,47 @@ describe('OperacionesComponent', () => {
       expect(registrarCompraMock).not.toHaveBeenCalled();
     });
 
-    it('con un socio y monto válidos, registra la compra a nombre del operador y refresca la ficha', async () => {
-      component.socio.set(socioBase({ uid: 'socio-9', puntosDisponibles: 100 }));
+    it('con un socio y monto válidos, registra la compra a nombre del operador, avisa por AlertService y limpia todo el bloque', async () => {
+      component.busquedaForm.setValue({ termino: '30111222' });
+      component.socio.set(socioBase({ uid: 'socio-9', nombre: 'Ana', apellido: 'Test', puntosDisponibles: 100 }));
       registrarCompraMock.mockResolvedValue(resultadoCompraBase({ puntosOtorgados: 500, puntosDisponibles: 600 }));
-      obtenerMock.mockResolvedValue(socioBase({ uid: 'socio-9', puntosDisponibles: 600 }));
 
       await component.registrarCompra();
 
       expect(registrarCompraMock).toHaveBeenCalledWith('socio-9', 5000, 'admin-1');
-      expect(component.resultado()?.puntosDisponibles).toBe(600);
-      expect(obtenerMock).toHaveBeenCalledWith('socio-9');
-      expect(component.socio()?.puntosDisponibles).toBe(600);
+      expect(alerts.pedido()).toEqual({
+        tipo: 'ok',
+        mensaje: 'Se acreditaron 500 puntos y 500 créditos a Ana Test. Saldo: 600.',
+      });
+      // Todo el bloque "Cargar compra" vuelve al estado inicial de búsqueda — no solo el
+      // monto, para que la próxima compra no parezca que se le va a cargar al mismo socio.
+      expect(component.socio()).toBeNull();
+      expect(component.busquedaForm.value.termino).toBeFalsy();
       expect(component.compraForm.value.monto).toBeNull();
+      expect(obtenerMock).not.toHaveBeenCalled();
     });
 
-    it('si la compra hace subir de nivel, el resultado lo refleja', async () => {
+    it('si la compra hace subir de nivel, el mensaje lo menciona', async () => {
       component.socio.set(socioBase({ uid: 'socio-9' }));
       registrarCompraMock.mockResolvedValue(
         resultadoCompraBase({ subioDeNivel: true, tierAnterior: 'cobre', tierNuevo: 'silver' }),
       );
-      obtenerMock.mockResolvedValue(socioBase({ uid: 'socio-9', tier: 'silver' }));
 
       await component.registrarCompra();
 
-      expect(component.resultado()?.subioDeNivel).toBe(true);
-      expect(component.resultado()?.tierNuevo).toBe('silver');
+      expect(alerts.pedido()?.mensaje).toContain('¡Subió a nivel Silver!');
     });
 
-    it('si falla, muestra el error y no toca la ficha en pantalla', async () => {
+    it('si falla, avisa por AlertService con sugerencia de ajustar a mano y contactar soporte, y no toca la ficha en pantalla', async () => {
       const socioActual = socioBase({ uid: 'socio-9' });
       component.socio.set(socioActual);
       registrarCompraMock.mockRejectedValue({ code: 'unavailable' });
 
       await component.registrarCompra();
 
-      expect(component.errorCompra()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toContain('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(alerts.pedido()?.sugerencia).toContain('Ajustar puntos');
       expect(component.socio()).toEqual(socioActual);
       expect(component.registrando()).toBe(false);
     });
@@ -294,15 +303,15 @@ describe('OperacionesComponent', () => {
       expect(registrarCompraMock).toHaveBeenCalledTimes(1);
     });
 
-    it('pide confirmar el monto antes de acreditar, mencionando el monto y los puntos', async () => {
+    it('pide confirmar el monto antes de acreditar, mencionando el monto, los puntos y los créditos', async () => {
       component.socio.set(socioBase({ uid: 'socio-9' }));
       registrarCompraMock.mockResolvedValue(resultadoCompraBase());
-      obtenerMock.mockResolvedValue(socioBase({ uid: 'socio-9' }));
 
       await component.registrarCompra();
 
       expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('$5.000'));
       expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('500 puntos'));
+      expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('500 créditos'));
     });
 
     it('si se cancela la confirmación, no acredita nada ni toca el formulario', async () => {
@@ -327,23 +336,27 @@ describe('OperacionesComponent', () => {
       expect(quemarMock).not.toHaveBeenCalled();
     });
 
-    it('con un código válido, lo quema a nombre del operador y resetea el formulario', async () => {
+    it('con un código válido, lo quema a nombre del operador, avisa por AlertService con el detalle y resetea el formulario', async () => {
       quemarMock.mockResolvedValue(cuponBase());
 
       await component.validarCupon();
 
       expect(quemarMock).toHaveBeenCalledWith('SHARK-89X2', 'admin-1');
-      expect(component.cuponQuemado()).toEqual(cuponBase());
+      expect(alerts.pedido()).toEqual({
+        tipo: 'ok',
+        mensaje: 'Cupón válido y marcado como usado. Gorra de la marca. Entregá el premio. — Ana Test.',
+      });
       expect(component.cuponForm.value.codigo).toBeFalsy();
     });
 
-    it('si el cupón ya fue usado, muestra el error', async () => {
+    it('si el cupón ya fue usado, avisa por AlertService con sugerencia de revisar antes de entregar', async () => {
       quemarMock.mockRejectedValue(new Error('Ese cupón ya fue utilizado.'));
 
       await component.validarCupon();
 
-      expect(component.errorCupon()).toBe('Ese cupón ya fue utilizado.');
-      expect(component.cuponQuemado()).toBeNull();
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('Ese cupón ya fue utilizado.');
+      expect(alerts.pedido()?.sugerencia).toContain('Mis cupones');
     });
 
     it('mientras se está validando, ignora un segundo pedido', () => {
@@ -383,7 +396,7 @@ describe('OperacionesComponent', () => {
       await component.darDeAlta();
 
       expect(existeDniMock).toHaveBeenCalledWith('28999888');
-      expect(component.errorAlta()).toBe('Ese DNI ya está registrado en el club.');
+      expect(alerts.pedido()).toEqual({ tipo: 'error', mensaje: 'Ese DNI ya está registrado en el club.' });
       expect(altaEnCajaMock).not.toHaveBeenCalled();
     });
 
@@ -401,7 +414,10 @@ describe('OperacionesComponent', () => {
         fechaNacimiento: '1995-03-20',
         email: 'beto@test.com',
       });
-      expect(component.avisoAlta()).toBe('Beto López quedó dado de alta. Le enviamos los correos a beto@test.com.');
+      expect(alerts.pedido()).toEqual({
+        tipo: 'ok',
+        mensaje: 'Beto López quedó dado de alta. Le enviamos los correos a beto@test.com.',
+      });
       expect(component.altaForm.value.nombre).toBeFalsy();
     });
 
@@ -415,13 +431,15 @@ describe('OperacionesComponent', () => {
       expect(component.socio()).toEqual(nuevaFicha);
     });
 
-    it('si falla el alta, muestra el error', async () => {
+    it('si falla el alta, avisa por AlertService con sugerencia de contactar soporte', async () => {
       completarFormularioValido();
       altaEnCajaMock.mockRejectedValue({ code: 'email-already-in-use' });
 
       await component.darDeAlta();
 
-      expect(component.errorAlta()).toBe('Ocurrió un error inesperado. Probá de nuevo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('Ocurrió un error inesperado. Probá de nuevo.');
+      expect(alerts.pedido()?.sugerencia).toContain('soporte');
       expect(component.dandoAlta()).toBe(false);
     });
 
