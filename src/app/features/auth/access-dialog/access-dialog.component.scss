@@ -13,6 +13,7 @@
   backdrop-filter:blur(13px);
   inset:0;
   justify-content:center;
+  overflow-x:hidden;
   overflow-y:auto;
   padding:16px;
   position:fixed;
@@ -114,10 +115,14 @@
   display:block}
 .dialog-content {
   padding:38px 42px 30px;
+  overflow-x:hidden;
   overflow-y:auto;
   /* mismo motivo que el min-height:0 de .dialog-shell: como grid item, sin esto no se
      achica más allá de lo que pide el formulario adentro, y el overflow-y:auto no llega
-     a activarse nunca. */
+     a activarse nunca. overflow-x:hidden acá y en .access-dialog-backdrop: en mobile Safari,
+     un contenedor con overflow-y:auto puede arrastrarse un poco de lado a lado al scrollear
+     con el dedo si el eje horizontal queda en "visible" — reportado en vivo en el
+     formulario de Registrarme (el más alto, el que más scrollea). */
   min-height:0}
 .dialog-header {
   justify-content:space-between;
