@@ -52,13 +52,12 @@ import { BrandIconComponent } from '../icon/brand-icon.component';
                   <app-brand-icon [path]="brandIcons.whatsapp" />
                 </span>
               </div>
-              <small class="social-status">Comunidad de WhatsApp: enlace pendiente de creación.</small>
             </div>
           </div>
         </div>
         <div class="footer-bottom">
           <span>© {{ anioActual }} Club Sharks</span>
-          <div><span>Privacidad · pendiente</span><span>Términos · pendiente</span><span>v2.0</span></div>
+          <div><a href="#">Privacidad</a><a href="#">Términos</a><span>v2.0</span></div>
         </div>
       </div>
     </footer>
