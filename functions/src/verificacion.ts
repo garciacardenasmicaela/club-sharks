@@ -12,13 +12,44 @@ function generarCodigo(): string {
   return String(randomInt(0, 1_000_000)).padStart(6, '0');
 }
 
-function plantillaCodigo(nombre: string, codigo: string): string {
+/**
+ * `altaEnCaja` cambia el mensaje: a un socio dado de alta en el local (no autorregistrado)
+ * este código le llega SIN tener la página abierta y SIN contraseña todavía (esa la elige
+ * con el otro correo que le mandamos aparte) — sin la aclaración y el link, tardaba el
+ * triple en darse cuenta de qué hacer con el código. A quien se registró solo no hace
+ * falta: ya está en /verificar esperándolo en la misma pestaña donde se registró.
+ */
+export function plantillaCodigo(nombre: string, codigo: string, altaEnCaja: boolean): string {
+  const aviso = altaEnCaja
+    ? `
+      <p>
+        Te dimos de alta como socio en el local. Junto con este te mandamos otro correo
+        para que elijas tu contraseña — usalo primero si todavía no la elegiste.
+      </p>
+      <p>Después entrá a Club Sharks, iniciá sesión y cargá este código para terminar de verificar tu cuenta:</p>
+    `
+    : `<p>Tu código para verificar tu cuenta en Club Sharks es:</p>`;
+
+  const boton = altaEnCaja
+    ? `
+      <p style="text-align: center; margin: 24px 0 8px;">
+        <a
+          href="https://clubsharks.com.ar"
+          style="display: inline-block; background: #1d4ed8; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: bold;"
+        >
+          Ir a Club Sharks
+        </a>
+      </p>
+    `
+    : '';
+
   return `
     <div style="font-family: system-ui, sans-serif; max-width: 420px; margin: 0 auto;">
       <h1 style="font-size: 20px;">Hola${nombre ? `, ${nombre}` : ''} 🦈</h1>
-      <p>Tu código para verificar tu cuenta en Club Sharks es:</p>
+      ${aviso}
       <p style="font-size: 32px; font-weight: bold; letter-spacing: 6px; text-align: center;">${codigo}</p>
       <p>Vence en ${VIGENCIA_MINUTOS} minutos. Si vos no lo pediste, ignorá este correo.</p>
+      ${boton}
     </div>
   `;
 }
@@ -77,7 +108,7 @@ export const enviarCodigoVerificacion = onCall<{ uid?: string }>(
     await enviarCorreo({
       to: socio.email,
       subject: 'Tu código de verificación — Club Sharks',
-      html: plantillaCodigo(socio.nombre, codigo),
+      html: plantillaCodigo(socio.nombre, codigo, socio.altaEnCaja),
     });
 
     return { ok: true };

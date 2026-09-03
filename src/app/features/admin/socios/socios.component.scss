@@ -40,7 +40,14 @@
 
 /* Dos filas de header (~2.6rem) + 10 filas de datos (~3.4rem cada una, por el nombre y el
    correo en dos líneas): a partir de ahí se scrollea en vez de estirar la página. */
-.acotado {
+.table-wrap.acotado {
+  // Selector compuesto (dos clases), no ".acotado" solo: "body.tema-admin .card" en el
+  // global (styles.scss) también pisa el padding de esta misma card, y con la misma
+  // cantidad de clases en el selector le gana a ".acotado" por tener además un selector de
+  // elemento (body) — el padding de la card volvía a colarse pese a este "padding: 0".
+  // Eso rompía el sticky: con padding-top puesto, el header pegado con "top: 0" queda
+  // justo debajo de ese padding, y las filas que se scrollean pasan visibles por ese hueco
+  // de arriba, sin taparlas nada, en vez de perderse detrás del header.
   max-height: 37rem;
   overflow-y: auto;
   padding: 0;
