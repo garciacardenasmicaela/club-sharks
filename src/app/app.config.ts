@@ -1,5 +1,5 @@
 import { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
 
 import { initializeApp, provideFirebaseApp } from '@angular/fire/app';
@@ -26,7 +26,12 @@ const USAR_EMULADORES = false;
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(), // <- Cambio aquí
-    provideRouter(routes),
+    // anchorScrolling: los links con [fragment] (ej. el footer, "Niveles" -> /#niveles)
+    // no scrolleaban a nada sin esto — Angular Router no mueve la página a un fragmento
+    // por sí solo, solo actualiza la URL. scrollPositionRestoration además hace que
+    // volver atrás con el navegador recupere el scroll donde estaba, en vez de arrancar
+    // siempre arriba de todo.
+    provideRouter(routes, withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'enabled' })),
     provideFirebaseApp(() => initializeApp(firebaseConfig)),
     provideFirestore(() => {
       const firestore = getFirestore();

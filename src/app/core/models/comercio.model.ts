@@ -28,5 +28,4 @@ export interface Comercio {
   direccion: string;
   contacto: string;
   activo: boolean;
-  orden: number;
 }

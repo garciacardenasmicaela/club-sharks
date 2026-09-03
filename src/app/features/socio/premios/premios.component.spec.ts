@@ -41,7 +41,6 @@ function premioBase(overrides: Partial<Reward> = {}): Reward {
     costoPuntos: 500,
     stock: null,
     activo: true,
-    orden: 1,
     ...overrides,
   };
 }

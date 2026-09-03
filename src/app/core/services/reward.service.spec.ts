@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { addDoc, Firestore, getDocs } from '@angular/fire/firestore';
+import { addDoc, Firestore, getDocs, orderBy } from '@angular/fire/firestore';
 import { Reward } from '../models/reward.model';
 import { RewardService } from './reward.service';
 
@@ -18,6 +18,7 @@ vi.mock('@angular/fire/firestore', () => ({
 
 const getDocsMock = vi.mocked(getDocs);
 const addDocMock = vi.mocked(addDoc);
+const orderByMock = vi.mocked(orderBy);
 
 function premio(id: string, overrides: Partial<Reward> = {}): Reward {
   return {
@@ -27,7 +28,6 @@ function premio(id: string, overrides: Partial<Reward> = {}): Reward {
     costoPuntos: 500,
     stock: null,
     activo: true,
-    orden: 1,
     ...overrides,
   };
 }
@@ -56,6 +56,12 @@ describe('RewardService', () => {
       );
       const resultado = await service.listar();
       expect(resultado.map((p) => p.id)).toEqual(['1', '2']);
+    });
+
+    it('ordena por costo en créditos, no por un número a mano', async () => {
+      getDocsMock.mockResolvedValue(snapshotDe([]));
+      await service.listar();
+      expect(orderByMock).toHaveBeenCalledWith('costoPuntos', 'asc');
     });
 
     it('con soloActivos, saca los inactivos y los que están sin stock', async () => {

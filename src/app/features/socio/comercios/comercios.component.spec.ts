@@ -13,7 +13,6 @@ function comercio(overrides: Partial<Comercio> = {}): Comercio {
     direccion: 'Av. Siempre Viva 123',
     contacto: '381-1234567',
     activo: true,
-    orden: 1,
     ...overrides,
   };
 }

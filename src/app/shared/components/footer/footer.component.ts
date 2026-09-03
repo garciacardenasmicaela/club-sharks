@@ -29,9 +29,9 @@ import { BrandIconComponent } from '../icon/brand-icon.component';
           <div class="footer-nav">
             <div>
               <h3>Explorar</h3>
-              <a routerLink="/" fragment="como-funciona">Cómo funciona</a>
-              <a routerLink="/" fragment="niveles">Niveles</a>
-              <a routerLink="/" fragment="beneficios">Beneficios</a>
+              <a routerLink="/" fragment="como-funciona" (click)="irASeccion('como-funciona', $event)">Cómo funciona</a>
+              <a routerLink="/" fragment="niveles" (click)="irASeccion('niveles', $event)">Niveles</a>
+              <a routerLink="/" fragment="beneficios" (click)="irASeccion('beneficios', $event)">Beneficios</a>
               <a href="https://www.sharkstucuman.com.ar" target="_blank" rel="noopener noreferrer">Tienda online ↗</a>
             </div>
             <div>
@@ -72,4 +72,22 @@ export class FooterComponent {
   };
 
   protected readonly anioActual = new Date().getFullYear();
+
+  /**
+   * El footer vive en todas las páginas, no solo en la landing — routerLink="/" [fragment]
+   * ya alcanza para llegar ahí y scrollear cuando se hace click desde otra pantalla
+   * (withInMemoryScrolling en app.config.ts). Pero si ya se está en "/" (por ejemplo,
+   * scrolleado hasta este mismo footer), Angular Router ignora la navegación por ser a la
+   * misma URL y el fragmento nunca dispara el scroll. Acá se soluciona a mano: si la
+   * sección ya existe en el DOM de esta página, se scrollea directo y se cancela la
+   * navegación del router; si no existe (estamos en otra ruta), se deja que el routerLink
+   * navegue normal a "/" y el anchorScrolling del router hace el resto al llegar.
+   */
+  irASeccion(id: string, evento: Event): void {
+    const destino = document.getElementById(id);
+    if (destino) {
+      evento.preventDefault();
+      destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
 }

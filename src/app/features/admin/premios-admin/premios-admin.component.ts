@@ -57,19 +57,6 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
               <input id="stock" type="number" formControlName="stock" min="0" />
             </div>
 
-            <div class="field">
-              <label for="orden">Orden en el catálogo</label>
-              <input id="orden" type="number" formControlName="orden" min="0" />
-              @if (invalido('orden')) {
-                <span class="error">Ingresá un número de orden.</span>
-              }
-            </div>
-
-            <label class="check">
-              <input type="checkbox" formControlName="activo" />
-              Visible para los socios
-            </label>
-
             <div class="row">
               <button class="btn" type="submit" [disabled]="form.invalid || guardando()">
                 @if (guardando()) {
@@ -150,7 +137,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
         <ul>
           <li>Cargá acá los premios que los socios pueden canjear con sus créditos.</li>
           <li>Dejá "Stock" vacío para que sea ilimitado.</li>
-          <li>Desmarcá "Visible para los socios" para ocultar un premio sin borrarlo.</li>
+          <li>El catálogo se ordena solo, del premio más barato al más caro.</li>
           <li>"Cargar catálogo de ejemplo" sirve para arrancar rápido con premios típicos.</li>
         </ul>
       </div>
@@ -174,8 +161,6 @@ export class PremiosAdminComponent {
     descripcion: [''],
     costoPuntos: [1000, [Validators.required, Validators.min(1)]],
     stock: [null as number | null],
-    orden: [0, Validators.required],
-    activo: [true],
   });
 
   constructor() {
@@ -205,14 +190,12 @@ export class PremiosAdminComponent {
       descripcion: premio.descripcion,
       costoPuntos: premio.costoPuntos,
       stock: premio.stock,
-      orden: premio.orden,
-      activo: premio.activo,
     });
   }
 
   cancelar(): void {
     this.editandoId.set(null);
-    this.form.reset({ costoPuntos: 1000, orden: this.premios().length, activo: true, stock: null });
+    this.form.reset({ costoPuntos: 1000, stock: null });
   }
 
   async guardar(): Promise<void> {
@@ -229,7 +212,9 @@ export class PremiosAdminComponent {
         // El input vacío llega como cadena o null; ambos significan stock ilimitado.
         stock: valores.stock === null || (valores.stock as unknown) === '' ? null : Number(valores.stock),
         costoPuntos: Number(valores.costoPuntos),
-        orden: Number(valores.orden),
+        // Siempre visible: no hay forma de ocultarlo desde acá, ni al crear ni al editar
+        // (si alguno había quedado oculto de antes, esto lo vuelve a mostrar).
+        activo: true,
       };
 
       const id = this.editandoId();

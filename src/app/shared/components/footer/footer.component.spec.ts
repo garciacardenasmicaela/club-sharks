@@ -39,6 +39,41 @@ describe('FooterComponent', () => {
     expect(linkConTexto('Beneficios')?.getAttribute('href')).toBe('/#beneficios');
   });
 
+  describe('irASeccion', () => {
+    // El footer vive en todas las páginas: routerLink+fragment alcanza para llegar a "/" y
+    // scrollear desde otra pantalla (anchorScrolling en app.config.ts), pero si ya se está
+    // en "/" el router ignora la navegación por ser a la misma URL y nunca dispara el
+    // scroll. Bug real: los links del footer no hacían nada estando ya en el inicio.
+    it('si la sección existe en esta página (ya se está en el inicio), scrollea a mano y cancela la navegación', () => {
+      const seccion = document.createElement('div');
+      seccion.id = 'niveles';
+      const scrollIntoViewMock = vi.fn();
+      seccion.scrollIntoView = scrollIntoViewMock;
+      document.body.appendChild(seccion);
+
+      try {
+        const evento = new Event('click', { cancelable: true });
+        const preventDefaultSpy = vi.spyOn(evento, 'preventDefault');
+
+        fixture.componentInstance.irASeccion('niveles', evento);
+
+        expect(preventDefaultSpy).toHaveBeenCalled();
+        expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+      } finally {
+        seccion.remove();
+      }
+    });
+
+    it('si la sección no existe en esta página (se está en otra ruta), deja que el routerLink navegue', () => {
+      const evento = new Event('click', { cancelable: true });
+      const preventDefaultSpy = vi.spyOn(evento, 'preventDefault');
+
+      fixture.componentInstance.irASeccion('seccion-inexistente', evento);
+
+      expect(preventDefaultSpy).not.toHaveBeenCalled();
+    });
+  });
+
   it('el link a la tienda abre en una pestaña nueva', () => {
     const link = linkConTexto('Tienda online');
     expect(link?.getAttribute('href')).toBe('https://www.sharkstucuman.com.ar');

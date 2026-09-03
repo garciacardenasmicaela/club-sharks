@@ -26,8 +26,9 @@ export class RewardService {
     return collection(this.firestore, 'rewards');
   }
 
+  /** Más baratos primero: el orden del catálogo lo da el costo, no un número a mano. */
   async listar(soloActivos = false): Promise<Reward[]> {
-    const snap = await getDocs(query(this.col(), orderBy('orden', 'asc')));
+    const snap = await getDocs(query(this.col(), orderBy('costoPuntos', 'asc')));
     const premios = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Reward, 'id'>) }));
     return soloActivos ? premios.filter((p) => p.activo && (p.stock === null || p.stock > 0)) : premios;
   }

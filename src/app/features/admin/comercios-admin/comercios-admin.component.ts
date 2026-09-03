@@ -69,16 +69,6 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
               <input id="contacto" formControlName="contacto" placeholder="Teléfono, Instagram…" />
             </div>
 
-            <div class="field">
-              <label for="orden">Orden</label>
-              <input id="orden" type="number" formControlName="orden" min="0" />
-            </div>
-
-            <label class="check">
-              <input type="checkbox" formControlName="activo" />
-              Visible para los socios
-            </label>
-
             <div class="row">
               <button class="btn" type="submit" [disabled]="form.invalid || guardando()">
                 @if (guardando()) {
@@ -151,7 +141,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
         <ul>
           <li>Cargá acá los comercios aliados que ven los socios, agrupados por categoría.</li>
           <li>El "Beneficio para socios" es texto libre, por ejemplo "15% OFF" o "2x1 los martes".</li>
-          <li>Desmarcá "Visible para los socios" para ocultarlo sin borrarlo.</li>
+          <li>El catálogo se ordena solo, alfabéticamente.</li>
         </ul>
       </div>
     </section>
@@ -177,8 +167,6 @@ export class ComerciosAdminComponent {
     beneficio: ['', Validators.required],
     direccion: [''],
     contacto: [''],
-    orden: [0, Validators.required],
-    activo: [true],
   });
 
   constructor() {
@@ -214,8 +202,6 @@ export class ComerciosAdminComponent {
       beneficio: comercio.beneficio,
       direccion: comercio.direccion,
       contacto: comercio.contacto,
-      orden: comercio.orden,
-      activo: comercio.activo,
     });
   }
 
@@ -223,8 +209,6 @@ export class ComerciosAdminComponent {
     this.editandoId.set(null);
     this.form.reset({
       categoria: 'gimnasio',
-      orden: this.comercios().length,
-      activo: true,
       descripcion: '',
       direccion: '',
       contacto: '',
@@ -240,7 +224,9 @@ export class ComerciosAdminComponent {
 
     try {
       const valores = this.form.getRawValue();
-      const datos = { ...valores, orden: Number(valores.orden) };
+      // Siempre visible: no hay forma de ocultarlo desde acá, ni al crear ni al editar (si
+      // alguno había quedado oculto de antes, esto lo vuelve a mostrar).
+      const datos = { ...valores, activo: true };
 
       const id = this.editandoId();
       const nombre = datos.nombre;

@@ -6,7 +6,9 @@ import { Reward } from '../models/reward.model';
  * justifica).
  *
  * Son provisorios: el dueño todavía puede ajustarlos, se cargan una sola vez desde el
- * panel y a partir de ahí se editan desde ahí mismo.
+ * panel y a partir de ahí se editan desde ahí mismo. Van de más barato a más caro porque
+ * así se muestran en el catálogo (RewardService.listar ordena por costoPuntos), no porque
+ * el orden acá importe.
  */
 export const PREMIOS_SUGERIDOS: Omit<Reward, 'id'>[] = [
   {
@@ -15,7 +17,6 @@ export const PREMIOS_SUGERIDOS: Omit<Reward, 'id'>[] = [
     costoPuntos: 10_000,
     stock: null,
     activo: true,
-    orden: 0,
   },
   {
     nombre: 'Shaker / Botella deportiva Sharks',
@@ -23,7 +24,6 @@ export const PREMIOS_SUGERIDOS: Omit<Reward, 'id'>[] = [
     costoPuntos: 20_000,
     stock: null,
     activo: true,
-    orden: 1,
   },
   {
     nombre: 'Gorra oficial Sharks',
@@ -31,7 +31,6 @@ export const PREMIOS_SUGERIDOS: Omit<Reward, 'id'>[] = [
     costoPuntos: 40_000,
     stock: null,
     activo: true,
-    orden: 2,
   },
   {
     nombre: 'Remera técnica deportiva',
@@ -39,7 +38,6 @@ export const PREMIOS_SUGERIDOS: Omit<Reward, 'id'>[] = [
     costoPuntos: 80_000,
     stock: null,
     activo: true,
-    orden: 3,
   },
   {
     nombre: 'Mochila deportiva / Bolso Sharks',
@@ -47,7 +45,6 @@ export const PREMIOS_SUGERIDOS: Omit<Reward, 'id'>[] = [
     costoPuntos: 150_000,
     stock: null,
     activo: true,
-    orden: 4,
   },
   {
     nombre: 'Campera rompeviento / Conjunto térmico Sharks',
@@ -55,6 +52,5 @@ export const PREMIOS_SUGERIDOS: Omit<Reward, 'id'>[] = [
     costoPuntos: 250_000,
     stock: null,
     activo: true,
-    orden: 5,
   },
 ];

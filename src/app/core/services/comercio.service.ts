@@ -21,8 +21,9 @@ export class ComercioService {
     return collection(this.firestore, 'comercios');
   }
 
+  /** Orden alfabético: no hay un número a mano que mantener. */
   async listar(soloActivos = false): Promise<Comercio[]> {
-    const snap = await getDocs(query(this.col(), orderBy('orden', 'asc')));
+    const snap = await getDocs(query(this.col(), orderBy('nombre', 'asc')));
     const comercios = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Comercio, 'id'>) }));
     return soloActivos ? comercios.filter((c) => c.activo) : comercios;
   }

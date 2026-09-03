@@ -10,6 +10,4 @@ export interface Reward {
   /** Null significa stock ilimitado. */
   stock: number | null;
   activo: boolean;
-  /** Para ordenar el catálogo en pantalla. */
-  orden: number;
 }

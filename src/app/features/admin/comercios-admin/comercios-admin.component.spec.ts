@@ -14,7 +14,6 @@ function comercio(overrides: Partial<Comercio> = {}): Comercio {
     direccion: 'Calle Falsa 123',
     contacto: '@sharksfit',
     activo: true,
-    orden: 0,
     ...overrides,
   };
 }
@@ -110,7 +109,7 @@ describe('ComerciosAdminComponent', () => {
       expect(component.form.controls.nombre.touched).toBe(true);
     });
 
-    it('con datos válidos, crea el comercio con el orden convertido a número', async () => {
+    it('con datos válidos, crea el comercio siempre visible', async () => {
       component.form.setValue({
         nombre: 'Nutrición Sur',
         categoria: 'nutricion',
@@ -118,8 +117,6 @@ describe('ComerciosAdminComponent', () => {
         beneficio: '10% OFF',
         direccion: 'dir',
         contacto: 'contacto',
-        orden: 3,
-        activo: true,
       });
 
       await component.guardar();
@@ -131,7 +128,6 @@ describe('ComerciosAdminComponent', () => {
         beneficio: '10% OFF',
         direccion: 'dir',
         contacto: 'contacto',
-        orden: 3,
         activo: true,
       });
       // vuelve a modo alta y recarga el catálogo
@@ -150,6 +146,13 @@ describe('ComerciosAdminComponent', () => {
       expect(alerts.pedido()?.mensaje).toBe(`"${comercio().nombre}" fue actualizado.`);
     });
 
+    it('editando un comercio que estaba oculto, lo vuelve a mostrar igual', async () => {
+      component.editar(comercio({ id: 'com-oculto', activo: false }));
+      await component.guardar();
+
+      expect(actualizarMock).toHaveBeenCalledWith('com-oculto', expect.objectContaining({ activo: true }));
+    });
+
     it('si el servicio rechaza, avisa por AlertService y deja de guardar', async () => {
       component.form.setValue({
         nombre: 'X',
@@ -158,8 +161,6 @@ describe('ComerciosAdminComponent', () => {
         beneficio: 'Y',
         direccion: '',
         contacto: '',
-        orden: 0,
-        activo: true,
       });
       crearMock.mockRejectedValue({ code: 'permission-denied' });
 
@@ -188,8 +189,6 @@ describe('ComerciosAdminComponent', () => {
         beneficio: '15% OFF',
         direccion: 'Calle Falsa 123',
         contacto: '@sharksfit',
-        orden: 0,
-        activo: true,
       });
     });
 
@@ -200,7 +199,6 @@ describe('ComerciosAdminComponent', () => {
       expect(component.editandoId()).toBeNull();
       expect(component.form.controls.nombre.value).toBe('');
       expect(component.form.controls.categoria.value).toBe('gimnasio');
-      expect(component.form.controls.activo.value).toBe(true);
     });
   });
 

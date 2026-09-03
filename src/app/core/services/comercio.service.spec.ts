@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { addDoc, deleteDoc, doc, Firestore, getDocs, updateDoc } from '@angular/fire/firestore';
+import { addDoc, deleteDoc, doc, Firestore, getDocs, orderBy, updateDoc } from '@angular/fire/firestore';
 import { Comercio } from '../models/comercio.model';
 import { ComercioService } from './comercio.service';
 
@@ -20,6 +20,7 @@ const addDocMock = vi.mocked(addDoc);
 const updateDocMock = vi.mocked(updateDoc);
 const deleteDocMock = vi.mocked(deleteDoc);
 const docMock = vi.mocked(doc);
+const orderByMock = vi.mocked(orderBy);
 
 function comercio(id: string, overrides: Partial<Comercio> = {}): Comercio {
   return {
@@ -31,7 +32,6 @@ function comercio(id: string, overrides: Partial<Comercio> = {}): Comercio {
     direccion: 'Calle 123',
     contacto: '3815551234',
     activo: true,
-    orden: 1,
     ...overrides,
   };
 }
@@ -60,6 +60,12 @@ describe('ComercioService', () => {
       );
       const resultado = await service.listar();
       expect(resultado.map((c) => c.id)).toEqual(['1', '2']);
+    });
+
+    it('ordena alfabéticamente por nombre, no por un número a mano', async () => {
+      getDocsMock.mockResolvedValue(snapshotDe([]));
+      await service.listar();
+      expect(orderByMock).toHaveBeenCalledWith('nombre', 'asc');
     });
 
     it('con soloActivos, saca los inactivos', async () => {

@@ -12,7 +12,6 @@ function premio(overrides: Partial<Reward> = {}): Reward {
     costoPuntos: 2000,
     stock: 10,
     activo: true,
-    orden: 0,
     ...overrides,
   };
 }
@@ -104,14 +103,12 @@ describe('PremiosAdminComponent', () => {
       expect(crearMock).not.toHaveBeenCalled();
     });
 
-    it('con datos válidos, crea el premio convirtiendo los números', async () => {
+    it('con datos válidos, crea el premio convirtiendo los números y siempre visible', async () => {
       component.form.setValue({
         nombre: 'Remera',
         descripcion: 'desc',
         costoPuntos: 1500,
         stock: 20,
-        orden: 2,
-        activo: true,
       });
 
       await component.guardar();
@@ -121,7 +118,6 @@ describe('PremiosAdminComponent', () => {
         descripcion: 'desc',
         costoPuntos: 1500,
         stock: 20,
-        orden: 2,
         activo: true,
       });
       expect(component.editandoId()).toBeNull();
@@ -136,8 +132,6 @@ describe('PremiosAdminComponent', () => {
         descripcion: '',
         costoPuntos: 1500,
         stock: null,
-        orden: 0,
-        activo: true,
       });
 
       await component.guardar();
@@ -151,8 +145,6 @@ describe('PremiosAdminComponent', () => {
         descripcion: '',
         costoPuntos: 1500,
         stock: '' as unknown as number | null,
-        orden: 0,
-        activo: true,
       });
 
       await component.guardar();
@@ -175,8 +167,6 @@ describe('PremiosAdminComponent', () => {
         descripcion: '',
         costoPuntos: 500,
         stock: null,
-        orden: 0,
-        activo: true,
       });
       crearMock.mockRejectedValue({ code: 'permission-denied' });
 
@@ -185,6 +175,13 @@ describe('PremiosAdminComponent', () => {
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toBe('No tenés permisos para hacer esta operación.');
       expect(component.guardando()).toBe(false);
+    });
+
+    it('editando un premio que estaba oculto, lo vuelve a mostrar igual', async () => {
+      component.editar(premio({ id: 'premio-oculto', activo: false }));
+      await component.guardar();
+
+      expect(actualizarMock).toHaveBeenCalledWith('premio-oculto', expect.objectContaining({ activo: true }));
     });
   });
 
@@ -203,8 +200,6 @@ describe('PremiosAdminComponent', () => {
         descripcion: p.descripcion,
         costoPuntos: p.costoPuntos,
         stock: null,
-        orden: p.orden,
-        activo: true,
       });
     });
 
