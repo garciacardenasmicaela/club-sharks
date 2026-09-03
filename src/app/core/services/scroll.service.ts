@@ -1,0 +1,40 @@
+import { Injectable } from '@angular/core';
+import type Lenis from 'lenis';
+
+/**
+ * Puente hacia el scroll suave (Lenis) que arma HomeComponent para la landing.
+ *
+ * El footer vive en todas las páginas (Angular lo pinta una sola vez, fuera de Home), pero
+ * sus links "Explorar" (#como-funciona, #niveles, #beneficios) solo tienen sentido cuando
+ * ya se está en "/" — ahí es donde HomeComponent tiene su Lenis montado. Sin este puente,
+ * el footer no tenía forma de llegar a esa instancia (es privada del componente) y caía a
+ * un scrollIntoView nativo: funcionaba, pero se sentía como un salto brusco al lado del
+ * resto de la página, que desliza con Lenis. Registrando la instancia acá, el footer usa
+ * exactamente la misma animación que los links del nav.
+ */
+@Injectable({ providedIn: 'root' })
+export class ScrollService {
+  private lenis?: Lenis;
+
+  /** HomeComponent llama esto al montar su Lenis, y de nuevo con `undefined` al destruirse. */
+  registrar(lenis: Lenis | undefined): void {
+    this.lenis = lenis;
+  }
+
+  /**
+   * Scrollea suave hasta el elemento con ese id. Devuelve false sin hacer nada si el
+   * elemento no existe en la página actual (por ejemplo, se llamó desde una ruta que no es
+   * la landing) — quien llama decide qué hacer en ese caso (dejar navegar el routerLink).
+   */
+  scrollToId(id: string, opciones: { offset?: number; duration?: number } = {}): boolean {
+    const destino = document.getElementById(id);
+    if (!destino) return false;
+
+    if (this.lenis) {
+      this.lenis.scrollTo(`#${id}`, { offset: opciones.offset ?? -88, duration: opciones.duration ?? 1.05 });
+    } else {
+      destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    return true;
+  }
+}

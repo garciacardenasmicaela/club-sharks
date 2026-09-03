@@ -3,6 +3,8 @@ const MENSAJES: Record<string, string> = {
   'auth/email-already-in-use': 'Ese correo ya tiene una cuenta en el club.',
   'auth/invalid-email': 'El correo no tiene un formato válido.',
   'auth/weak-password': 'La contraseña es demasiado débil. Usá al menos 6 caracteres.',
+  'auth/password-does-not-meet-requirements':
+    'La contraseña tiene que tener al menos 6 caracteres, con 1 mayúscula y 1 número.',
   'auth/user-not-found': 'No encontramos una cuenta con ese correo.',
   'auth/wrong-password': 'La contraseña no es correcta.',
   'auth/invalid-credential': 'El correo o la contraseña no son correctos.',

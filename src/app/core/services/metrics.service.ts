@@ -3,6 +3,7 @@ import { TIERS } from '../config/club-rules';
 import { Coupon } from '../models/coupon.model';
 import { Transaction } from '../models/transaction.model';
 import { TierId } from '../models/user.model';
+import { aFechaArgentina } from '../utils/fecha-argentina';
 import { CouponService } from './coupon.service';
 import { PointsService } from './points.service';
 import { UserService } from './user.service';
@@ -71,15 +72,15 @@ export class MetricsService {
   /** Últimos 6 meses de facturación, incluyendo los meses sin ventas. */
   private agruparPorMes(compras: Transaction[]): { mes: string; total: number }[] {
     const acumulado = new Map<string, number>();
-    const hoy = new Date();
+    const hoy = aFechaArgentina(new Date());
 
     for (let i = 5; i >= 0; i--) {
-      const fecha = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1);
+      const fecha = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() - i, 1));
       acumulado.set(this.claveMes(fecha), 0);
     }
 
     for (const compra of compras) {
-      const clave = this.claveMes(new Date(compra.fecha));
+      const clave = this.claveMes(aFechaArgentina(new Date(compra.fecha)));
       if (acumulado.has(clave)) {
         acumulado.set(clave, acumulado.get(clave)! + (compra.monto ?? 0));
       }
@@ -88,7 +89,9 @@ export class MetricsService {
     return [...acumulado].map(([mes, total]) => ({ mes, total }));
   }
 
+  /** `fecha` ya viene corrida a hora Argentina (ver `aFechaArgentina`): se lee con los
+   *  getters UTC a propósito, para no volver a aplicar el huso local del navegador encima. */
   private claveMes(fecha: Date): string {
-    return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}`;
+    return `${fecha.getUTCFullYear()}-${String(fecha.getUTCMonth() + 1).padStart(2, '0')}`;
   }
 }

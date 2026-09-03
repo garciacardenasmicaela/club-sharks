@@ -8,12 +8,30 @@ async function esAdmin(uid: string): Promise<boolean> {
 }
 
 /**
- * Borra un socio para siempre: la cuenta de Firebase Auth, la ficha y la reserva de DNI.
- *
- * Los movimientos (`transactions`) y los cupones que haya emitido quedan intactos —son el
- * libro contable del club y no se tocan— pero ya no van a poder asociarse a una ficha
- * viva. Solo lo puede pedir un admin, y nunca sobre sí mismo (para que no se quede el
- * club sin ningún admin por accidente).
+ * Borra todos los documentos de `coleccion` donde `campo == uid`, en lotes de 450 (el
+ * límite de un batch de Firestore es 500 operaciones; se deja margen). Devuelve cuántos
+ * se borraron, solo para el log.
+ */
+async function borrarPorUid(coleccion: string, campo: string, uid: string): Promise<number> {
+  const snap = await db.collection(coleccion).where(campo, '==', uid).get();
+  const docs = snap.docs;
+  for (let i = 0; i < docs.length; i += 450) {
+    const lote = db.batch();
+    for (const doc of docs.slice(i, i + 450)) lote.delete(doc.ref);
+    await lote.commit();
+  }
+  return docs.length;
+}
+
+/**
+ * Borra un socio para siempre: la cuenta de Firebase Auth, la ficha, la reserva de DNI y
+ * todo rastro de que existió — sus movimientos (`transactions`), los cupones que haya
+ * emitido (`coupons`) y sus tickets de soporte (`soporteTickets`). Es un borrado total e
+ * irreversible, a pedido explícito: no queda ningún registro de compras, canjes ni ajustes
+ * asociado a este socio (afecta los totales de Métricas, que se recalculan en vivo sobre
+ * `transactions`/`coupons`; los años ya cerrados en `historialAnual` no se tocan, quedan
+ * fijos como estaban al cierre). Solo lo puede pedir un admin, y nunca sobre sí mismo (para
+ * que no se quede el club sin ningún admin por accidente).
  */
 export const eliminarSocio = onCall<{ uid: string }>(async (request) => {
   const llamadorUid = request.auth?.uid;
@@ -41,10 +59,16 @@ export const eliminarSocio = onCall<{ uid: string }>(async (request) => {
     if (error?.code !== 'auth/user-not-found') throw error;
   });
 
+  const [transacciones, cupones, tickets] = await Promise.all([
+    borrarPorUid('transactions', 'uid', uid),
+    borrarPorUid('coupons', 'uid', uid),
+    borrarPorUid('soporteTickets', 'uid', uid),
+  ]);
+
   const batch = db.batch();
   batch.delete(userRef);
   batch.delete(db.collection('dniIndex').doc(socio.dni));
   await batch.commit();
 
-  return { ok: true };
+  return { ok: true, transacciones, cupones, tickets };
 });

@@ -24,6 +24,15 @@ function passwordsCoinciden(grupo: AbstractControl) {
 }
 
 /**
+ * Al menos 6 caracteres, con 1 mayúscula y 1 número — la misma regla que se configuró como
+ * política de contraseñas del proyecto en Firebase Auth (así que aunque este validador se
+ * saltee, `createUserWithEmailAndPassword` la rechaza igual con
+ * `auth/password-does-not-meet-requirements`). Repetida acá para dar el error al toque, sin
+ * esperar el viaje de ida y vuelta al servidor.
+ */
+const PATRON_PASSWORD = /^(?=.*[A-Z])(?=.*\d).{6,}$/;
+
+/**
  * Chequea contra la Cloud Function si el DNI ya está registrado.
  *
  * Se dispara solo cuando el campo ya pasó sus validaciones sincrónicas (formato), para no
@@ -201,7 +210,12 @@ function emailDisponibleValidator(users: UserService): AsyncValidatorFn {
                     </div>
                     <div class="field">
                       <label for="signup-password">Contraseña</label>
-                      <input id="signup-password" type="password" formControlName="password" autocomplete="new-password" placeholder="Al menos 6 caracteres" />
+                      <input id="signup-password" type="password" formControlName="password" autocomplete="new-password" placeholder="Al menos 6 caracteres" [attr.aria-invalid]="passwordInvalida()" aria-describedby="signup-password-help" />
+                      @if (passwordInvalida()) {
+                        <span id="signup-password-help" class="field-error">Tiene que tener al menos 6 caracteres, con 1 mayúscula y 1 número.</span>
+                      } @else {
+                        <span id="signup-password-help" class="field-help">Al menos 6 caracteres, con 1 mayúscula y 1 número.</span>
+                      }
                     </div>
                     <div class="field">
                       <label for="signup-repetir">Repetir contraseña</label>
@@ -264,7 +278,7 @@ export class AccessDialogComponent {
           asyncValidators: [emailDisponibleValidator(this.users)],
         },
       ],
-      password: ['', [Validators.required, Validators.minLength(6)]],
+      password: ['', [Validators.required, Validators.pattern(PATRON_PASSWORD)]],
       repetirPassword: ['', Validators.required],
     },
     { validators: passwordsCoinciden },
@@ -299,6 +313,10 @@ export class AccessDialogComponent {
 
   emailInvalido(): boolean {
     return this.signupForm.controls.email.invalid && this.signupForm.controls.email.touched;
+  }
+
+  passwordInvalida(): boolean {
+    return this.signupForm.controls.password.invalid && this.signupForm.controls.password.touched;
   }
 
   /** Abre el modal en la pestaña indicada, guardando el foco actual para devolverlo al cerrar. */

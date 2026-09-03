@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { siFacebook, siInstagram, siTiktok, siWhatsapp } from 'simple-icons';
+import { ScrollService } from '../../../core/services/scroll.service';
 import { BrandIconComponent } from '../icon/brand-icon.component';
 
 /**
@@ -64,6 +65,8 @@ import { BrandIconComponent } from '../icon/brand-icon.component';
   `,
 })
 export class FooterComponent {
+  private readonly scrollService = inject(ScrollService);
+
   protected readonly brandIcons = {
     instagram: siInstagram.path,
     tiktok: siTiktok.path,
@@ -78,16 +81,16 @@ export class FooterComponent {
    * ya alcanza para llegar ahí y scrollear cuando se hace click desde otra pantalla
    * (withInMemoryScrolling en app.config.ts). Pero si ya se está en "/" (por ejemplo,
    * scrolleado hasta este mismo footer), Angular Router ignora la navegación por ser a la
-   * misma URL y el fragmento nunca dispara el scroll. Acá se soluciona a mano: si la
-   * sección ya existe en el DOM de esta página, se scrollea directo y se cancela la
-   * navegación del router; si no existe (estamos en otra ruta), se deja que el routerLink
-   * navegue normal a "/" y el anchorScrolling del router hace el resto al llegar.
+   * misma URL y el fragmento nunca dispara el scroll. Acá se soluciona a mano, delegando en
+   * ScrollService: si la sección ya existe en el DOM de esta página, scrollea con el mismo
+   * Lenis que usan los links del nav (no un scrollIntoView nativo aparte, que se sentía
+   * como un salto brusco al lado del resto de la página) y cancela la navegación del
+   * router; si no existe (estamos en otra ruta), se deja que el routerLink navegue normal a
+   * "/" y el anchorScrolling del router hace el resto al llegar.
    */
   irASeccion(id: string, evento: Event): void {
-    const destino = document.getElementById(id);
-    if (destino) {
+    if (this.scrollService.scrollToId(id)) {
       evento.preventDefault();
-      destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
 }

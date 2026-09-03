@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { ScrollService } from '../../../core/services/scroll.service';
 import { FooterComponent } from './footer.component';
 
 describe('FooterComponent', () => {
@@ -71,6 +72,31 @@ describe('FooterComponent', () => {
       fixture.componentInstance.irASeccion('seccion-inexistente', evento);
 
       expect(preventDefaultSpy).not.toHaveBeenCalled();
+    });
+
+    // Bug real reportado: en el inicio, los botones de "Explorar" scrolleaban con un salto
+    // (scrollIntoView nativo) en vez de deslizarse como los del nav (Lenis). Acá se verifica
+    // que, cuando HomeComponent tiene su Lenis registrado en ScrollService, el footer lo usa.
+    it('si hay un Lenis registrado (estamos en la landing con animaciones), scrollea con esa misma instancia, no con scrollIntoView nativo', () => {
+      const seccion = document.createElement('div');
+      seccion.id = 'niveles';
+      const scrollIntoViewMock = vi.fn();
+      seccion.scrollIntoView = scrollIntoViewMock;
+      document.body.appendChild(seccion);
+
+      const scrollToMock = vi.fn();
+      TestBed.inject(ScrollService).registrar({ scrollTo: scrollToMock } as never);
+
+      try {
+        const evento = new Event('click', { cancelable: true });
+        fixture.componentInstance.irASeccion('niveles', evento);
+
+        expect(scrollToMock).toHaveBeenCalledWith('#niveles', { offset: -88, duration: 1.05 });
+        expect(scrollIntoViewMock).not.toHaveBeenCalled();
+      } finally {
+        seccion.remove();
+        TestBed.inject(ScrollService).registrar(undefined);
+      }
     });
   });
 

@@ -70,7 +70,7 @@ describe('MovimientosComponent', () => {
 
   it('se crea correctamente y pide el historial del socio logueado', () => {
     crear();
-    expect(historialMock).toHaveBeenCalledWith('socio-1');
+    expect(historialMock).toHaveBeenCalledWith('socio-1', 200);
   });
 
   it('arranca cargando', () => {
@@ -134,6 +134,64 @@ describe('MovimientosComponent', () => {
     it('un movimiento sin monto (canje) muestra un guion', () => {
       const filas: NodeListOf<HTMLTableRowElement> = fixture.nativeElement.querySelectorAll('tbody tr');
       expect(filas[1].textContent).toContain('—');
+    });
+  });
+
+  describe('filtro por fecha (solo día, sin hora)', () => {
+    beforeEach(async () => {
+      historialMock.mockResolvedValue([
+        movimiento({ id: 't1', fecha: '2026-01-05T12:00:00.000Z' }),
+        movimiento({ id: 't2', fecha: '2026-01-15T12:00:00.000Z' }),
+        movimiento({ id: 't3', fecha: '2026-01-25T12:00:00.000Z' }),
+      ]);
+      crear();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    });
+
+    it('sin filtro, muestra todos los movimientos', () => {
+      expect(component.movimientosFiltrados().length).toBe(3);
+    });
+
+    it('con "desde", deja afuera lo anterior a esa fecha', () => {
+      component.desde.set('2026-01-15');
+      expect(component.movimientosFiltrados().map((m) => m.id)).toEqual(['t2', 't3']);
+    });
+
+    it('con "hasta", deja afuera lo posterior a esa fecha', () => {
+      component.hasta.set('2026-01-15');
+      expect(component.movimientosFiltrados().map((m) => m.id)).toEqual(['t1', 't2']);
+    });
+
+    it('con "desde" y "hasta", el rango es inclusivo en ambas puntas', () => {
+      component.desde.set('2026-01-05');
+      component.hasta.set('2026-01-15');
+      expect(component.movimientosFiltrados().map((m) => m.id)).toEqual(['t1', 't2']);
+    });
+
+    it('compara por día calendario en Argentina, no por instante UTC', async () => {
+      // 2026-01-06T01:00 UTC = 2026-01-05T22:00 ART: filtrando por el 5, tiene que aparecer.
+      historialMock.mockResolvedValue([movimiento({ id: 'nocturno', fecha: '2026-01-06T01:00:00.000Z' })]);
+      crear();
+      await fixture.whenStable();
+      component.desde.set('2026-01-05');
+      component.hasta.set('2026-01-05');
+      expect(component.movimientosFiltrados().map((m) => m.id)).toEqual(['nocturno']);
+    });
+
+    it('si el rango no tiene ningún movimiento, muestra el vacío del filtro', () => {
+      component.desde.set('2026-02-01');
+      fixture.detectChanges();
+      expect(component.movimientosFiltrados().length).toBe(0);
+      expect(fixture.nativeElement.textContent).toContain('No hay movimientos en ese rango de fechas.');
+    });
+
+    it('limpiarFiltro() vacía desde y hasta', () => {
+      component.desde.set('2026-01-15');
+      component.hasta.set('2026-01-20');
+      component.limpiarFiltro();
+      expect(component.desde()).toBe('');
+      expect(component.hasta()).toBe('');
     });
   });
 });

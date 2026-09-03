@@ -4,6 +4,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { AuthService } from '../../core/services/auth.service';
+import { ScrollService } from '../../core/services/scroll.service';
 import { AccessDialogService } from '../auth/access-dialog/access-dialog.service';
 import { FooterComponent } from '../../shared/components/footer/footer.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
@@ -323,6 +324,7 @@ import * as icons from '../../shared/components/icon/lucide-icons';
 export class HomeComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   private readonly accessDialogService = inject(AccessDialogService);
+  private readonly scrollService = inject(ScrollService);
 
   protected readonly icons = icons;
   readonly scrolleado = signal(false);
@@ -362,6 +364,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.contextoAnimaciones?.revert();
     if (this.tickerCallback) gsap.ticker.remove(this.tickerCallback);
     this.lenis?.destroy();
+    this.scrollService.registrar(undefined);
   }
 
   /**
@@ -385,6 +388,10 @@ export class HomeComponent implements OnInit, OnDestroy {
     // en vez de deslizarse. Con el smoothing por defecto, esos saltos se recortan y la
     // animación se ve siempre.
     this.lenis.on('scroll', ScrollTrigger.update);
+    // El footer (montado fuera de este componente, pero visible en esta misma página)
+    // scrollea a #como-funciona/#niveles/#beneficios a través de este mismo Lenis, así se
+    // ve igual que los links del nav en vez de un scrollIntoView nativo más brusco.
+    this.scrollService.registrar(this.lenis);
 
     this.contextoAnimaciones = gsap.context(() => {
       this.animarEntradaHero();
@@ -505,22 +512,12 @@ export class HomeComponent implements OnInit, OnDestroy {
   /**
    * Los links del nav a #como-funciona/#niveles/etc con el salto nativo del navegador se
    * sentían bruscos al lado del resto de la página, que scrollea suave con Lenis — esto los
-   * hace pasar por esa misma animación en vez del salto instantáneo. El offset negativo
-   * replica el scroll-padding-top:var(--sk-header-height) que ya usa el scroll nativo, para
-   * no dejar el título de la sección tapado bajo el header fijo.
-   *
-   * Fallback a scrollIntoView nativo (con behavior:'smooth', soportado en todos los
-   * navegadores modernos) si Lenis todavía no se terminó de montar cuando se hace el
-   * click — más lento en arrancar pero nunca deja un salto brusco.
+   * hace pasar por esa misma animación en vez del salto instantáneo (vía ScrollService, que
+   * también usa el footer para su columna "Explorar" — ver footer.component.ts).
    */
   scrollASeccion(id: string, evento: Event): void {
     evento.preventDefault();
-    const destino = document.getElementById(id);
-    if (this.lenis) {
-      this.lenis.scrollTo(`#${id}`, { offset: -88, duration: 1.05 });
-    } else {
-      destino?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    this.scrollService.scrollToId(id);
   }
 
   @HostListener('window:scroll')

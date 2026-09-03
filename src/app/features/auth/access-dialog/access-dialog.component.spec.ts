@@ -300,8 +300,8 @@ describe('AccessDialogComponent', () => {
         telefono: '3815551234',
         fechaNacimiento: '1990-01-01',
         email: 'ana@test.com',
-        password: 'clave123',
-        repetirPassword: 'clave123',
+        password: 'Clave123',
+        repetirPassword: 'Clave123',
       });
     }
 
@@ -368,6 +368,37 @@ describe('AccessDialogComponent', () => {
       component.signupForm.controls.email.markAsTouched();
       expect(component.dniInvalido()).toBe(true);
       expect(component.emailInvalido()).toBe(true);
+    });
+  });
+
+  describe('contraseña del registro: mínimo 6 caracteres, 1 mayúscula y 1 número', () => {
+    it('false mientras el campo no fue tocado, aunque esté vacío', () => {
+      expect(component.passwordInvalida()).toBe(false);
+    });
+
+    it.each([
+      ['clave123', 'le falta una mayúscula'],
+      ['CLAVEABC', 'le falta un número'],
+      ['Cl1ve', 'tiene menos de 6 caracteres'],
+    ])('rechaza "%s": %s', (valor) => {
+      const password = component.signupForm.controls.password;
+      password.setValue(valor);
+      password.markAsTouched();
+      expect(component.passwordInvalida()).toBe(true);
+    });
+
+    it('acepta una contraseña con exactamente 6 caracteres, 1 mayúscula y 1 número (el mínimo)', () => {
+      const password = component.signupForm.controls.password;
+      password.setValue('Cla1ve');
+      password.markAsTouched();
+      expect(component.passwordInvalida()).toBe(false);
+    });
+
+    it('acepta una contraseña más larga que también cumple la regla', () => {
+      const password = component.signupForm.controls.password;
+      password.setValue('Clave123');
+      password.markAsTouched();
+      expect(component.passwordInvalida()).toBe(false);
     });
   });
 });
