@@ -500,14 +500,15 @@ export class OperacionesComponent implements OnDestroy {
       const ficha = await this.auth.altaEnCaja(datos);
       this.alerts.ok(`${nombreCompleto(ficha)} quedó dado de alta. Le enviamos los correos a ${ficha.email}.`);
       this.altaForm.reset();
-      // Queda seleccionado para cargarle la primera compra en el momento — se limpia
-      // también la búsqueda (valor Y estado touched): si el operador había tocado
-      // "Buscar" antes con el campo vacío, el error "Ingresá un DNI o correo" quedaba
-      // pegado ahí, y aparecía al lado del socio recién cargado como si algo hubiera
-      // salido mal con el alta, cuando en realidad salió bien.
+      // Ya NO lo deja seleccionado en "Cargar compra": el alta no siempre termina en una
+      // compra en el momento (alguien mayor que pidió que le crearan la cuenta, o que se
+      // va a quedar pensando qué comprar y vuelve después) — asumir que sí generaba
+      // justo la confusión contraria a la que arregla esto: el socio aparecía ahí sin
+      // que el operador lo buscara. Se limpia igual la búsqueda (valor Y estado touched):
+      // si el operador había tocado el campo antes sin buscar nada, el error "Ingresá un
+      // DNI o correo" quedaba pegado y parecía que algo había salido mal con el alta.
       this.busquedaForm.reset();
       this.errorBusqueda.set('');
-      this.socio.set(ficha);
     } catch (error) {
       this.alerts.error(
         mensajeDeError(error),
