@@ -1973,6 +1973,13 @@ body.tema-admin .ayuda-admin strong {
   margin-bottom: .55rem;
   text-transform: uppercase;
 }
+/* em, no strong: un término destacado adentro de un bullet (ej. "puntos" vs "créditos")
+   no debería heredar el bloque/mayúsculas del título de arriba. */
+body.tema-admin .ayuda-admin em {
+  color: var(--ink);
+  font-style: normal;
+  font-weight: 700;
+}
 body.tema-admin .ayuda-admin ul {
   display: grid;
   gap: .4rem;
