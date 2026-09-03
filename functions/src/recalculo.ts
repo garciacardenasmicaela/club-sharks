@@ -21,7 +21,7 @@ export const recalcularVigenciaDiaria = onSchedule(
     let actualizados = 0;
     for (const doc of socios.docs) {
       const socio = doc.data() as AppUser;
-      const vigentes = await sumarPuntosVigentes(socio.uid, ahora);
+      const vigentes = await sumarPuntosVigentes(socio.uid, socio.tier, ahora);
       const tier = tierPorPuntos(vigentes);
 
       if (vigentes !== socio.puntosVigentes || tier !== socio.tier) {

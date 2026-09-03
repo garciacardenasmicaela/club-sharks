@@ -1,10 +1,19 @@
 import { db } from './admin.js';
-import { inicioVentanaVigencia, tierPorPuntos } from './config.js';
+import { TIER_INICIAL, TierId, inicioVentanaVigencia, tierPorPuntos } from './config.js';
 import { AppUser, Transaction, TransactionType } from './types.js';
 
-/** Puntos ganados dentro de la ventana de vigencia. Los canjes no la afectan. */
-export async function sumarPuntosVigentes(uid: string, desde: Date = new Date()): Promise<number> {
-  const inicio = inicioVentanaVigencia(desde).toISOString();
+/**
+ * Puntos ganados dentro de la ventana de vigencia. Los canjes no la afectan.
+ *
+ * `tierActual` decide el largo de la ventana (6 meses en Cobre/Silver, 3 en Gold/Elite):
+ * pasalo siempre que lo tengas a mano.
+ */
+export async function sumarPuntosVigentes(
+  uid: string,
+  tierActual: TierId = TIER_INICIAL,
+  desde: Date = new Date(),
+): Promise<number> {
+  const inicio = inicioVentanaVigencia(desde, tierActual).toISOString();
   const snap = await db
     .collection('transactions')
     .where('uid', '==', uid)
@@ -28,7 +37,9 @@ export async function ajustarPuntos(
   operadorUid: string | null,
   tipo: TransactionType = 'ajuste',
 ): Promise<void> {
-  const vigentesPrevios = await sumarPuntosVigentes(uid);
+  const fichaPrevia = await db.collection('users').doc(uid).get();
+  const tierActual = fichaPrevia.exists ? (fichaPrevia.data() as AppUser).tier : TIER_INICIAL;
+  const vigentesPrevios = await sumarPuntosVigentes(uid, tierActual);
 
   await db.runTransaction(async (tx) => {
     const userRef = db.collection('users').doc(uid);

@@ -120,7 +120,7 @@ describe('DashboardViewComponent', () => {
     });
 
     it('elite', () => {
-      crear(socioBase({ tier: 'elite', puntosVigentes: 200_000 }));
+      crear(socioBase({ tier: 'elite', puntosVigentes: 700_000 }));
       expect(component.nivel().nombre).toBe('Elite');
       expect(component.copiaNivel()).toBe('La experiencia Sharks completa, al máximo.');
     });
@@ -130,12 +130,12 @@ describe('DashboardViewComponent', () => {
     it('con margen para subir, calcula los puntos que faltan y el progreso del tramo', () => {
       crear(socioBase({ tier: 'cobre', puntosVigentes: 5000 }));
       expect(component.proximo()?.nombre).toBe('Silver');
-      expect(component.faltan()).toBe(15_000);
-      expect(component.progreso()).toBe(25);
+      expect(component.faltan()).toBe(45_000);
+      expect(component.progreso()).toBe(10);
     });
 
     it('en el tope del club, no hay próximo nivel y el progreso es 100%', () => {
-      crear(socioBase({ tier: 'elite', puntosVigentes: 200_000 }));
+      crear(socioBase({ tier: 'elite', puntosVigentes: 700_000 }));
       expect(component.proximo()).toBeNull();
       expect(component.faltan()).toBe(0);
       expect(component.progreso()).toBe(100);
@@ -144,14 +144,25 @@ describe('DashboardViewComponent', () => {
   });
 
   describe('beneficio fijo', () => {
-    it('con descuento, muestra el porcentaje', () => {
-      crear(socioBase({ tier: 'gold', puntosVigentes: 65_000 }));
-      expect(fixture.nativeElement.textContent).toContain('10% OFF');
+    it('el 5% de descuento se muestra en los cuatro niveles', () => {
+      for (const tier of ['cobre', 'silver', 'gold', 'elite'] as const) {
+        crear(socioBase({ tier }));
+        expect(fixture.nativeElement.textContent).toContain('5% OFF');
+      }
     });
 
-    it('sin descuento (cobre), invita a seguir sumando', () => {
-      crear(socioBase({ tier: 'cobre' }));
-      expect(fixture.nativeElement.textContent).toContain('Seguí sumando.');
+    it('en Cobre/Silver el descuento no muestra tope', () => {
+      crear(socioBase({ tier: 'silver', puntosVigentes: 100_000 }));
+      expect(fixture.nativeElement.textContent).toContain('todas tus compras');
+      expect(fixture.nativeElement.textContent).not.toContain('hasta');
+    });
+
+    it('en Gold/Elite el descuento avisa el tope de $500.000', () => {
+      crear(socioBase({ tier: 'gold', puntosVigentes: 350_000 }));
+      // DecimalPipe sin locale explícito usa el default de Angular (en-US): separador de
+      // miles con coma, no punto — mismo criterio que el resto de la app (ver "15,000
+      // puntos" en los mensajes de compra).
+      expect(fixture.nativeElement.textContent).toContain('hasta 500,000');
     });
   });
 

@@ -2,7 +2,6 @@ import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  MESES_VIGENCIA,
   puntosParaSiguienteTier,
   siguienteTier,
   tierDef,
@@ -101,7 +100,11 @@ import * as icons from '../icon/lucide-icons';
           <span class="card-kicker">Tu beneficio fijo</span>
           @if (nivel().descuento > 0) {
             <h2>{{ nivel().descuento }}% OFF</h2>
-            <p>Descuento fijo en todas tus compras, en todas las sucursales.</p>
+            @if (nivel().descuentoTopeMonto; as tope) {
+              <p>Descuento fijo en compras de hasta {{ tope | number: '1.0-0' }} pesos, en todas las sucursales.</p>
+            } @else {
+              <p>Descuento fijo en todas tus compras, en todas las sucursales.</p>
+            }
           } @else {
             <h2>Seguí sumando.</h2>
             <p>
@@ -115,7 +118,7 @@ import * as icons from '../icon/lucide-icons';
       <article class="activity-card dashboard-card surface-card">
         <div class="card-title-row">
           <div><span class="card-kicker">Actividad y vigencia</span><h2>Tu movimiento</h2></div>
-          <span class="period-chip">Últimos {{ mesesVigencia }} meses</span>
+          <span class="period-chip">Últimos {{ mesesVigencia() }} meses</span>
         </div>
         <dl class="activity-list">
           <div><dt>Puntos del período</dt><dd>{{ socio().puntosVigentes | number: '1.0-0' }}</dd></div>
@@ -124,7 +127,7 @@ import * as icons from '../icon/lucide-icons';
         </dl>
         <p class="card-note">
           <app-icon [node]="icons.info" [size]="15" /> Para mantener tu nivel necesitás al menos
-          una compra cada {{ mesesVigencia }} meses.
+          una compra cada {{ mesesVigencia() }} meses.
         </p>
       </article>
 
@@ -154,9 +157,10 @@ export class DashboardViewComponent {
   readonly socio = input.required<AppUser>();
   /** En la vista previa de admin no tiene sentido navegar a las pantallas reales. */
   readonly mostrarAcciones = input(true);
-  readonly mesesVigencia = MESES_VIGENCIA;
 
   readonly nivel = computed(() => tierDef(this.socio().tier));
+  /** Ventana de permanencia del nivel actual: 6 meses en Cobre/Silver, 3 en Gold/Elite. */
+  readonly mesesVigencia = computed(() => this.nivel().mesesVigencia);
   readonly proximo = computed(() => siguienteTier(this.socio().tier));
   readonly faltan = computed(() => puntosParaSiguienteTier(this.socio().puntosVigentes));
   readonly dniEnmascarado = computed(() => enmascararDni(this.socio().dni));

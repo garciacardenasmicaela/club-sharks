@@ -5,14 +5,26 @@ import { TierId } from '../models/user.model';
  * números acá y no lógica repartida por los servicios.
  */
 
-/** Pesos de compra que equivalen a un bloque de puntos. */
+/** Pesos de compra que equivalen a un bloque de puntos y créditos. */
 export const PESOS_POR_BLOQUE = 1000;
 
-/** Puntos que otorga cada bloque. $1.000 = 100 puntos, o sea el 10% de la compra. */
+/**
+ * Puntos (y créditos) que otorga cada bloque. $1.000 = 100 puntos, o sea el 10% de la
+ * compra. Los dos saldos nacen del mismo número: 1 punto generado = 1 crédito canjeable.
+ * A partir de ahí se separan — ver `puntosVigentes` (nivel) vs `puntosDisponibles`
+ * (créditos) en user.model.ts.
+ */
 export const PUNTOS_POR_BLOQUE = 100;
 
-/** Meses de la ventana que define el nivel y la regla de permanencia. */
-export const MESES_VIGENCIA = 6;
+/** Meses de ventana para mantener el nivel en Cobre y Silver. */
+export const MESES_VIGENCIA_ESTANDAR = 6;
+
+/**
+ * Meses de ventana para Gold y Elite: la exigencia de actividad es más corta que en los
+ * niveles bajos, a pedido del cliente — un mayorista Gold/Elite que deja de comprar 3
+ * meses ya baja de categoría, no espera los 6 meses que sí tienen Cobre/Silver.
+ */
+export const MESES_VIGENCIA_ALTO = 3;
 
 /** Días que dura un cupón de canje antes de vencer. */
 export const DIAS_VIGENCIA_CUPON = 90;
@@ -22,8 +34,12 @@ export interface TierDefinition {
   nombre: string;
   /** Puntos acumulados en la ventana de vigencia que hacen falta para alcanzarlo. */
   puntosRequeridos: number;
-  /** Descuento fijo en todas las compras, en porcentaje. */
+  /** Descuento fijo en compras, en porcentaje. */
   descuento: number;
+  /** Monto de compra hasta el que aplica el descuento; null = sin tope. */
+  descuentoTopeMonto: number | null;
+  /** Meses sin comprar que tolera antes de bajar de categoría (ver MESES_VIGENCIA_*). */
+  mesesVigencia: number;
   beneficios: string[];
 }
 
@@ -33,29 +49,37 @@ export const TIERS: readonly TierDefinition[] = [
     id: 'cobre',
     nombre: 'Cobre',
     puntosRequeridos: 0,
-    descuento: 0,
-    beneficios: ['Acceso a promociones generales', 'Participación en sorteos mensuales'],
+    descuento: 5,
+    descuentoTopeMonto: null,
+    mesesVigencia: MESES_VIGENCIA_ESTANDAR,
+    beneficios: ['Acceso a la comunidad y sorteos mensuales', '5% de descuento fijo en compras'],
   },
   {
     id: 'silver',
     nombre: 'Silver',
-    puntosRequeridos: 20_000,
+    puntosRequeridos: 50_000,
     descuento: 5,
-    beneficios: ['5% OFF fijo en todas tus compras', 'Promociones y sorteos'],
+    descuentoTopeMonto: null,
+    mesesVigencia: MESES_VIGENCIA_ESTANDAR,
+    beneficios: ['5% de descuento fijo en compras'],
   },
   {
     id: 'gold',
     nombre: 'Gold',
-    puntosRequeridos: 60_000,
-    descuento: 10,
-    beneficios: ['10% OFF fijo en todas tus compras', 'Envíos bonificados'],
+    puntosRequeridos: 300_000,
+    descuento: 5,
+    descuentoTopeMonto: 500_000,
+    mesesVigencia: MESES_VIGENCIA_ALTO,
+    beneficios: ['5% de descuento fijo en compras de hasta $500.000'],
   },
   {
     id: 'elite',
     nombre: 'Elite',
-    puntosRequeridos: 150_000,
-    descuento: 15,
-    beneficios: ['15% OFF fijo en todas tus compras', 'Envíos gratis', 'Atención prioritaria'],
+    puntosRequeridos: 600_000,
+    descuento: 5,
+    descuentoTopeMonto: 500_000,
+    mesesVigencia: MESES_VIGENCIA_ALTO,
+    beneficios: ['5% de descuento fijo en compras de hasta $500.000', 'Atención preferencial'],
   },
 ] as const;
 
@@ -92,9 +116,14 @@ export function puntosParaSiguienteTier(puntosVigentes: number): number {
   return siguiente ? Math.max(0, siguiente.puntosRequeridos - puntosVigentes) : 0;
 }
 
-/** Comienzo de la ventana de vigencia contada desde `desde`. */
-export function inicioVentanaVigencia(desde: Date = new Date()): Date {
+/**
+ * Comienzo de la ventana de vigencia contada desde `desde`, según cuántos meses tolera
+ * `tierActual` sin comprar (6 en Cobre/Silver, 3 en Gold/Elite). El nivel que importa acá
+ * es el ACTUAL del socio, antes de la compra o el recálculo que se esté por aplicar — si
+ * ya es Gold, se lo mide con la vara de Gold (3 meses), no con la de su nivel anterior.
+ */
+export function inicioVentanaVigencia(desde: Date = new Date(), tierActual: TierId = TIER_INICIAL): Date {
   const inicio = new Date(desde);
-  inicio.setMonth(inicio.getMonth() - MESES_VIGENCIA);
+  inicio.setMonth(inicio.getMonth() - tierDef(tierActual).mesesVigencia);
   return inicio;
 }

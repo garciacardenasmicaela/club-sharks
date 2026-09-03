@@ -30,16 +30,16 @@ describe('tierPorPuntos', () => {
   });
 
   it('sube de nivel justo al llegar al umbral, no antes', () => {
-    expect(tierPorPuntos(19_999)).toBe('cobre');
-    expect(tierPorPuntos(20_000)).toBe('silver');
-    expect(tierPorPuntos(59_999)).toBe('silver');
-    expect(tierPorPuntos(60_000)).toBe('gold');
-    expect(tierPorPuntos(149_999)).toBe('gold');
-    expect(tierPorPuntos(150_000)).toBe('elite');
+    expect(tierPorPuntos(49_999)).toBe('cobre');
+    expect(tierPorPuntos(50_000)).toBe('silver');
+    expect(tierPorPuntos(299_999)).toBe('silver');
+    expect(tierPorPuntos(300_000)).toBe('gold');
+    expect(tierPorPuntos(599_999)).toBe('gold');
+    expect(tierPorPuntos(600_000)).toBe('elite');
   });
 
   it('se queda en elite aunque haya muchos más puntos', () => {
-    expect(tierPorPuntos(1_000_000)).toBe('elite');
+    expect(tierPorPuntos(5_000_000)).toBe('elite');
   });
 });
 
@@ -55,26 +55,56 @@ describe('siguienteTier / puntosParaSiguienteTier', () => {
   });
 
   it('calcula cuánto falta para el próximo nivel', () => {
-    expect(puntosParaSiguienteTier(15_000)).toBe(5_000);
-    expect(puntosParaSiguienteTier(20_000)).toBe(40_000);
+    expect(puntosParaSiguienteTier(45_000)).toBe(5_000);
+    expect(puntosParaSiguienteTier(50_000)).toBe(250_000);
   });
 
   it('no falta nada en el nivel más alto', () => {
-    expect(puntosParaSiguienteTier(200_000)).toBe(0);
+    expect(puntosParaSiguienteTier(700_000)).toBe(0);
   });
 });
 
 describe('tierDef', () => {
   it('devuelve la definición correcta para cada nivel', () => {
-    expect(tierDef('gold').descuento).toBe(10);
-    expect(tierDef('elite').descuento).toBe(15);
-    expect(tierDef('cobre').descuento).toBe(0);
+    expect(tierDef('cobre').puntosRequeridos).toBe(0);
+    expect(tierDef('silver').puntosRequeridos).toBe(50_000);
+    expect(tierDef('gold').puntosRequeridos).toBe(300_000);
+    expect(tierDef('elite').puntosRequeridos).toBe(600_000);
+  });
+
+  it('el 5% de descuento es fijo en los cuatro niveles', () => {
+    expect(tierDef('cobre').descuento).toBe(5);
+    expect(tierDef('silver').descuento).toBe(5);
+    expect(tierDef('gold').descuento).toBe(5);
+    expect(tierDef('elite').descuento).toBe(5);
+  });
+
+  it('el descuento no tiene tope en Cobre/Silver, y sí en Gold/Elite', () => {
+    expect(tierDef('cobre').descuentoTopeMonto).toBeNull();
+    expect(tierDef('silver').descuentoTopeMonto).toBeNull();
+    expect(tierDef('gold').descuentoTopeMonto).toBe(500_000);
+    expect(tierDef('elite').descuentoTopeMonto).toBe(500_000);
+  });
+
+  it('la ventana de permanencia es de 6 meses en Cobre/Silver y de 3 en Gold/Elite', () => {
+    expect(tierDef('cobre').mesesVigencia).toBe(6);
+    expect(tierDef('silver').mesesVigencia).toBe(6);
+    expect(tierDef('gold').mesesVigencia).toBe(3);
+    expect(tierDef('elite').mesesVigencia).toBe(3);
   });
 });
 
 describe('inicioVentanaVigencia', () => {
-  it('retrocede 6 meses desde la fecha dada', () => {
-    const inicio = inicioVentanaVigencia(new Date('2026-08-22T00:00:00.000Z'));
-    expect(inicio.toISOString().slice(0, 10)).toBe('2026-02-22');
+  it('retrocede 6 meses para un socio Cobre o Silver (o sin especificar nivel)', () => {
+    const fecha = new Date('2026-08-22T00:00:00.000Z');
+    expect(inicioVentanaVigencia(fecha).toISOString().slice(0, 10)).toBe('2026-02-22');
+    expect(inicioVentanaVigencia(fecha, 'cobre').toISOString().slice(0, 10)).toBe('2026-02-22');
+    expect(inicioVentanaVigencia(fecha, 'silver').toISOString().slice(0, 10)).toBe('2026-02-22');
+  });
+
+  it('retrocede solo 3 meses para un socio Gold o Elite', () => {
+    const fecha = new Date('2026-08-22T00:00:00.000Z');
+    expect(inicioVentanaVigencia(fecha, 'gold').toISOString().slice(0, 10)).toBe('2026-05-22');
+    expect(inicioVentanaVigencia(fecha, 'elite').toISOString().slice(0, 10)).toBe('2026-05-22');
   });
 });

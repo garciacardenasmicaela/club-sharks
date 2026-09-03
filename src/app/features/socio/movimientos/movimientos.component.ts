@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { MESES_VIGENCIA } from '../../../core/config/club-rules';
+import { tierDef } from '../../../core/config/club-rules';
 import { Transaction } from '../../../core/models/transaction.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { PointsService } from '../../../core/services/points.service';
@@ -25,7 +25,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
     }
 
     <div class="movement-stats">
-      <article><span>Puntos vigentes</span><strong>{{ vigentes() | number: '1.0-0' }}</strong><small>Últimos {{ mesesVigencia }} meses</small></article>
+      <article><span>Puntos vigentes</span><strong>{{ vigentes() | number: '1.0-0' }}</strong><small>Últimos {{ mesesVigencia() }} meses</small></article>
       <article><span>Puntos utilizados</span><strong>{{ utilizados() | number: '1.0-0' }}</strong><small>Canjes realizados</small></article>
       <article><span>Balance disponible</span><strong>{{ disponibles() | number: '1.0-0' }}</strong><small>Para nuevos premios</small></article>
     </div>
@@ -79,13 +79,14 @@ export class MovimientosComponent {
   private readonly auth = inject(AuthService);
   private readonly points = inject(PointsService);
   protected readonly icons = icons;
-  readonly mesesVigencia = MESES_VIGENCIA;
 
   readonly movimientos = signal<Transaction[]>([]);
   readonly cargando = signal(true);
   readonly error = signal('');
 
   readonly vigentes = computed(() => this.auth.appUser()?.puntosVigentes ?? 0);
+  /** Ventana de permanencia del nivel actual: 6 meses en Cobre/Silver, 3 en Gold/Elite. */
+  readonly mesesVigencia = computed(() => tierDef(this.auth.appUser()?.tier ?? 'cobre').mesesVigencia);
   readonly disponibles = computed(() => this.auth.appUser()?.puntosDisponibles ?? 0);
   readonly utilizados = computed(() =>
     Math.abs(

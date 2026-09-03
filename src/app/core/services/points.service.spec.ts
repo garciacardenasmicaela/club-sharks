@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Firestore, addDoc, getDocs, runTransaction } from '@angular/fire/firestore';
+import { Firestore, addDoc, getDoc, getDocs, runTransaction, where } from '@angular/fire/firestore';
 import { AppUser } from '../models/user.model';
 import { PointsService } from './points.service';
 
@@ -12,6 +12,7 @@ vi.mock('@angular/fire/firestore', () => ({
   collection: vi.fn((_db, path) => ({ path })),
   doc: vi.fn((_db, ...segments) => ({ path: segments.join('/') })),
   addDoc: vi.fn(),
+  getDoc: vi.fn(),
   getDocs: vi.fn(),
   limit: vi.fn(),
   orderBy: vi.fn(),
@@ -20,9 +21,11 @@ vi.mock('@angular/fire/firestore', () => ({
   where: vi.fn(),
 }));
 
+const getDocMock = vi.mocked(getDoc);
 const getDocsMock = vi.mocked(getDocs);
 const runTransactionMock = vi.mocked(runTransaction);
 const addDocMock = vi.mocked(addDoc);
+const whereMock = vi.mocked(where);
 
 /** Snapshot de consulta con documentos vacíos: nadie acumuló puntos en la ventana de vigencia. */
 function snapshotVacio() {
@@ -58,6 +61,10 @@ describe('PointsService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getDocsMock.mockResolvedValue(snapshotVacio());
+    // tierActual() lee la ficha antes de sumar la ventana de vigencia, para saber si le
+    // toca la ventana de 6 meses (Cobre/Silver) o de 3 (Gold/Elite) — default cobre acá,
+    // cada test lo pisa si necesita otro nivel.
+    getDocMock.mockResolvedValue({ exists: () => true, data: () => fichaBase() } as never);
     addDocMock.mockResolvedValue({ id: 'tx-1' } as Awaited<ReturnType<typeof addDoc>>);
     TestBed.configureTestingModule({
       providers: [PointsService, { provide: Firestore, useValue: {} }],
@@ -85,12 +92,13 @@ describe('PointsService', () => {
   });
 
   describe('ajustar', () => {
-    it('sube de nivel cuando el ajuste cruza el umbral de Silver (20.000)', async () => {
-      const socio = fichaBase({ puntosDisponibles: 100, puntosVigentes: 18_000, puntosHistoricos: 18_000 });
+    it('sube de nivel cuando el ajuste cruza el umbral de Silver (50.000)', async () => {
+      const socio = fichaBase({ puntosDisponibles: 100, puntosVigentes: 46_000, puntosHistoricos: 46_000 });
+      getDocMock.mockResolvedValue({ exists: () => true, data: () => socio } as never);
       // sumarPuntosVigentes recalcula sumando las transacciones de la ventana de vigencia,
       // no lee el campo puntosVigentes de la ficha — simulamos esas transacciones acá.
       getDocsMock.mockResolvedValue({
-        docs: [{ data: () => ({ puntos: 18_000 }) }],
+        docs: [{ data: () => ({ puntos: 46_000 }) }],
       } as unknown as Awaited<ReturnType<typeof getDocs>>);
       let actualizacion: Record<string, unknown> | undefined;
 
@@ -108,13 +116,34 @@ describe('PointsService', () => {
 
       expect(actualizacion).toMatchObject({
         puntosDisponibles: 5_100,
-        puntosVigentes: 23_000,
+        puntosVigentes: 51_000,
         tier: 'silver',
       });
       expect(addDocMock).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ tipo: 'ajuste', puntos: 5_000, uid: 'socio-1' }),
       );
+    });
+
+    it('a un socio Gold le mide la ventana de vigencia en 3 meses, no en 6', async () => {
+      const socio = fichaBase({ tier: 'gold', puntosDisponibles: 100, puntosVigentes: 300_000 });
+      getDocMock.mockResolvedValue({ exists: () => true, data: () => socio } as never);
+      runTransactionMock.mockImplementation(async (_db, callback) => {
+        const tx = { get: vi.fn().mockResolvedValue({ exists: () => true, data: () => socio }), update: vi.fn() };
+        return callback(tx as never);
+      });
+
+      await service.ajustar('socio-1', 1_000, 'Ajuste manual', 'op-1');
+
+      const filtroFecha = whereMock.mock.calls.find((call) => call[0] === 'fecha');
+      const inicioUsado = new Date(filtroFecha![2] as string);
+      const haceTresMeses = new Date();
+      haceTresMeses.setMonth(haceTresMeses.getMonth() - 3);
+
+      // No exigimos el día exacto (el test puede correr en cualquier momento del mes),
+      // alcanza con que esté cerca de "hace 3 meses" y lejos de "hace 6".
+      const diffDias = Math.abs(inicioUsado.getTime() - haceTresMeses.getTime()) / 86_400_000;
+      expect(diffDias).toBeLessThan(2);
     });
 
     it('no deja que un ajuste negativo deje el saldo disponible por debajo de cero', async () => {

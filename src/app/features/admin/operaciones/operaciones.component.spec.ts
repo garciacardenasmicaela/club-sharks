@@ -145,7 +145,17 @@ describe('OperacionesComponent', () => {
     it('tierNombre y descuento usan la definición de club-rules', () => {
       const socio = socioBase({ tier: 'gold' });
       expect(component.tierNombre(socio)).toBe('Gold');
-      expect(component.descuento(socio)).toBe(10);
+      expect(component.descuento(socio)).toBe(5);
+    });
+
+    it('descuentoTexto no muestra tope en Cobre/Silver', () => {
+      expect(component.descuentoTexto(socioBase({ tier: 'cobre' }))).toBe('5% de descuento');
+      expect(component.descuentoTexto(socioBase({ tier: 'silver' }))).toBe('5% de descuento');
+    });
+
+    it('descuentoTexto avisa el tope de $500.000 en Gold/Elite', () => {
+      expect(component.descuentoTexto(socioBase({ tier: 'gold' }))).toBe('5% de descuento (hasta $500.000)');
+      expect(component.descuentoTexto(socioBase({ tier: 'elite' }))).toBe('5% de descuento (hasta $500.000)');
     });
 
     it('nombreDeTier devuelve el nombre legible del nivel', () => {

@@ -4,6 +4,7 @@ import {
   addDoc,
   collection,
   doc,
+  getDoc,
   getDocs,
   limit,
   orderBy,
@@ -12,6 +13,7 @@ import {
   where,
 } from '@angular/fire/firestore';
 import {
+  TIER_INICIAL,
   inicioVentanaVigencia,
   puntosPorCompra,
   tierPorPuntos,
@@ -40,7 +42,9 @@ export class PointsService {
    * nivel.
    *
    * La suma de la ventana de vigencia se calcula antes de abrir la transacción porque
-   * Firestore no permite consultas dentro de una.
+   * Firestore no permite consultas dentro de una — por eso también se lee el tier actual
+   * del socio antes de abrir la transacción, para saber si le toca ventana de 6 meses
+   * (Cobre/Silver) o de 3 (Gold/Elite).
    */
   async registrarCompra(uid: string, monto: number, operadorUid: string): Promise<ResultadoCompra> {
     if (!Number.isFinite(monto) || monto <= 0) {
@@ -48,7 +52,8 @@ export class PointsService {
     }
 
     const puntos = puntosPorCompra(monto);
-    const vigentesPrevios = await this.sumarPuntosVigentes(uid);
+    const tierActual = await this.tierActual(uid);
+    const vigentesPrevios = await this.sumarPuntosVigentes(uid, tierActual);
     const ahora = new Date().toISOString();
 
     const movimiento: Omit<Transaction, 'id'> = {
@@ -103,7 +108,8 @@ export class PointsService {
       throw new Error('El ajuste debe ser un número entero distinto de cero.');
     }
 
-    const vigentesPrevios = await this.sumarPuntosVigentes(uid);
+    const tierActual = await this.tierActual(uid);
+    const vigentesPrevios = await this.sumarPuntosVigentes(uid, tierActual);
 
     await runTransaction(this.firestore, async (tx) => {
       const userRef = doc(this.firestore, 'users', uid);
@@ -139,11 +145,13 @@ export class PointsService {
   /**
    * Recalcula la ventana de vigencia y reacomoda el nivel.
    *
-   * Es lo que aplica la regla de los 6 meses: si el socio no compró en ese lapso, los
-   * puntos viejos salen de la cuenta y baja de categoría. El saldo canjeable no se toca.
+   * Es lo que aplica la regla de permanencia (6 meses en Cobre/Silver, 3 en Gold/Elite):
+   * si el socio no compró en ese lapso, los puntos viejos salen de la cuenta y baja de
+   * categoría. El saldo canjeable (créditos) no se toca.
    */
   async recalcularVigencia(uid: string): Promise<TierId> {
-    const vigentes = await this.sumarPuntosVigentes(uid);
+    const tierActual = await this.tierActual(uid);
+    const vigentes = await this.sumarPuntosVigentes(uid, tierActual);
     const tier = tierPorPuntos(vigentes);
 
     await runTransaction(this.firestore, async (tx) => {
@@ -156,9 +164,21 @@ export class PointsService {
     return tier;
   }
 
-  /** Puntos ganados dentro de la ventana de vigencia. Los canjes no la afectan. */
-  async sumarPuntosVigentes(uid: string, desde: Date = new Date()): Promise<number> {
-    const inicio = inicioVentanaVigencia(desde).toISOString();
+  /** Tier actual del socio, para saber qué ventana de vigencia le corresponde. */
+  private async tierActual(uid: string): Promise<TierId> {
+    const snap = await getDoc(doc(this.firestore, 'users', uid));
+    return snap.exists() ? (snap.data() as AppUser).tier : TIER_INICIAL;
+  }
+
+  /**
+   * Puntos ganados dentro de la ventana de vigencia. Los canjes no la afectan.
+   *
+   * `tierActual` decide el largo de la ventana (ver inicioVentanaVigencia): pasalo siempre
+   * que lo tengas a mano, así un socio Gold se mide con sus 3 meses y no con los 6 de
+   * Cobre/Silver.
+   */
+  async sumarPuntosVigentes(uid: string, tierActual: TierId = TIER_INICIAL, desde: Date = new Date()): Promise<number> {
+    const inicio = inicioVentanaVigencia(desde, tierActual).toISOString();
     const snap = await getDocs(
       query(this.transaccionesCol(), where('uid', '==', uid), where('fecha', '>=', inicio)),
     );

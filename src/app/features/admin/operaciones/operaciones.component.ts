@@ -82,7 +82,7 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
               </div>
               <p class="muted saldo">
                 {{ s.puntosDisponibles | number: '1.0-0' }} puntos disponibles ·
-                {{ descuento(s) }}% de descuento
+                {{ descuentoTexto(s) }}
                 @if (!s.emailVerificado) {
                   · <span class="sin-verificar">sin verificar</span>
                 }
@@ -232,7 +232,8 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
           <li>Buscá al socio por DNI o correo, o escaneá su carnet.</li>
           <li>Cada $1.000 de compra otorga 100 puntos y 100 créditos — nacen juntos, del mismo número.</li>
           <li><em>Créditos</em>: es el saldo canjeable. Se descuentan solo al canjear un premio; mientras no se usan, no vencen.</li>
-          <li><em>Puntos</em>: es el progreso de nivel. Se mantienen mientras el socio compre al menos una vez cada 6 meses; el sistema revisa esto todos los días y, si se cumplen los 6 meses sin compras, baja el nivel solo.</li>
+          <li><em>Puntos</em>: es el progreso de nivel, sumado en la ventana vigente. Niveles: Cobre 0-49.999 · Silver 50.000-299.999 · Gold 300.000-599.999 · Elite 600.000+.</li>
+          <li>Para mantener el nivel hay que comprar al menos una vez cada 6 meses en Cobre/Silver, o cada 3 en Gold/Elite (la exigencia sube con el nivel). El sistema lo revisa solo todos los días y baja de categoría al vencerse el plazo.</li>
           <li>Para entregar un premio canjeado, pedile el código y validalo en "Validar cupón".</li>
           <li>"Alta de socio en caja" crea la cuenta en el momento; el socio recibe un correo para verificarse y elegir su contraseña.</li>
         </ul>
@@ -315,6 +316,14 @@ export class OperacionesComponent implements OnDestroy {
 
   descuento(socio: AppUser): number {
     return tierDef(socio.tier).descuento;
+  }
+
+  /** Texto para la caja: el % de descuento, y el tope si el nivel lo tiene (Gold/Elite). */
+  descuentoTexto(socio: AppUser): string {
+    const pct = this.descuento(socio);
+    if (pct === 0) return 'sin descuento fijo';
+    const tope = tierDef(socio.tier).descuentoTopeMonto;
+    return tope ? `${pct}% de descuento (hasta $${tope.toLocaleString('es-AR')})` : `${pct}% de descuento`;
   }
 
   detalleCupon(cupon: Coupon): string {

@@ -65,8 +65,8 @@ describe('DashboardAdminComponent', () => {
   it('para un nivel con siguiente, los puntos de ejemplo quedan a mitad de camino hacia él', () => {
     component.tierElegido.set('cobre');
     fixture.detectChanges();
-    // cobre: 0 requeridos, silver: 20.000 requeridos -> mitad de camino = 10.000
-    expect(component.socioEjemplo().puntosVigentes).toBe(10_000);
+    // cobre: 0 requeridos, silver: 50.000 requeridos -> mitad de camino = 25.000
+    expect(component.socioEjemplo().puntosVigentes).toBe(25_000);
   });
 
   it('para el nivel tope (sin siguiente), suma un extra fijo por encima de lo requerido', () => {
