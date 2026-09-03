@@ -34,7 +34,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
       <div class="grid columnas">
         <article class="card">
           <h2>Lema del club</h2>
-          <p class="muted">
+          <p class="muted descripcion-card">
             Se muestra en el panel de todos los socios. Si lo dejás vacío, aparece el mensaje
             predeterminado.
           </p>
@@ -55,7 +55,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
 
         <article class="card">
           <h2>Cumpleaños</h2>
-          <p class="muted">
+          <p class="muted descripcion-card">
             Los puntos de regalo se acreditan solos todos los días. Ajustá acá cuántos son, o
             forzá la corrida de hoy si hace falta.
           </p>

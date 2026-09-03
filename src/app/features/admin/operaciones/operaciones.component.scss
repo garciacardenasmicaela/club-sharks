@@ -20,6 +20,12 @@
   grid-column: 1 / -1;
 }
 
+// El reset global saca el margin de los <p> — sin esto, el texto de ayuda quedaba pegado
+// al campo de abajo, casi ilegible como bloques separados.
+.descripcion-card {
+  margin-bottom: 0.85rem;
+}
+
 .row.junto {
   align-items: stretch;
   flex-wrap: nowrap;

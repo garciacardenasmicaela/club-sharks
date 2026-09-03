@@ -115,7 +115,7 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
 
         <article class="card">
           <h2>Validar cupón</h2>
-          <p class="muted">Ingresá el código que muestra el socio para autorizar la entrega.</p>
+          <p class="muted descripcion-card">Ingresá el código que muestra el socio para autorizar la entrega.</p>
 
           <form [formGroup]="cuponForm" (ngSubmit)="validarCupon()">
             <div class="field">
@@ -138,7 +138,7 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
 
         <article class="card alta">
           <h2>Alta de socio en caja</h2>
-          <p class="muted">
+          <p class="muted descripcion-card">
             El socio recibe un correo para verificar su cuenta y otro para elegir su contraseña.
           </p>
 

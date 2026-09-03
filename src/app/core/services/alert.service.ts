@@ -25,15 +25,42 @@ export class AlertService {
   private readonly _pedido = signal<PedidoAlerta | null>(null);
   readonly pedido = this._pedido.asReadonly();
 
+  /** Si hay un avisar() pendiente, se resuelve al reemplazarlo o cerrarlo — así nunca
+   *  queda una promesa colgada esperando un cierre que ya no va a llegar. */
+  private resolverPendiente: (() => void) | null = null;
+
   ok(mensaje: string, sugerencia?: string): void {
+    this.limpiarResolver();
     this._pedido.set({ tipo: 'ok', mensaje, sugerencia });
   }
 
   error(mensaje: string, sugerencia?: string): void {
+    this.limpiarResolver();
     this._pedido.set({ tipo: 'error', mensaje, sugerencia });
+  }
+
+  /**
+   * Aviso informativo que hay que leer y cerrar antes de seguir — para aclarar algo previo
+   * a una acción (ej. "esto modifica el total de puntos, no carga una compra") sin recurrir
+   * a un window.alert() nativo que rompe con el resto de la UI. Se resuelve al cerrarse, sea
+   * con el botón OK, clickeando afuera o con Escape.
+   */
+  avisar(mensaje: string, sugerencia?: string): Promise<void> {
+    this.limpiarResolver();
+    return new Promise((resolve) => {
+      this.resolverPendiente = resolve;
+      this._pedido.set({ tipo: 'ok', mensaje, sugerencia });
+    });
   }
 
   cerrar(): void {
     this._pedido.set(null);
+    this.limpiarResolver();
+  }
+
+  private limpiarResolver(): void {
+    const resolver = this.resolverPendiente;
+    this.resolverPendiente = null;
+    resolver?.();
   }
 }

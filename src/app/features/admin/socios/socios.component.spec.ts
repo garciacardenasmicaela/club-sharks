@@ -173,15 +173,31 @@ describe('SociosComponent', () => {
       await fixture.whenStable();
     });
 
+    /** ajustar() primero muestra (y espera a que se cierre) una aclaración de que esto
+     *  modifica el TOTAL de puntos, no carga una compra — acá simulamos que el operador ya
+     *  la leyó y la cerró, para poder probar el resto del flujo. */
+    function ajustarConfirmado(s: AppUser = socio()): Promise<void> {
+      const promesa = component.ajustar(s);
+      alerts.cerrar();
+      return promesa;
+    }
+
+    it('antes de pedir el monto, aclara que se modifica el total de puntos y no se carga una compra', () => {
+      component.ajustar(socio());
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toContain('total de puntos');
+      expect(alerts.pedido()?.mensaje).toContain('no a cargar una compra');
+    });
+
     it('si se cancela el prompt de puntos, no llama al servicio', async () => {
       promptSpy.mockReturnValueOnce(null);
-      await component.ajustar(socio());
+      await ajustarConfirmado();
       expect(ajustarMock).not.toHaveBeenCalled();
     });
 
     it('con un valor no entero o en cero, avisa por AlertService y no llama al servicio', async () => {
       promptSpy.mockReturnValueOnce('0');
-      await component.ajustar(socio());
+      await ajustarConfirmado();
 
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toBe('El ajuste tiene que ser un número entero distinto de cero.');
@@ -190,7 +206,7 @@ describe('SociosComponent', () => {
 
     it('sin motivo, avisa por AlertService y no llama al servicio', async () => {
       promptSpy.mockReturnValueOnce('50').mockReturnValueOnce('   ');
-      await component.ajustar(socio());
+      await ajustarConfirmado();
 
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toBe('El ajuste necesita un motivo.');
@@ -199,7 +215,7 @@ describe('SociosComponent', () => {
 
     it('con datos válidos, ajusta los puntos a nombre del operador logueado', async () => {
       promptSpy.mockReturnValueOnce('-50').mockReturnValueOnce('Corrección de carga');
-      await component.ajustar(socio());
+      await ajustarConfirmado();
 
       expect(ajustarMock).toHaveBeenCalledWith('socio-1', -50, 'Corrección de carga', 'admin-1');
       expect(alerts.pedido()?.tipo).toBe('ok');
@@ -210,7 +226,7 @@ describe('SociosComponent', () => {
       promptSpy.mockReturnValueOnce('50').mockReturnValueOnce('motivo');
       ajustarMock.mockRejectedValue({ code: 'unavailable' });
 
-      await component.ajustar(socio());
+      await ajustarConfirmado();
 
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');

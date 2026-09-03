@@ -16,6 +16,13 @@
   grid-column: 1 / -1;
 }
 
+// El reset global saca el margin de los <p> — sin esto, el texto de ayuda quedaba pegado
+// al campo de abajo, casi ilegible como bloques separados (ver el mismo arreglo en
+// operaciones.component.scss).
+.descripcion-card {
+  margin-bottom: 0.85rem;
+}
+
 .destinos {
   border: 1px solid var(--line);
   border-radius: 0.6rem;

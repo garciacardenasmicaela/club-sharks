@@ -273,6 +273,14 @@ export class SociosComponent {
   }
 
   async ajustar(socio: AppUser): Promise<void> {
+    // Aclaración previa con el AlertComponent, no un window.alert(): en Operaciones se
+    // "carga una compra", acá se pisa directamente el TOTAL de puntos del socio — son
+    // acciones distintas y fáciles de confundir si no se lo decimos antes de pedir el monto.
+    await this.alerts.avisar(
+      `Vas a modificar el total de puntos de ${nombreCompleto(socio)}, no a cargar una compra nueva.`,
+      'Usá esto solo para corregir un error puntual.',
+    );
+
     const ingresado = prompt(
       `Ajuste de puntos para ${nombreCompleto(socio)}.\nUsá un número negativo para descontar.`,
       '0',

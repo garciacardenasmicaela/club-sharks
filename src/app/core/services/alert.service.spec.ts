@@ -47,4 +47,26 @@ describe('AlertService', () => {
     servicio.error('Segundo.');
     expect(servicio.pedido()?.mensaje).toBe('Segundo.');
   });
+
+  describe('avisar', () => {
+    it('deja un pedido de tipo ok y se resuelve cuando se cierra', async () => {
+      const promesa = servicio.avisar('Ojo con esto.');
+      expect(servicio.pedido()).toEqual({ tipo: 'ok', mensaje: 'Ojo con esto.' });
+
+      let resuelto = false;
+      promesa.then(() => (resuelto = true));
+      expect(resuelto).toBe(false);
+
+      servicio.cerrar();
+      await promesa;
+      expect(resuelto).toBe(true);
+    });
+
+    it('si se reemplaza por otro pedido antes de cerrarse, igual se resuelve', async () => {
+      const promesa = servicio.avisar('Primero.');
+      servicio.ok('Segundo.');
+      await promesa;
+      expect(servicio.pedido()?.mensaje).toBe('Segundo.');
+    });
+  });
 });
