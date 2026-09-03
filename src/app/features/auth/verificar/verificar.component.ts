@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
 import { aplicarTemaBody } from '../../../core/utils/tema-body';
@@ -34,13 +35,6 @@ import { aplicarTemaBody } from '../../../core/utils/tema-body';
       </div>
 
       <div class="surface-card verificar-card">
-        @if (error()) {
-          <p class="alert error" role="alert">{{ error() }}</p>
-        }
-        @if (aviso()) {
-          <p class="alert ok" role="status" aria-live="polite">{{ aviso() }}</p>
-        }
-
         @if (auth.estaVerificado()) {
           <p class="alert ok" role="status">Tu cuenta ya está verificada.</p>
           <button class="button button-primary button-full" type="button" (click)="irAlPanel()">Ir a mi panel</button>
@@ -109,12 +103,11 @@ import { aplicarTemaBody } from '../../../core/utils/tema-body';
 export class VerificarComponent {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly alerts = inject(AlertService);
 
   readonly verificando = signal(false);
   readonly reenviando = signal(false);
   readonly ocupado = computed(() => this.verificando() || this.reenviando());
-  readonly error = signal('');
-  readonly aviso = signal('');
   readonly codigo = signal('');
   readonly codigoTocado = signal(false);
 
@@ -126,14 +119,12 @@ export class VerificarComponent {
     if (this.codigo().length !== 6 || this.ocupado()) return;
 
     this.verificando.set(true);
-    this.error.set('');
-    this.aviso.set('');
 
     try {
       await this.auth.verificarCodigo(this.codigo());
       await this.router.navigate(['/socio']);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Si el código sigue sin funcionar, pedí uno nuevo con "Reenviar código".');
     } finally {
       this.verificando.set(false);
     }
@@ -143,14 +134,12 @@ export class VerificarComponent {
     if (this.ocupado()) return;
 
     this.reenviando.set(true);
-    this.error.set('');
-    this.aviso.set('');
 
     try {
       await this.auth.reenviarVerificacion();
-      this.aviso.set('Listo, te reenviamos el código de verificación.');
+      this.alerts.ok('Listo, te reenviamos el código de verificación.');
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Probá de nuevo en unos minutos.');
     } finally {
       this.reenviando.set(false);
     }

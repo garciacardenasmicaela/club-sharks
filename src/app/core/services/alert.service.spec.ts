@@ -18,6 +18,15 @@ describe('AlertService', () => {
     expect(servicio.pedido()).toEqual({ tipo: 'ok', mensaje: 'Compra registrada.' });
   });
 
+  it('ok() acepta una sugerencia opcional', () => {
+    servicio.ok('Canje confirmado.', 'También podés verlo en Mis cupones.');
+    expect(servicio.pedido()).toEqual({
+      tipo: 'ok',
+      mensaje: 'Canje confirmado.',
+      sugerencia: 'También podés verlo en Mis cupones.',
+    });
+  });
+
   it('error() deja un pedido de tipo error, con sugerencia si se pasa', () => {
     servicio.error('No se pudo acreditar.', 'Ajustá los puntos a mano mientras tanto.');
     expect(servicio.pedido()).toEqual({

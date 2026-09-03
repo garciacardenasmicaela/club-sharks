@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SoporteTicket } from '../../../core/models/soporte-ticket.model';
 import { SoporteService } from '../../../core/services/soporte.service';
@@ -101,10 +102,6 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
           </div>
         }
 
-        @if (error()) {
-          <p class="alert error" role="alert">{{ error() }}</p>
-        }
-
         <button class="primary-action client-support-submit" type="submit" [disabled]="form.invalid || enviando()">
           @if (enviando()) {
             <span class="spinner" aria-hidden="true"></span>
@@ -114,9 +111,6 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
             <app-icon [node]="icons.arrowRight" [size]="16" />
           }
         </button>
-        @if (aviso()) {
-          <p class="client-support-status">{{ aviso() }}</p>
-        }
       </form>
     </div>
 
@@ -168,12 +162,11 @@ export class SoportePortalComponent {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly soporteService = inject(SoporteService);
+  private readonly alerts = inject(AlertService);
   protected readonly icons = icons;
 
   readonly socio = this.auth.appUser;
   readonly enviando = signal(false);
-  readonly error = signal('');
-  readonly aviso = signal('');
   readonly cargando = signal(true);
   readonly solicitudes = signal<SoporteTicket[]>([]);
 
@@ -209,17 +202,15 @@ export class SoportePortalComponent {
     if (this.form.invalid || this.enviando()) return;
 
     this.enviando.set(true);
-    this.error.set('');
-    this.aviso.set('');
 
     try {
       const { tipo, asunto, dispositivo, sucursal, detalle } = this.form.getRawValue();
       await this.soporteService.enviar({ asunto, cuerpo: detalle, tipo, sucursal, dispositivo });
-      this.aviso.set('Listo, recibimos tu solicitud. Te vamos a responder por correo.');
       this.form.reset({ tipo: '', asunto: '', dispositivo: '', sucursal: '', detalle: '' });
       await this.cargar();
+      this.alerts.ok('Listo, recibimos tu solicitud. Te vamos a responder por correo.');
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Probá de nuevo en unos minutos, o escribinos por Instagram mientras tanto.');
     } finally {
       this.enviando.set(false);
     }

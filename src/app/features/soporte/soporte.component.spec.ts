@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { AlertService } from '../../core/services/alert.service';
 import { AuthService } from '../../core/services/auth.service';
 import { SoporteService } from '../../core/services/soporte.service';
 import { SoporteComponent } from './soporte.component';
@@ -9,10 +10,12 @@ describe('SoporteComponent', () => {
   let component: SoporteComponent;
   let estaLogueado: ReturnType<typeof vi.fn>;
   let enviarMock: ReturnType<typeof vi.fn>;
+  let alerts: AlertService;
 
   function crear() {
     fixture = TestBed.createComponent(SoporteComponent);
     component = fixture.componentInstance;
+    alerts = TestBed.inject(AlertService);
     fixture.detectChanges();
   }
 
@@ -164,7 +167,7 @@ describe('SoporteComponent', () => {
   });
 
   describe('errores', () => {
-    it('si SoporteService rechaza, muestra el mensaje traducido y no marca enviado', async () => {
+    it('si SoporteService rechaza, avisa por AlertService y no marca enviado', async () => {
       estaLogueado.mockReturnValue(true);
       crear();
       component.form.patchValue({ asunto: 'Asunto', cuerpo: 'Cuerpo del mensaje.' });
@@ -172,7 +175,8 @@ describe('SoporteComponent', () => {
 
       await component.enviar();
 
-      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.enviado()).toBe(false);
       expect(component.enviando()).toBe(false);
     });

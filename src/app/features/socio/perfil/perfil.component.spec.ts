@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { AppUser } from '../../../core/models/user.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 import { PerfilComponent } from './perfil.component';
@@ -36,10 +37,12 @@ describe('PerfilComponent', () => {
   let cambiarEmailMock: ReturnType<typeof vi.fn>;
   let recargarFichaMock: ReturnType<typeof vi.fn>;
   let appUserSignal: ReturnType<typeof signal<AppUser | null>>;
+  let alerts: AlertService;
 
   function crear() {
     fixture = TestBed.createComponent(PerfilComponent);
     component = fixture.componentInstance;
+    alerts = TestBed.inject(AlertService);
     fixture.detectChanges();
   }
 
@@ -135,13 +138,11 @@ describe('PerfilComponent', () => {
       crear();
       component.alternarEdicion();
       component.form.patchValue({ telefono: '000' });
-      component.error.set('algo');
 
       component.cancelar(fichaBase());
 
       expect(component.editando()).toBe(false);
       expect(component.form.getRawValue().telefono).toBe('3815551234');
-      expect(component.error()).toBe('');
     });
   });
 
@@ -168,7 +169,8 @@ describe('PerfilComponent', () => {
       expect(cambiarEmailMock).not.toHaveBeenCalled();
       expect(recargarFichaMock).toHaveBeenCalled();
       expect(component.editando()).toBe(false);
-      expect(component.aviso()).toBe('Listo, guardamos tus datos.');
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toBe('Listo, guardamos tus datos.');
       expect(component.guardando()).toBe(false);
     });
 
@@ -181,7 +183,7 @@ describe('PerfilComponent', () => {
 
       expect(actualizarMock).toHaveBeenCalledWith('socio-1', { telefono: '3815551234' });
       expect(cambiarEmailMock).toHaveBeenCalledWith('nueva@test.com');
-      expect(component.aviso()).toContain('enlace de confirmación');
+      expect(alerts.pedido()?.mensaje).toContain('enlace de confirmación');
     });
 
     it('un correo igual al actual (mismo valor, otras mayúsculas) no dispara el cambio', async () => {
@@ -192,17 +194,18 @@ describe('PerfilComponent', () => {
       await component.guardar();
 
       expect(cambiarEmailMock).not.toHaveBeenCalled();
-      expect(component.aviso()).toBe('Listo, guardamos tus datos.');
+      expect(alerts.pedido()?.mensaje).toBe('Listo, guardamos tus datos.');
     });
 
-    it('en error, muestra el mensaje y se queda en modo edición', async () => {
+    it('en error, avisa por AlertService y se queda en modo edición', async () => {
       crear();
       component.alternarEdicion();
       actualizarMock.mockRejectedValue(new Error('no se pudo guardar'));
 
       await component.guardar();
 
-      expect(component.error()).toBe('no se pudo guardar');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('no se pudo guardar');
       expect(component.editando()).toBe(true);
       expect(component.guardando()).toBe(false);
     });

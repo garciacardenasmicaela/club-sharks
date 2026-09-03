@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { AlertService } from '../../core/services/alert.service';
 import { AuthService } from '../../core/services/auth.service';
 import { SoporteService } from '../../core/services/soporte.service';
 import { mensajeDeError } from '../../core/utils/firebase-errors';
@@ -33,17 +34,13 @@ import { aplicarTemaBody } from '../../core/utils/tema-body';
 
       <div class="surface-card soporte-card">
         @if (enviado()) {
-          <p class="alert ok">
-            Listo, recibimos tu mensaje. Te vamos a responder a
+          <p class="soporte-enviado">
+            Recibimos tu mensaje. Te vamos a responder a
             {{ auth.estaLogueado() ? 'tu correo' : correoEnviado() }} a la brevedad.
           </p>
           <a class="button button-ghost" routerLink="/">Volver al inicio</a>
         } @else {
           <form [formGroup]="form" (ngSubmit)="enviar()">
-            @if (error()) {
-              <p class="alert error">{{ error() }}</p>
-            }
-
             @if (!auth.estaLogueado()) {
               <div class="field">
                 <label for="nombre">Tu nombre</label>
@@ -93,17 +90,20 @@ import { aplicarTemaBody } from '../../core/utils/tema-body';
       .soporte-card {
         margin-top: 1.75rem;
       }
+      .soporte-enviado {
+        margin: 0 0 1rem;
+      }
     `,
   ],
 })
 export class SoporteComponent {
   private readonly fb = inject(FormBuilder);
   private readonly soporte = inject(SoporteService);
+  private readonly alerts = inject(AlertService);
   readonly auth = inject(AuthService);
 
   readonly enviando = signal(false);
   readonly enviado = signal(false);
-  readonly error = signal('');
   readonly correoEnviado = signal('');
 
   constructor() {
@@ -132,7 +132,6 @@ export class SoporteComponent {
     if (this.form.invalid || this.enviando()) return;
 
     this.enviando.set(true);
-    this.error.set('');
 
     try {
       const { nombre, asunto, cuerpo } = this.form.getRawValue();
@@ -144,7 +143,7 @@ export class SoporteComponent {
       this.correoEnviado.set(email);
       this.enviado.set(true);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Probá de nuevo en unos minutos, o escribinos por Instagram mientras tanto.');
     } finally {
       this.enviando.set(false);
     }

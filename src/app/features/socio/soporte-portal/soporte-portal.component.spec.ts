@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { AppUser } from '../../../core/models/user.model';
 import { SoporteTicket } from '../../../core/models/soporte-ticket.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SoporteService } from '../../../core/services/soporte.service';
 import { SoportePortalComponent } from './soporte-portal.component';
@@ -52,10 +53,12 @@ describe('SoportePortalComponent', () => {
   let misSolicitudesMock: ReturnType<typeof vi.fn>;
   let enviarMock: ReturnType<typeof vi.fn>;
   let appUserSignal: ReturnType<typeof signal<AppUser | null>>;
+  let alerts: AlertService;
 
   function crear() {
     fixture = TestBed.createComponent(SoportePortalComponent);
     component = fixture.componentInstance;
+    alerts = TestBed.inject(AlertService);
     fixture.detectChanges();
   }
 
@@ -114,7 +117,7 @@ describe('SoportePortalComponent', () => {
 
     expect(component.cargando()).toBe(false);
     expect(component.solicitudes()).toEqual([]);
-    expect(component.error()).toBe('');
+    expect(alerts.pedido()).toBeNull();
   });
 
   describe('enviar', () => {
@@ -149,13 +152,14 @@ describe('SoportePortalComponent', () => {
         sucursal: '',
         dispositivo: 'iPhone',
       });
-      expect(component.aviso()).toContain('recibimos tu solicitud');
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toContain('recibimos tu solicitud');
       expect(component.form.getRawValue().asunto).toBe('');
       expect(misSolicitudesMock).toHaveBeenCalledTimes(1);
       expect(component.enviando()).toBe(false);
     });
 
-    it('en error, muestra el mensaje y no resetea el formulario', async () => {
+    it('en error, avisa por AlertService y no resetea el formulario', async () => {
       crear();
       await fixture.whenStable();
       completarFormularioValido();
@@ -163,7 +167,8 @@ describe('SoportePortalComponent', () => {
 
       await component.enviar();
 
-      expect(component.error()).toBe('no se pudo enviar');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('no se pudo enviar');
       expect(component.form.getRawValue().asunto).toBe('No puedo entrar');
       expect(component.enviando()).toBe(false);
     });

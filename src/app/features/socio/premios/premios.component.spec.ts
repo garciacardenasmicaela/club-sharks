@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { AppUser } from '../../../core/models/user.model';
 import { Coupon } from '../../../core/models/coupon.model';
 import { Reward } from '../../../core/models/reward.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CouponService } from '../../../core/services/coupon.service';
 import { RewardService } from '../../../core/services/reward.service';
@@ -72,10 +73,12 @@ describe('PremiosComponent', () => {
   let recargarFichaMock: ReturnType<typeof vi.fn>;
   let appUserSignal: ReturnType<typeof signal<AppUser | null>>;
   let estaVerificadoSignal: ReturnType<typeof signal<boolean>>;
+  let alerts: AlertService;
 
   function crear() {
     fixture = TestBed.createComponent(PremiosComponent);
     component = fixture.componentInstance;
+    alerts = TestBed.inject(AlertService);
     fixture.detectChanges();
   }
 
@@ -177,7 +180,7 @@ describe('PremiosComponent', () => {
       expect(canjearMock).not.toHaveBeenCalled();
     });
 
-    it('en éxito, guarda el cupón emitido y refresca ficha y catálogo', async () => {
+    it('en éxito, avisa por AlertService con el código y refresca ficha y catálogo', async () => {
       crear();
       await fixture.whenStable();
       const cupon = cuponBase();
@@ -188,21 +191,23 @@ describe('PremiosComponent', () => {
       await component.canjear(premioBase());
 
       expect(canjearMock).toHaveBeenCalledWith(fichaBase(), premioBase());
-      expect(component.cuponEmitido()).toEqual(cupon);
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toContain(cupon.codigo);
+      expect(alerts.pedido()?.mensaje).toContain(cupon.rewardNombre);
       expect(recargarFichaMock).toHaveBeenCalled();
       expect(listarMock).toHaveBeenCalledWith(true);
       expect(component.canjeando()).toBeNull();
     });
 
-    it('en error, muestra el mensaje y no guarda ningún cupón', async () => {
+    it('en error, avisa por AlertService y no confirma ningún cupón', async () => {
       crear();
       await fixture.whenStable();
       canjearMock.mockRejectedValue(new Error('sin stock'));
 
       await component.canjear(premioBase());
 
-      expect(component.error()).toBe('sin stock');
-      expect(component.cuponEmitido()).toBeNull();
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('sin stock');
       expect(component.canjeando()).toBeNull();
     });
   });

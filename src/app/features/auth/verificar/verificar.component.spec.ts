@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AppUser } from '../../../core/models/user.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { VerificarComponent } from './verificar.component';
 
@@ -35,10 +36,12 @@ describe('VerificarComponent', () => {
   let verificarCodigoMock: ReturnType<typeof vi.fn>;
   let reenviarVerificacionMock: ReturnType<typeof vi.fn>;
   let navigateMock: ReturnType<typeof vi.fn>;
+  let alerts: AlertService;
 
   function crear() {
     fixture = TestBed.createComponent(VerificarComponent);
     component = fixture.componentInstance;
+    alerts = TestBed.inject(AlertService);
     fixture.detectChanges();
   }
 
@@ -135,13 +138,14 @@ describe('VerificarComponent', () => {
         expect(component.verificando()).toBe(false);
       });
 
-      it('si el código es incorrecto, muestra el error traducido y no navega', async () => {
+      it('si el código es incorrecto, avisa por AlertService y no navega', async () => {
         verificarCodigoMock.mockRejectedValue({ code: 'auth/invalid-credential' });
         component.codigo.set('123456');
 
         await component.verificar();
 
-        expect(component.error()).toBe('El correo o la contraseña no son correctos.');
+        expect(alerts.pedido()?.tipo).toBe('error');
+        expect(alerts.pedido()?.mensaje).toBe('El correo o la contraseña no son correctos.');
         expect(navigateMock).not.toHaveBeenCalled();
         expect(component.verificando()).toBe(false);
       });
@@ -159,34 +163,24 @@ describe('VerificarComponent', () => {
     });
 
     describe('reenviar', () => {
-      it('reenvía el código y muestra el aviso de éxito', async () => {
+      it('reenvía el código y avisa el éxito por AlertService', async () => {
         reenviarVerificacionMock.mockResolvedValue(undefined);
 
         await component.reenviar();
 
         expect(reenviarVerificacionMock).toHaveBeenCalled();
-        expect(component.aviso()).toBe('Listo, te reenviamos el código de verificación.');
+        expect(alerts.pedido()?.tipo).toBe('ok');
+        expect(alerts.pedido()?.mensaje).toBe('Listo, te reenviamos el código de verificación.');
         expect(component.reenviando()).toBe(false);
       });
 
-      it('si falla el reenvío, muestra el error traducido', async () => {
+      it('si falla el reenvío, avisa por AlertService', async () => {
         reenviarVerificacionMock.mockRejectedValue({ code: 'auth/too-many-requests' });
 
         await component.reenviar();
 
-        expect(component.error()).toBe('Demasiados intentos. Esperá unos minutos y probá de nuevo.');
-        expect(component.aviso()).toBe('');
-      });
-
-      it('limpia error y aviso previos al reintentar', async () => {
-        component.error.set('error viejo');
-        component.aviso.set('aviso viejo');
-        reenviarVerificacionMock.mockResolvedValue(undefined);
-
-        const promesa = component.reenviar();
-        expect(component.error()).toBe('');
-        expect(component.aviso()).toBe('');
-        await promesa;
+        expect(alerts.pedido()?.tipo).toBe('error');
+        expect(alerts.pedido()?.mensaje).toBe('Demasiados intentos. Esperá unos minutos y probá de nuevo.');
       });
     });
 

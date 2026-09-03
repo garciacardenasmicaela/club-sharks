@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { tierDef } from '../../../core/config/club-rules';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
@@ -91,10 +92,6 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
             cargados por error, comunicate con soporte.
           </p>
 
-          @if (error()) {
-            <p class="alert error" role="alert">{{ error() }}</p>
-          }
-
           @if (editando()) {
             <div class="profile-actions">
               <button class="secondary-action" type="button" [disabled]="guardando()" (click)="cancelar(s)">Cancelar</button>
@@ -106,9 +103,6 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
               </button>
             </div>
           }
-          @if (aviso()) {
-            <p class="profile-status" role="status" aria-live="polite">{{ aviso() }}</p>
-          }
         </form>
       </div>
     }
@@ -118,13 +112,12 @@ export class PerfilComponent {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly users = inject(UserService);
+  private readonly alerts = inject(AlertService);
   protected readonly icons = icons;
 
   readonly socio = this.auth.appUser;
   readonly editando = signal(false);
   readonly guardando = signal(false);
-  readonly error = signal('');
-  readonly aviso = signal('');
 
   readonly dniEnmascarado = computed(() => enmascararDni(this.socio()?.dni ?? ''));
 
@@ -176,14 +169,11 @@ export class PerfilComponent {
       if (s) this.cargarForm(s);
     }
     this.editando.set(!this.editando());
-    this.aviso.set('');
-    this.error.set('');
   }
 
   cancelar(s: { telefono: string; email: string }): void {
     this.cargarForm(s);
     this.editando.set(false);
-    this.error.set('');
   }
 
   /**
@@ -198,8 +188,6 @@ export class PerfilComponent {
     if (!s || this.form.invalid || this.guardando()) return;
 
     this.guardando.set(true);
-    this.error.set('');
-    this.aviso.set('');
 
     try {
       const { telefono, email } = this.form.getRawValue();
@@ -210,13 +198,13 @@ export class PerfilComponent {
 
       await this.auth.recargarFicha();
       this.editando.set(false);
-      this.aviso.set(
+      this.alerts.ok(
         emailCambio
           ? 'Guardamos tu teléfono. Te enviamos un enlace de confirmación a tu correo nuevo — hasta que lo confirmes, seguís usando el actual para iniciar sesión.'
           : 'Listo, guardamos tus datos.',
       );
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Si el problema sigue, avisale a soporte.');
     } finally {
       this.guardando.set(false);
     }

@@ -1,8 +1,8 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Coupon } from '../../../core/models/coupon.model';
 import { Reward } from '../../../core/models/reward.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CouponService } from '../../../core/services/coupon.service';
 import { RewardService } from '../../../core/services/reward.service';
@@ -25,14 +25,6 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
 
     @if (error()) {
       <p class="alert error" role="alert">{{ error() }}</p>
-    }
-
-    @if (cuponEmitido(); as cupon) {
-      <div class="alert ok" role="status" aria-live="polite">
-        <strong>¡Canje confirmado!</strong> Presentá este código en la caja para retirar
-        {{ cupon.rewardNombre }}: <strong class="mono">{{ cupon.codigo }}</strong>.
-        <a routerLink="/socio/cupones">Ver todos mis cupones</a>
-      </div>
     }
 
     @if (!auth.estaVerificado()) {
@@ -93,6 +85,7 @@ export class PremiosComponent {
   readonly auth = inject(AuthService);
   private readonly rewards = inject(RewardService);
   private readonly coupons = inject(CouponService);
+  private readonly alerts = inject(AlertService);
   protected readonly icons = icons;
 
   readonly premios = signal<Reward[]>([]);
@@ -100,7 +93,6 @@ export class PremiosComponent {
   readonly error = signal('');
   /** Id del premio que se está canjeando, para deshabilitar solo ese botón. */
   readonly canjeando = signal<string | null>(null);
-  readonly cuponEmitido = signal<Coupon | null>(null);
 
   readonly saldo = computed(() => this.auth.appUser()?.puntosDisponibles ?? 0);
 
@@ -130,15 +122,18 @@ export class PremiosComponent {
 
     this.canjeando.set(premio.id);
     this.error.set('');
-    this.cuponEmitido.set(null);
 
     try {
-      this.cuponEmitido.set(await this.coupons.canjear(socio, premio));
+      const cupon = await this.coupons.canjear(socio, premio);
       // El canje descontó puntos y bajó stock, así que se relee todo.
       await this.auth.recargarFicha();
       this.premios.set(await this.rewards.listar(true));
+      this.alerts.ok(
+        `¡Canje confirmado! Presentá este código en la caja para retirar ${cupon.rewardNombre}: ${cupon.codigo}.`,
+        'También podés verlo cuando quieras en "Mis cupones".',
+      );
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Si los créditos ya se descontaron, avisale a soporte antes de reintentar.');
     } finally {
       this.canjeando.set(null);
     }
