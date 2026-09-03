@@ -83,6 +83,7 @@ describe('OperacionesComponent', () => {
   let registrarCompraMock: ReturnType<typeof vi.fn>;
   let quemarMock: ReturnType<typeof vi.fn>;
   let appUserMock: ReturnType<typeof vi.fn>;
+  let confirmSpy: ReturnType<typeof vi.spyOn>;
   const operador = socioBase({ uid: 'admin-1', role: 'admin' });
 
   function crearComponente(): void {
@@ -99,6 +100,10 @@ describe('OperacionesComponent', () => {
     registrarCompraMock = vi.fn();
     quemarMock = vi.fn();
     appUserMock = vi.fn().mockReturnValue(operador);
+    // registrarCompra() y darDeAlta() confirman antes de ejecutar (plata real / alta de
+    // cuenta real) — por default se confirma, así el resto de los tests no tiene que
+    // saber de esto; los que prueban puntualmente la cancelación lo pisan.
+    confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     TestBed.configureTestingModule({
       providers: [
@@ -288,6 +293,27 @@ describe('OperacionesComponent', () => {
       component.registrarCompra();
       expect(registrarCompraMock).toHaveBeenCalledTimes(1);
     });
+
+    it('pide confirmar el monto antes de acreditar, mencionando el monto y los puntos', async () => {
+      component.socio.set(socioBase({ uid: 'socio-9' }));
+      registrarCompraMock.mockResolvedValue(resultadoCompraBase());
+      obtenerMock.mockResolvedValue(socioBase({ uid: 'socio-9' }));
+
+      await component.registrarCompra();
+
+      expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('$5.000'));
+      expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('500 puntos'));
+    });
+
+    it('si se cancela la confirmación, no acredita nada ni toca el formulario', async () => {
+      confirmSpy.mockReturnValue(false);
+      component.socio.set(socioBase({ uid: 'socio-9' }));
+
+      await component.registrarCompra();
+
+      expect(registrarCompraMock).not.toHaveBeenCalled();
+      expect(component.compraForm.value.monto).toBe(5000);
+    });
   });
 
   describe('validarCupon', () => {
@@ -406,6 +432,26 @@ describe('OperacionesComponent', () => {
 
       component.darDeAlta();
       expect(existeDniMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('pide confirmar los datos antes de dar de alta', async () => {
+      completarFormularioValido();
+      altaEnCajaMock.mockResolvedValue(socioBase({ uid: 'nuevo-1' }));
+
+      await component.darDeAlta();
+
+      expect(confirmSpy).toHaveBeenCalled();
+    });
+
+    it('si se cancela la confirmación, no consulta el DNI ni da de alta, y no toca el formulario', async () => {
+      confirmSpy.mockReturnValue(false);
+      completarFormularioValido();
+
+      await component.darDeAlta();
+
+      expect(existeDniMock).not.toHaveBeenCalled();
+      expect(altaEnCajaMock).not.toHaveBeenCalled();
+      expect(component.altaForm.value.nombre).toBe('Beto');
     });
   });
 

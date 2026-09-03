@@ -12,6 +12,7 @@ import { catchError, map, of, switchMap, timer } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { SelectorFechaComponent } from '../../../shared/components/selector-fecha/selector-fecha.component';
 import { AccessDialogService } from './access-dialog.service';
 
 /** Las contraseñas tienen que coincidir. Se valida a nivel del grupo, no del campo. */
@@ -75,7 +76,7 @@ function emailDisponibleValidator(users: UserService): AsyncValidatorFn {
  */
 @Component({
   selector: 'app-access-dialog',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, SelectorFechaComponent],
   styleUrl: './access-dialog.component.scss',
   template: `
     @if (abierto()) {
@@ -185,8 +186,8 @@ function emailDisponibleValidator(users: UserService): AsyncValidatorFn {
                       <input id="signup-telefono" formControlName="telefono" inputmode="tel" autocomplete="tel" placeholder="Tu teléfono" />
                     </div>
                     <div class="field">
-                      <label for="signup-nacimiento">Fecha de nacimiento</label>
-                      <input id="signup-nacimiento" type="date" formControlName="fechaNacimiento" [max]="hoy" />
+                      <label>Fecha de nacimiento</label>
+                      <app-selector-fecha formControlName="fechaNacimiento" />
                     </div>
                     <div class="field">
                       <label for="signup-email">Email</label>
@@ -229,7 +230,6 @@ export class AccessDialogComponent {
   private readonly caja = viewChild<ElementRef<HTMLElement>>('caja');
   private readonly primerFoco = viewChild<ElementRef<HTMLElement>>('primerFoco');
 
-  readonly hoy = new Date().toISOString().slice(0, 10);
   readonly abierto = signal(false);
   readonly tab = signal<'login' | 'signup'>('login');
   readonly enviando = signal(false);
@@ -364,6 +364,7 @@ export class AccessDialogComponent {
       const { email, password } = this.loginForm.getRawValue();
       const ficha = await this.auth.ingresar(email, password);
       const volverA = this.servicio.pedido()?.volverA;
+      this.loginForm.reset();
       this.cerrar();
       await this.router.navigateByUrl(volverA ?? (ficha?.role === 'admin' ? '/admin' : '/socio'));
     } catch (error) {
@@ -383,6 +384,7 @@ export class AccessDialogComponent {
     try {
       const { repetirPassword, ...datos } = this.signupForm.getRawValue();
       await this.auth.registrar(datos);
+      this.signupForm.reset();
       this.cerrar();
       await this.router.navigate(['/verificar']);
     } catch (error) {

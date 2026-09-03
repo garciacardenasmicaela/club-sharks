@@ -1,0 +1,29 @@
+/* Colores por variables CSS (con fallback a --white/--line, los mismos tokens legacy que ya
+   usa .field select en el admin) en vez de hardcodeados: así el componente se ve bien tanto
+   en el admin (sin tocar nada acá) como en el modal de acceso, oscuro — ese le pisa
+   --selector-fecha-* en su propio SCSS. Una variable CSS sí atraviesa el límite de
+   encapsulación de un componente hijo (una clase de acá no la alcanzaría desde afuera sin
+   ::ng-deep), así es como el padre se lo puede customizar sin que este componente necesite
+   saber nada del tema en el que vive. */
+.selector-fecha {
+  display: flex;
+  gap: 0.5rem;
+}
+.selector-fecha-campo {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  background: var(--selector-fecha-bg, var(--white));
+  color: var(--selector-fecha-color, inherit);
+  border: 1px solid var(--selector-fecha-border, var(--line));
+  border-radius: 0.55rem;
+  padding: 0.6rem 0.4rem;
+  font: inherit;
+}
+.selector-fecha-campo:focus {
+  outline: none;
+  border-color: var(--selector-fecha-border-focus, var(--aqua));
+}
+.selector-fecha-campo:disabled {
+  opacity: 0.6;
+}

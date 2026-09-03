@@ -185,6 +185,9 @@ describe('AccessDialogComponent', () => {
       expect(ingresarMock).toHaveBeenCalledWith('ana@test.com', 'clave123');
       expect(navigateByUrlMock).toHaveBeenCalledWith('/socio');
       expect(component.abierto()).toBe(false);
+      // Sobre todo la contraseña: no debería quedar pegada en el formulario para la
+      // próxima persona que abra el modal en el mismo dispositivo.
+      expect(component.loginForm.value).toEqual({ email: '', password: '' });
     });
 
     it('un admin va a /admin', async () => {
@@ -308,6 +311,8 @@ describe('AccessDialogComponent', () => {
       expect(registrarMock).toHaveBeenCalled();
       expect(navigateMock).toHaveBeenCalledWith(['/verificar']);
       expect(component.abierto()).toBe(false);
+      expect(component.signupForm.value.email).toBeFalsy();
+      expect(component.signupForm.value.password).toBeFalsy();
     });
 
     it('no manda repetirPassword a AuthService.registrar', async () => {

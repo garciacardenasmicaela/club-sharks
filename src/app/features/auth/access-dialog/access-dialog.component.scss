@@ -183,6 +183,17 @@
   text-transform:uppercase;
   font-size:.65rem;
   font-weight:800}
+/* app-selector-fecha (día/mes/año de nacimiento) pinta con las variables --white/--line del
+   tema claro por default (ver selector-fecha.component.scss) — acá se le pisan por las del
+   modal, oscuro, igual que .field input de más abajo. Una variable CSS sí atraviesa el
+   límite de encapsulación del componente hijo (una clase de acá no lo alcanzaría sin
+   ::ng-deep), por eso el hijo no necesita saber en qué tema vive. */
+app-selector-fecha {
+  --selector-fecha-bg:#0309128c;
+  --selector-fecha-color:var(--sk-white);
+  --selector-fecha-border:var(--sk-line-light);
+  --selector-fecha-border-focus:var(--sk-silver);
+  display:block}
 .field-label-row {
   justify-content:space-between;
   align-items:center;

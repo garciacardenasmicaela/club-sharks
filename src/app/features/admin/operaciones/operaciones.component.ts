@@ -10,6 +10,7 @@ import { CouponService } from '../../../core/services/coupon.service';
 import { PointsService, ResultadoCompra } from '../../../core/services/points.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { SelectorFechaComponent } from '../../../shared/components/selector-fecha/selector-fecha.component';
 import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
 
 /**
@@ -18,7 +19,7 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
  */
 @Component({
   selector: 'app-operaciones',
-  imports: [DecimalPipe, ReactiveFormsModule],
+  imports: [DecimalPipe, ReactiveFormsModule, SelectorFechaComponent],
   styleUrl: './operaciones.component.scss',
   template: `
     <section class="page">
@@ -194,8 +195,8 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
                 }
               </div>
               <div class="field">
-                <label for="alta-nacimiento">Fecha de nacimiento</label>
-                <input id="alta-nacimiento" type="date" formControlName="fechaNacimiento" [max]="hoy" />
+                <label>Fecha de nacimiento</label>
+                <app-selector-fecha formControlName="fechaNacimiento" />
                 @if (invalido(altaForm, 'fechaNacimiento')) {
                   <span class="error">Ingresá la fecha de nacimiento.</span>
                 }
@@ -248,7 +249,6 @@ export class OperacionesComponent implements OnDestroy {
   private readonly coupons = inject(CouponService);
   private readonly auth = inject(AuthService);
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
-  readonly hoy = new Date().toISOString().slice(0, 10);
   readonly nombre = nombreCompleto;
 
   readonly socio = signal<AppUser | null>(null);
@@ -461,6 +461,13 @@ export class OperacionesComponent implements OnDestroy {
     const monto = Number(this.compraForm.getRawValue().monto);
     if (!socio || !operadorUid || this.compraForm.invalid || this.registrando()) return;
 
+    // Confirmación antes de acreditar: es plata real, y un typo en el monto (ej. un cero de
+    // más) queda mal hecho hasta que alguien lo note y lo corrija a mano. Cancelar deja el
+    // monto tal cual está escrito, para corregirlo sin perder lo demás.
+    if (!confirm(`¿El monto abonado es $${monto.toLocaleString('es-AR')}? Se van a acreditar ${this.puntosPreview()} puntos.`)) {
+      return;
+    }
+
     this.registrando.set(true);
     this.errorCompra.set('');
     this.resultado.set(null);
@@ -501,6 +508,10 @@ export class OperacionesComponent implements OnDestroy {
   async darDeAlta(): Promise<void> {
     this.altaForm.markAllAsTouched();
     if (this.altaForm.invalid || this.dandoAlta()) return;
+
+    // Crea cuenta de Auth + ficha en Firestore: un DNI o correo mal tipeados quedan
+    // registrados así, y corregirlos después implica borrar la cuenta y volver a cargarla.
+    if (!confirm('¿Verificaste que los datos ingresados son correctos?')) return;
 
     this.dandoAlta.set(true);
     this.errorAlta.set('');
