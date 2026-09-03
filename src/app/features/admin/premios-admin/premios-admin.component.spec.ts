@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Reward } from '../../../core/models/reward.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { RewardService } from '../../../core/services/reward.service';
 import { PremiosAdminComponent } from './premios-admin.component';
 
@@ -25,10 +26,12 @@ describe('PremiosAdminComponent', () => {
   let eliminarMock: ReturnType<typeof vi.fn>;
   let sembrarSugeridosMock: ReturnType<typeof vi.fn>;
   let confirmSpy: ReturnType<typeof vi.spyOn>;
+  let alerts: AlertService;
 
   function crearComponente(): void {
     fixture = TestBed.createComponent(PremiosAdminComponent);
     component = fixture.componentInstance;
+    alerts = TestBed.inject(AlertService);
     fixture.detectChanges();
   }
 
@@ -123,6 +126,8 @@ describe('PremiosAdminComponent', () => {
       });
       expect(component.editandoId()).toBeNull();
       expect(listarMock).toHaveBeenCalledTimes(2);
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toBe('"Remera" fue creado.');
     });
 
     it('con el stock vacío (null), lo manda como ilimitado', async () => {
@@ -161,9 +166,10 @@ describe('PremiosAdminComponent', () => {
 
       expect(actualizarMock).toHaveBeenCalledWith('premio-9', expect.objectContaining({ nombre: premio().nombre }));
       expect(crearMock).not.toHaveBeenCalled();
+      expect(alerts.pedido()?.mensaje).toBe(`"${premio().nombre}" fue actualizado.`);
     });
 
-    it('si el servicio rechaza, muestra el error', async () => {
+    it('si el servicio rechaza, avisa por AlertService', async () => {
       component.form.setValue({
         nombre: 'X',
         descripcion: '',
@@ -176,7 +182,8 @@ describe('PremiosAdminComponent', () => {
 
       await component.guardar();
 
-      expect(component.error()).toBe('No tenés permisos para hacer esta operación.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No tenés permisos para hacer esta operación.');
       expect(component.guardando()).toBe(false);
     });
   });
@@ -223,6 +230,8 @@ describe('PremiosAdminComponent', () => {
       expect(sembrarSugeridosMock).toHaveBeenCalled();
       expect(listarMock).toHaveBeenCalledTimes(2);
       expect(component.sembrando()).toBe(false);
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toBe('Catálogo de ejemplo cargado.');
     });
 
     it('mientras está sembrando, ignora un segundo pedido', () => {
@@ -233,11 +242,12 @@ describe('PremiosAdminComponent', () => {
       expect(sembrarSugeridosMock).toHaveBeenCalledTimes(1);
     });
 
-    it('si falla, muestra el error', async () => {
+    it('si falla, avisa por AlertService', async () => {
       sembrarSugeridosMock.mockRejectedValue({ code: 'unavailable' });
       await component.sembrar();
 
-      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.sembrando()).toBe(false);
     });
   });
@@ -259,6 +269,8 @@ describe('PremiosAdminComponent', () => {
       expect(eliminarMock).toHaveBeenCalledWith('premio-7');
       expect(listarMock).toHaveBeenCalledTimes(2);
       expect(component.eliminandoId()).toBeNull();
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toBe(`"${premio().nombre}" fue borrado del catálogo.`);
     });
 
     it('si se borra el premio que se estaba editando, sale del modo edición', async () => {
@@ -279,11 +291,12 @@ describe('PremiosAdminComponent', () => {
       expect(eliminarMock).toHaveBeenCalledTimes(1);
     });
 
-    it('si el borrado falla, muestra el error', async () => {
+    it('si el borrado falla, avisa por AlertService', async () => {
       eliminarMock.mockRejectedValue({ code: 'unavailable' });
       await component.eliminar(premio());
 
-      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.eliminandoId()).toBeNull();
     });
   });

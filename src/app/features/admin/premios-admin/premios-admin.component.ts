@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Reward } from '../../../core/models/reward.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { RewardService } from '../../../core/services/reward.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
 
@@ -159,6 +160,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
 export class PremiosAdminComponent {
   private readonly fb = inject(FormBuilder);
   private readonly rewards = inject(RewardService);
+  private readonly alerts = inject(AlertService);
   readonly premios = signal<Reward[]>([]);
   readonly cargando = signal(true);
   readonly guardando = signal(false);
@@ -231,6 +233,7 @@ export class PremiosAdminComponent {
       };
 
       const id = this.editandoId();
+      const nombre = datos.nombre;
       if (id) {
         await this.rewards.actualizar(id, datos);
       } else {
@@ -239,8 +242,9 @@ export class PremiosAdminComponent {
 
       this.cancelar();
       await this.cargar();
+      this.alerts.ok(id ? `"${nombre}" fue actualizado.` : `"${nombre}" fue creado.`);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar.');
     } finally {
       this.guardando.set(false);
     }
@@ -255,8 +259,9 @@ export class PremiosAdminComponent {
     try {
       await this.rewards.sembrarSugeridos();
       await this.cargar();
+      this.alerts.ok('Catálogo de ejemplo cargado.');
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar.');
     } finally {
       this.sembrando.set(false);
     }
@@ -272,8 +277,9 @@ export class PremiosAdminComponent {
       await this.rewards.eliminar(premio.id);
       if (this.editandoId() === premio.id) this.cancelar();
       await this.cargar();
+      this.alerts.ok(`"${premio.nombre}" fue borrado del catálogo.`);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar el borrado.');
     } finally {
       this.eliminandoId.set(null);
     }

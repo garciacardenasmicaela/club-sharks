@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Comercio } from '../../../core/models/comercio.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { ComercioService } from '../../../core/services/comercio.service';
 import { ComerciosAdminComponent } from './comercios-admin.component';
 
@@ -26,10 +27,12 @@ describe('ComerciosAdminComponent', () => {
   let actualizarMock: ReturnType<typeof vi.fn>;
   let eliminarMock: ReturnType<typeof vi.fn>;
   let confirmSpy: ReturnType<typeof vi.spyOn>;
+  let alerts: AlertService;
 
   function crearComponente(): void {
     fixture = TestBed.createComponent(ComerciosAdminComponent);
     component = fixture.componentInstance;
+    alerts = TestBed.inject(AlertService);
     fixture.detectChanges();
   }
 
@@ -134,6 +137,8 @@ describe('ComerciosAdminComponent', () => {
       // vuelve a modo alta y recarga el catálogo
       expect(component.editandoId()).toBeNull();
       expect(listarMock).toHaveBeenCalledTimes(2);
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toBe('"Nutrición Sur" fue agregado.');
     });
 
     it('editando un comercio existente, llama a actualizar con su id', async () => {
@@ -142,9 +147,10 @@ describe('ComerciosAdminComponent', () => {
 
       expect(actualizarMock).toHaveBeenCalledWith('com-9', expect.objectContaining({ nombre: comercio().nombre }));
       expect(crearMock).not.toHaveBeenCalled();
+      expect(alerts.pedido()?.mensaje).toBe(`"${comercio().nombre}" fue actualizado.`);
     });
 
-    it('si el servicio rechaza, muestra el error y deja de guardar', async () => {
+    it('si el servicio rechaza, avisa por AlertService y deja de guardar', async () => {
       component.form.setValue({
         nombre: 'X',
         categoria: 'otro',
@@ -159,7 +165,8 @@ describe('ComerciosAdminComponent', () => {
 
       await component.guardar();
 
-      expect(component.error()).toBe('No tenés permisos para hacer esta operación.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No tenés permisos para hacer esta operación.');
       expect(component.guardando()).toBe(false);
     });
   });
@@ -214,6 +221,8 @@ describe('ComerciosAdminComponent', () => {
       expect(eliminarMock).toHaveBeenCalledWith('com-7');
       expect(listarMock).toHaveBeenCalledTimes(2);
       expect(component.eliminandoId()).toBeNull();
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toBe(`"${comercio().nombre}" fue borrado del catálogo.`);
     });
 
     it('mientras hay un borrado en curso, ignora un segundo pedido', () => {
@@ -225,11 +234,12 @@ describe('ComerciosAdminComponent', () => {
       expect(eliminarMock).toHaveBeenCalledWith('com-1');
     });
 
-    it('si el borrado falla, muestra el error', async () => {
+    it('si el borrado falla, avisa por AlertService', async () => {
       eliminarMock.mockRejectedValue({ code: 'unavailable' });
       await component.eliminar(comercio());
 
-      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.eliminandoId()).toBeNull();
     });
   });

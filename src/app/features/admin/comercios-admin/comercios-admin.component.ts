@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CATEGORIAS_COMERCIO, Comercio } from '../../../core/models/comercio.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { ComercioService } from '../../../core/services/comercio.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
 
@@ -159,6 +160,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
 export class ComerciosAdminComponent {
   private readonly fb = inject(FormBuilder);
   private readonly comercioService = inject(ComercioService);
+  private readonly alerts = inject(AlertService);
   readonly categorias = CATEGORIAS_COMERCIO;
 
   readonly comercios = signal<Comercio[]>([]);
@@ -241,6 +243,7 @@ export class ComerciosAdminComponent {
       const datos = { ...valores, orden: Number(valores.orden) };
 
       const id = this.editandoId();
+      const nombre = datos.nombre;
       if (id) {
         await this.comercioService.actualizar(id, datos);
       } else {
@@ -249,8 +252,9 @@ export class ComerciosAdminComponent {
 
       this.cancelar();
       await this.cargar();
+      this.alerts.ok(id ? `"${nombre}" fue actualizado.` : `"${nombre}" fue agregado.`);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar.');
     } finally {
       this.guardando.set(false);
     }
@@ -265,8 +269,9 @@ export class ComerciosAdminComponent {
     try {
       await this.comercioService.eliminar(comercio.id);
       await this.cargar();
+      this.alerts.ok(`"${comercio.nombre}" fue borrado del catálogo.`);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar el borrado.');
     } finally {
       this.eliminandoId.set(null);
     }
