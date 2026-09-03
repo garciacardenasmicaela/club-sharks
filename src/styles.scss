@@ -196,7 +196,7 @@ body.tema-portal {
 .alert.info { background:#e2f5f8; color:var(--blue); }
 
 table { border-collapse:collapse; width:100%; }
-th, td { border-bottom:1px solid var(--line); padding:.6rem .5rem; text-align:left; font-size:.9rem; }
+th, td { border-bottom:1px solid var(--line); padding:.6rem .5rem; text-align:left; vertical-align:top; font-size:.9rem; }
 th { color:var(--muted); font-size:.76rem; letter-spacing:.04em; text-transform:uppercase; }
 .table-wrap { overflow-x:auto; }
 
