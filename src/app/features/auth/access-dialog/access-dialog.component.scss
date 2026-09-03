@@ -1,11 +1,13 @@
-/* Entrada breve con @keyframes + animation en vez de @starting-style/allow-discrete:
-   esa combinación (pensada para transicionar el paso display:none -> block) es muy
-   reciente y algunas versiones de Safari la renderizan mal — el diálogo abre pero queda
-   invisible, solo se ve el fondo desenfocado. @keyframes es un mecanismo mucho más viejo
-   y sostenido, no necesita ninguna de las dos features nuevas. Se pierde la animación de
-   salida al cerrar (antes con transition se podía desvanecer antes de close()), pero abre
-   siempre, que es lo que importa. Con prefers-reduced-motion, el bloque de más abajo la
-   desactiva.
+/* La animación de entrada NO va en el propio <dialog> (ver más abajo, en .dialog-shell):
+   .access-dialog pasa de display:none a flex en el mismo instante en que showModal() le
+   agrega [open] — animar opacity/transform en ese mismo elemento, en ese mismo instante,
+   es exactamente el caso que rompe en Safari (probado en vivo: el diálogo "abre" —
+   ::backdrop desenfoca la página — pero el contenido nunca se pinta, solo se ve el fondo
+   borroso). Ya se había cambiado una vez de @starting-style/allow-discrete a @keyframes
+   por este mismo motivo y no alcanzó — el problema no es QUÉ mecanismo de animación se usa,
+   sino animar el elemento que además cambia de display. La animación ahora vive en
+   .dialog-shell, que es un bloque normal (display:grid siempre, jamás none) — no tiene ese
+   salto de display, así que animarlo es un caso común y sostenido en cualquier motor.
 
    display:flex SOLO en [open]: iba sin condicionar, y el <dialog> nativo sin el atributo
    open ya no entra en el "top layer" pero de todos modos sigue en el DOM — su display:none
@@ -28,8 +30,7 @@
      Registrarme (8 campos) eso pasaba de sobra los 760px, y como overflow acá es
      hidden (no auto), lo que no entraba quedaba cortado en vez de poder scrollearse. */
   display:flex;
-  flex-direction:column;
-  animation:dialog-in .22s var(--sk-ease-out)}
+  flex-direction:column}
 .access-dialog::backdrop {
   -webkit-backdrop-filter:blur(13px);
   backdrop-filter:blur(13px);
@@ -43,7 +44,7 @@
     transform:translateY(0) scale(1)}
 }
 @media (prefers-reduced-motion:reduce) {
-  .access-dialog[open] {
+  .dialog-shell {
     animation:none}
 }
 .dialog-shell {
@@ -51,7 +52,10 @@
   /* flex:1 (no min-height:650px fijo) para que ocupe el alto disponible del dialog sin
      pasarse — y min-height:0 porque un flex item, por default, no se achica más allá de
      lo que pide su contenido (auto), lo que anulaba el overflow-y:auto de .dialog-content
-     de acá abajo. */
+     de acá abajo. animation-fill-mode:forwards de más: sin esto, apenas termina la
+     animación el navegador debería volver al estado sin animar (acá coincide con "to", así
+     que no se nota), pero mejor no depender de esa coincidencia. */
+  animation:dialog-in .22s var(--sk-ease-out) forwards;
   flex:1;
   min-height:0;
   display:grid}
