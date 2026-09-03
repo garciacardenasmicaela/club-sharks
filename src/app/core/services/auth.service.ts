@@ -168,7 +168,20 @@ export class AuthService {
     try {
       const authSecundaria = getAuth(appSecundaria);
       const cred = await crearEnApp(authSecundaria, email, passwordProvisoria);
-      const ficha = await this.users.crearFicha(cred.user.uid, datos, { altaEnCaja: true });
+
+      // Mismo motivo que en registrar(): si la ficha falla (DNI repetido, un corte de red
+      // justo acá), hay que borrar la credencial recién creada. Sin esto quedaba una cuenta
+      // de Auth huérfana con ese correo — cualquier reintento del alta, aunque se corrija el
+      // dato que falló, chocaba con "email-already-in-use" hasta que alguien la borrara a
+      // mano desde la consola de Firebase.
+      let ficha: AppUser;
+      try {
+        ficha = await this.users.crearFicha(cred.user.uid, datos, { altaEnCaja: true });
+      } catch (error) {
+        await deleteUser(cred.user).catch(() => undefined);
+        throw error;
+      }
+
       await signOut(authSecundaria);
 
       // La cuenta y la ficha ya quedaron creadas: si alguno de estos dos correos falla acá

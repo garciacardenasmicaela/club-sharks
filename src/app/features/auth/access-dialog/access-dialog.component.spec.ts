@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { AppUser } from '../../../core/models/user.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 import { AccessDialogComponent } from './access-dialog.component';
@@ -39,6 +40,7 @@ describe('AccessDialogComponent', () => {
   let chequearDisponibilidadMock: ReturnType<typeof vi.fn>;
   let navigateByUrlMock: ReturnType<typeof vi.fn>;
   let navigateMock: ReturnType<typeof vi.fn>;
+  let alerts: AlertService;
 
   beforeEach(() => {
     ingresarMock = vi.fn();
@@ -68,6 +70,7 @@ describe('AccessDialogComponent', () => {
     fixture = TestBed.createComponent(AccessDialogComponent);
     component = fixture.componentInstance;
     accessDialogService = TestBed.inject(AccessDialogService);
+    alerts = TestBed.inject(AlertService);
     fixture.detectChanges();
   });
 
@@ -227,12 +230,14 @@ describe('AccessDialogComponent', () => {
       expect(component.error()).toContain('Escribí tu correo');
     });
 
-    it('con correo cargado, manda el mail y avisa', async () => {
+    it('con correo cargado, manda el mail y avisa por AlertService (no por el cartel de error)', async () => {
       component.loginForm.patchValue({ email: 'ana@test.com' });
       recuperarPasswordMock.mockResolvedValue(undefined);
       await component.recuperar();
       expect(recuperarPasswordMock).toHaveBeenCalledWith('ana@test.com');
-      expect(component.error()).toContain('ana@test.com');
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toContain('ana@test.com');
+      expect(component.error()).toBe('');
     });
   });
 

@@ -86,8 +86,14 @@ export class CouponService {
     return snap.docs.map((d) => d.data() as Coupon);
   }
 
+  /**
+   * Saca cualquier "SHARK" o "SHARK-" que ya traiga el código y vuelve a poner el prefijo
+   * bien puesto. No alcanza con un simple startsWith('SHARK-'): un cupón dictado en caja
+   * sin el guión (ej. "SHARK89X2", tipeado tal cual se escucha) quedaba con el prefijo
+   * duplicado ("SHARK-SHARK89X2") y la búsqueda fallaba con "El código no existe".
+   */
   private normalizar(codigo: string): string {
-    const limpio = codigo.trim().toUpperCase();
-    return limpio.startsWith('SHARK-') ? limpio : `SHARK-${limpio}`;
+    const limpio = codigo.trim().toUpperCase().replace(/^SHARK[-\s]*/, '');
+    return `SHARK-${limpio}`;
   }
 }

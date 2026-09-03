@@ -1,7 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import {
   Firestore,
-  addDoc,
   collection,
   doc,
   getDoc,
@@ -45,6 +44,12 @@ export class PointsService {
    * Firestore no permite consultas dentro de una — por eso también se lee el tier actual
    * del socio antes de abrir la transacción, para saber si le toca ventana de 6 meses
    * (Cobre/Silver) o de 3 (Gold/Elite).
+   *
+   * El movimiento se escribe con `tx.set` DENTRO de la misma transacción (con un id
+   * pregenerado por `doc()`, no `addDoc` después) — igual que `ajustarPuntos` del lado del
+   * servidor (puntos.ts). Con `addDoc` afuera, un fallo justo entre las dos llamadas dejaba
+   * los puntos acreditados sin su movimiento en el libro contable, y `sumarPuntosVigentes`
+   * (que solo cuenta desde `transactions`) quedaba mal para siempre a partir de ahí.
    */
   async registrarCompra(uid: string, monto: number, operadorUid: string): Promise<ResultadoCompra> {
     if (!Number.isFinite(monto) || monto <= 0) {
@@ -55,6 +60,7 @@ export class PointsService {
     const tierActual = await this.tierActual(uid);
     const vigentesPrevios = await this.sumarPuntosVigentes(uid, tierActual);
     const ahora = new Date().toISOString();
+    const movimientoRef = doc(this.transaccionesCol());
 
     const movimiento: Omit<Transaction, 'id'> = {
       uid,
@@ -66,7 +72,7 @@ export class PointsService {
       fecha: ahora,
     };
 
-    const resultado = await runTransaction(this.firestore, async (tx) => {
+    return runTransaction(this.firestore, async (tx) => {
       const userRef = doc(this.firestore, 'users', uid);
       const snap = await tx.get(userRef);
       if (!snap.exists()) throw new Error('No se encontró la ficha del socio.');
@@ -82,6 +88,7 @@ export class PointsService {
         tier: tierNuevo,
         ultimaCompra: ahora,
       });
+      tx.set(movimientoRef, movimiento);
 
       return {
         puntosOtorgados: puntos,
@@ -91,9 +98,6 @@ export class PointsService {
         subioDeNivel: tierNuevo !== socio.tier,
       } satisfies ResultadoCompra;
     });
-
-    await addDoc(this.transaccionesCol(), movimiento);
-    return resultado;
   }
 
   /** Ajuste manual de puntos desde el panel, positivo o negativo. */
@@ -110,6 +114,7 @@ export class PointsService {
 
     const tierActual = await this.tierActual(uid);
     const vigentesPrevios = await this.sumarPuntosVigentes(uid, tierActual);
+    const movimientoRef = doc(this.transaccionesCol());
 
     await runTransaction(this.firestore, async (tx) => {
       const userRef = doc(this.firestore, 'users', uid);
@@ -129,17 +134,17 @@ export class PointsService {
         puntosVigentes: vigentes,
         tier: tierPorPuntos(vigentes),
       });
-    });
 
-    await addDoc(this.transaccionesCol(), {
-      uid,
-      tipo,
-      monto: null,
-      puntos,
-      descripcion,
-      operadorUid,
-      fecha: new Date().toISOString(),
-    } satisfies Omit<Transaction, 'id'>);
+      tx.set(movimientoRef, {
+        uid,
+        tipo,
+        monto: null,
+        puntos,
+        descripcion,
+        operadorUid,
+        fecha: new Date().toISOString(),
+      } satisfies Omit<Transaction, 'id'>);
+    });
   }
 
   /**

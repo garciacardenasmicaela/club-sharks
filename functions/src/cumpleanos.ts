@@ -101,16 +101,19 @@ function plantillaCumpleanos(nombre: string, cupon: Coupon, puntos: number): str
  * diario como el botón manual del panel de Comunicación, así ninguno de los dos regala
  * puntos ni cupones dos veces, y el botón manual queda con el mismo efecto que la corrida
  * automática (antes solo acreditaba puntos, sin cupón ni correo).
+ *
+ * La reserva de `birthdayRuns/{fecha}` se hace con `ref.create()` ANTES de acreditar nada,
+ * no con un `get()` al principio y un `set()` al final: entre esas dos puntas pasa todo el
+ * trabajo real (un `await` por socio), así que si el scheduler y el botón manual —o dos
+ * clicks del botón— entraban casi al mismo tiempo, los dos podían pasar el chequeo del
+ * `get()` antes de que cualquiera hubiera llegado a escribir el `set()`, y cada cumpleañero
+ * terminaba acreditado el doble. `create()` falla si el documento ya existe, así que solo
+ * uno de los dos gana la carrera (mismo patrón que ya usa `emitirCuponCumpleanos` acá abajo
+ * para los códigos de cupón).
  */
 async function correrCumpleanos(ahora: Date): Promise<BirthdayRun> {
   const clave = claveFecha(ahora);
   const ref = db.collection('birthdayRuns').doc(clave);
-
-  const yaCorrida = await ref.get();
-  if (yaCorrida.exists) {
-    logger.info(`correrCumpleanos: ${clave} ya se había corrido.`);
-    return yaCorrida.data() as BirthdayRun;
-  }
 
   const settingsSnap = await db.collection('settings').doc('general').get();
   const puntosPorSocio = settingsSnap.exists
@@ -118,6 +121,21 @@ async function correrCumpleanos(ahora: Date): Promise<BirthdayRun> {
     : SETTINGS_POR_DEFECTO.puntosCumpleanos;
 
   const cumpleaneros = await cumpleanosDe(ahora);
+
+  const corridaReservada: BirthdayRun = {
+    fecha: clave,
+    socios: cumpleaneros.map((s) => s.uid),
+    puntosPorSocio,
+    ejecutadaEn: new Date().toISOString(),
+  };
+
+  try {
+    await ref.create(corridaReservada);
+  } catch {
+    logger.info(`correrCumpleanos: ${clave} ya se había corrido.`);
+    const yaCorrida = await ref.get();
+    return yaCorrida.data() as BirthdayRun;
+  }
 
   for (const socio of cumpleaneros) {
     await ajustarPuntos(
@@ -141,16 +159,8 @@ async function correrCumpleanos(ahora: Date): Promise<BirthdayRun> {
     }
   }
 
-  const corrida: BirthdayRun = {
-    fecha: clave,
-    socios: cumpleaneros.map((s) => s.uid),
-    puntosPorSocio,
-    ejecutadaEn: new Date().toISOString(),
-  };
-  await ref.set(corrida);
-
   logger.info(`correrCumpleanos: ${cumpleaneros.length} socios acreditados para ${clave}.`);
-  return corrida;
+  return corridaReservada;
 }
 
 /** Corrida diaria automática. */

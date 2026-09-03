@@ -87,6 +87,18 @@ describe('CouponService', () => {
       await service.buscarPorCodigo('shark-ab12');
       expect(docMock).toHaveBeenCalledWith(expect.anything(), 'coupons', 'SHARK-AB12');
     });
+
+    it('no duplica el prefijo si lo dictaron sin el guión (ej. "SHARK89X2")', async () => {
+      getDocMock.mockResolvedValue({ exists: () => false } as never);
+      await service.buscarPorCodigo('SHARK89X2');
+      expect(docMock).toHaveBeenCalledWith(expect.anything(), 'coupons', 'SHARK-89X2');
+    });
+
+    it('tampoco lo duplica si escriben "shark" en minúscula pegado al código', async () => {
+      getDocMock.mockResolvedValue({ exists: () => false } as never);
+      await service.buscarPorCodigo('shark89x2');
+      expect(docMock).toHaveBeenCalledWith(expect.anything(), 'coupons', 'SHARK-89X2');
+    });
   });
 
   describe('quemar', () => {

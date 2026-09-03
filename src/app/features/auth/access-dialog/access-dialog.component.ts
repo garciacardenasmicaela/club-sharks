@@ -9,6 +9,7 @@ import {
 } from '@angular/forms';
 import { Router } from '@angular/router';
 import { catchError, map, of, switchMap, timer } from 'rxjs';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
@@ -227,6 +228,7 @@ export class AccessDialogComponent {
   private readonly users = inject(UserService);
   private readonly router = inject(Router);
   private readonly servicio = inject(AccessDialogService);
+  private readonly alerts = inject(AlertService);
   private readonly caja = viewChild<ElementRef<HTMLElement>>('caja');
   private readonly primerFoco = viewChild<ElementRef<HTMLElement>>('primerFoco');
 
@@ -403,7 +405,10 @@ export class AccessDialogComponent {
     this.error.set('');
     try {
       await this.auth.recuperarPassword(email);
-      this.error.set(`Te enviamos un correo a ${email} para que cambies tu contraseña.`);
+      // AlertService, no this.error: es una confirmación de que salió bien, no un error —
+      // mostrarla en el cartel rojo de acá arriba (role="alert") le hacía pensar al socio
+      // que algo había fallado justo cuando el pedido de recuperación funcionó.
+      this.alerts.ok(`Te enviamos un correo a ${email} para que cambies tu contraseña.`);
     } catch (error) {
       this.error.set(mensajeDeError(error));
     }
