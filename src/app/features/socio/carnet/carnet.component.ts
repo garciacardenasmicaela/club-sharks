@@ -17,7 +17,7 @@ export const PREFIJO_QR_CARNET = 'SHARKS:';
       <div>
         <span class="member-eyebrow">Identificación personal</span>
         <h1>Mi carnet digital</h1>
-        <p>Tu acceso rápido para acreditar compras en cualquier sucursal Sharks.</p>
+        <p>Mostrá este código en el mostrador para identificarte y sumar puntos al instante, sin tener que decir tu DNI.</p>
       </div>
       <span class="status-pill"><app-icon [node]="icons.badgeCheck" [size]="16" /> Credencial activa</span>
     </div>

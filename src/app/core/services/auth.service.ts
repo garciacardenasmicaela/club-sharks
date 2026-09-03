@@ -8,6 +8,7 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
+  verifyBeforeUpdateEmail,
 } from '@angular/fire/auth';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { AppUser, RegistroData } from '../models/user.model';
@@ -127,6 +128,19 @@ export class AuthService {
 
   async recuperarPassword(email: string): Promise<void> {
     await sendPasswordResetEmail(this.auth, email.trim().toLowerCase());
+  }
+
+  /**
+   * Pide el cambio de correo con verificación previa: Firebase manda un enlace de
+   * confirmación a la dirección NUEVA, y recién ahí queda como el correo real de la
+   * cuenta — nunca de forma inmediata. Por eso no toca la ficha en Firestore acá: hasta que
+   * el socio confirme, `email` en la ficha tiene que seguir siendo el correo con el que
+   * inicia sesión hoy, no el pedido.
+   */
+  async cambiarEmail(nuevoEmail: string): Promise<void> {
+    const fbUser = this._firebaseUser();
+    if (!fbUser) throw new Error('Necesitás iniciar sesión.');
+    await verifyBeforeUpdateEmail(fbUser, nuevoEmail.trim().toLowerCase());
   }
 
   /** Relee la ficha desde Firestore, para refrescar puntos y nivel tras una operación. */

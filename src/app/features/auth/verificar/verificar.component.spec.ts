@@ -67,7 +67,7 @@ describe('VerificarComponent', () => {
   });
 
   afterEach(() => {
-    document.body.classList.remove('tema-auth');
+    document.body.classList.remove('tema-portal');
   });
 
   it('se crea correctamente', () => {
@@ -75,9 +75,9 @@ describe('VerificarComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('aplica el tema tema-auth al body', () => {
+  it('aplica el tema tema-portal al body (el mismo fondo claro que el resto del rediseño)', () => {
     crear();
-    expect(document.body.classList.contains('tema-auth')).toBe(true);
+    expect(document.body.classList.contains('tema-portal')).toBe(true);
   });
 
   it('muestra el correo del socio logueado', () => {

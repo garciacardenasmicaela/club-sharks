@@ -11,26 +11,33 @@ import { aplicarTemaBody } from '../../core/utils/tema-body';
  * su nombre y correo) como para quien no puede entrar a su cuenta y llega desde el login o
  * la pantalla de verificación. El correo del club nunca se muestra acá — todo pasa por la
  * Cloud Function `enviarSoporte`.
+ *
+ * tema-portal, no tema-auth: mismo motivo que verificar.component.ts — sin shell propio,
+ * pero con los tokens/clases reales del rediseño en vez de la piel vieja.
  */
 @Component({
   selector: 'app-soporte',
   imports: [ReactiveFormsModule, RouterLink],
-  styleUrl: './soporte.component.scss',
   template: `
-    <section class="page angosta">
-      <h1>Soporte técnico</h1>
-      <p class="lead">
-        Para problemas con la web o tu cuenta: no te llegó el código, no podés ingresar, algo
-        no funciona como debería. Te contestamos por correo.
-      </p>
+    <main class="member-main member-shell soporte-shell">
+      <div class="member-heading panel-heading">
+        <div>
+          <span class="member-eyebrow">Canal directo de asistencia</span>
+          <h1>Soporte técnico</h1>
+          <p>
+            Para problemas con la web o tu cuenta: no te llegó el código, no podés ingresar, algo
+            no funciona como debería. Te contestamos por correo.
+          </p>
+        </div>
+      </div>
 
-      <div class="card">
+      <div class="surface-card soporte-card">
         @if (enviado()) {
           <p class="alert ok">
             Listo, recibimos tu mensaje. Te vamos a responder a
             {{ auth.estaLogueado() ? 'tu correo' : correoEnviado() }} a la brevedad.
           </p>
-          <a class="btn ghost" routerLink="/">Volver al inicio</a>
+          <a class="button button-ghost" routerLink="/">Volver al inicio</a>
         } @else {
           <form [formGroup]="form" (ngSubmit)="enviar()">
             @if (error()) {
@@ -67,7 +74,7 @@ import { aplicarTemaBody } from '../../core/utils/tema-body';
               }
             </div>
 
-            <button class="btn" type="submit" [disabled]="form.invalid || enviando()">
+            <button class="button button-primary" type="submit" [disabled]="form.invalid || enviando()">
               @if (enviando()) {
                 <span class="spinner" aria-hidden="true"></span>
               }
@@ -76,8 +83,18 @@ import { aplicarTemaBody } from '../../core/utils/tema-body';
           </form>
         }
       </div>
-    </section>
+    </main>
   `,
+  styles: [
+    `
+      .soporte-shell {
+        max-width: 34rem;
+      }
+      .soporte-card {
+        margin-top: 1.75rem;
+      }
+    `,
+  ],
 })
 export class SoporteComponent {
   private readonly fb = inject(FormBuilder);
@@ -90,7 +107,7 @@ export class SoporteComponent {
   readonly correoEnviado = signal('');
 
   constructor() {
-    aplicarTemaBody('tema-auth');
+    aplicarTemaBody('tema-portal');
   }
 
   readonly form = this.fb.nonNullable.group({

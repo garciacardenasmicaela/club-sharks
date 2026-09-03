@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { gsap } from 'gsap';
 import type { IconNode } from 'lucide';
 import { AuthService } from '../../../core/services/auth.service';
+import { FooterComponent } from '../../../shared/components/footer/footer.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import * as icons from '../../../shared/components/icon/lucide-icons';
 
@@ -24,7 +25,7 @@ interface TabPortal {
  */
 @Component({
   selector: 'app-portal-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, FooterComponent],
   styleUrl: './portal-shell.component.scss',
   template: `
     <a class="skip-link" href="#member-content">Saltar al contenido</a>
@@ -74,16 +75,7 @@ interface TabPortal {
       <router-outlet (activate)="alCambiarPanel()" />
     </main>
 
-    <footer class="member-footer">
-      <div class="member-shell">
-        <div><strong>Club Sharks</strong><span>Comunidad, progreso y pertenencia.</span></div>
-        <div class="member-footer-links">
-          <a routerLink="/socio/soporte">Soporte para socios</a>
-          <a href="https://www.instagram.com/sharkstucuman" target="_blank" rel="noopener noreferrer">Instagram</a>
-          <span>v2.0</span>
-        </div>
-      </div>
-    </footer>
+    <app-footer />
   `,
 })
 export class PortalShellComponent implements OnInit, OnDestroy {

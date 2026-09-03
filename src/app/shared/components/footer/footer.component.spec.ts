@@ -14,12 +14,48 @@ describe('FooterComponent', () => {
     fixture.detectChanges();
   });
 
+  function linkConTexto(texto: string): HTMLAnchorElement | undefined {
+    const links: HTMLAnchorElement[] = fixture.nativeElement.querySelectorAll('a');
+    return [...links].find((a) => a.textContent?.trim().includes(texto));
+  }
+
   it('se crea correctamente', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
+  it('el logo lleva al inicio', () => {
+    const logo: HTMLAnchorElement = fixture.nativeElement.querySelector('a.brand');
+    expect(logo.getAttribute('href')).toBe('/');
+  });
+
   it('el link de soporte apunta a /soporte', () => {
-    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a');
-    expect(link.getAttribute('href')).toBe('/soporte');
+    const link = linkConTexto('Soporte técnico');
+    expect(link?.getAttribute('href')).toBe('/soporte');
+  });
+
+  it('los links de "Explorar" van al inicio con el fragmento de cada sección', () => {
+    expect(linkConTexto('Cómo funciona')?.getAttribute('href')).toBe('/#como-funciona');
+    expect(linkConTexto('Niveles')?.getAttribute('href')).toBe('/#niveles');
+    expect(linkConTexto('Beneficios')?.getAttribute('href')).toBe('/#beneficios');
+  });
+
+  it('el link a la tienda abre en una pestaña nueva', () => {
+    const link = linkConTexto('Tienda online');
+    expect(link?.getAttribute('href')).toBe('https://www.sharkstucuman.com.ar');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('muestra los tres links de redes sociales activos y el de WhatsApp como pendiente', () => {
+    const activos: HTMLAnchorElement[] = fixture.nativeElement.querySelectorAll('a.social-link');
+    expect(activos.length).toBe(3);
+
+    const pendiente = fixture.nativeElement.querySelector('span.social-link.is-pending');
+    expect(pendiente).toBeTruthy();
+  });
+
+  it('muestra el año actual en el copyright', () => {
+    const texto = fixture.nativeElement.textContent as string;
+    expect(texto).toContain(`© ${new Date().getFullYear()} Club Sharks`);
   });
 });

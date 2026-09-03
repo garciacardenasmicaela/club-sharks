@@ -3,10 +3,9 @@ import { RouterLink } from '@angular/router';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { siFacebook, siInstagram, siTiktok, siWhatsapp } from 'simple-icons';
 import { AuthService } from '../../core/services/auth.service';
 import { AccessDialogService } from '../auth/access-dialog/access-dialog.service';
-import { BrandIconComponent } from '../../shared/components/icon/brand-icon.component';
+import { FooterComponent } from '../../shared/components/footer/footer.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import * as icons from '../../shared/components/icon/lucide-icons';
 
@@ -26,7 +25,7 @@ import * as icons from '../../shared/components/icon/lucide-icons';
  */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, IconComponent, BrandIconComponent],
+  imports: [RouterLink, IconComponent, FooterComponent],
   styleUrl: './home.component.scss',
   template: `
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -41,10 +40,10 @@ import * as icons from '../../shared/components/icon/lucide-icons';
         </a>
 
         <nav class="desktop-nav" aria-label="Navegación principal">
-          <a href="#como-funciona">Cómo funciona</a>
-          <a href="#niveles">Niveles</a>
-          <a href="#beneficios">Beneficios</a>
-          <a href="#comunidad">Comunidad</a>
+          <a href="#como-funciona" (click)="scrollASeccion('como-funciona', $event)">Cómo funciona</a>
+          <a href="#niveles" (click)="scrollASeccion('niveles', $event)">Niveles</a>
+          <a href="#beneficios" (click)="scrollASeccion('beneficios', $event)">Beneficios</a>
+          <a href="#comunidad" (click)="scrollASeccion('comunidad', $event)">Comunidad</a>
           <a href="https://www.sharkstucuman.com.ar" target="_blank" rel="noopener noreferrer">Tienda ↗</a>
         </nav>
 
@@ -75,10 +74,10 @@ import * as icons from '../../shared/components/icon/lucide-icons';
 
     <div class="mobile-menu" id="mobile-menu" [attr.aria-hidden]="!menuAbierto()" [class.is-open]="menuAbierto()">
       <nav aria-label="Navegación móvil">
-        <a href="#como-funciona" (click)="menuAbierto.set(false)"><span>01</span>Cómo funciona</a>
-        <a href="#niveles" (click)="menuAbierto.set(false)"><span>02</span>Niveles</a>
-        <a href="#beneficios" (click)="menuAbierto.set(false)"><span>03</span>Beneficios</a>
-        <a href="#comunidad" (click)="menuAbierto.set(false)"><span>04</span>Comunidad</a>
+        <a href="#como-funciona" (click)="menuAbierto.set(false); scrollASeccion('como-funciona', $event)"><span>01</span>Cómo funciona</a>
+        <a href="#niveles" (click)="menuAbierto.set(false); scrollASeccion('niveles', $event)"><span>02</span>Niveles</a>
+        <a href="#beneficios" (click)="menuAbierto.set(false); scrollASeccion('beneficios', $event)"><span>03</span>Beneficios</a>
+        <a href="#comunidad" (click)="menuAbierto.set(false); scrollASeccion('comunidad', $event)"><span>04</span>Comunidad</a>
         <a href="https://www.sharkstucuman.com.ar" target="_blank" rel="noopener noreferrer"><span>05</span>Tienda online ↗</a>
       </nav>
       @if (auth.estaLogueado()) {
@@ -318,54 +317,7 @@ import * as icons from '../../shared/components/icon/lucide-icons';
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="container">
-        <div class="footer-top">
-          <div class="footer-brand">
-            <a class="brand" routerLink="/" aria-label="Club Sharks, ir al inicio">
-              <picture>
-                <source srcset="/img/logo-sharks.webp" type="image/webp" />
-                <img src="/img/logo-sharks.png" alt="Sharks" width="1200" height="733" />
-              </picture>
-            </a>
-            <p>Comunidad, progreso y pertenencia. Una experiencia que acompaña tu movimiento.</p>
-          </div>
-          <div class="footer-nav">
-            <div>
-              <h3>Explorar</h3>
-              <a href="#como-funciona">Cómo funciona</a>
-              <a href="#niveles">Niveles</a>
-              <a href="#beneficios">Beneficios</a>
-              <a href="https://www.sharkstucuman.com.ar" target="_blank" rel="noopener noreferrer">Tienda online ↗</a>
-            </div>
-            <div>
-              <h3>Ayuda y comunidad</h3>
-              <a routerLink="/soporte">Soporte técnico</a>
-              <span class="social-label">Seguinos</span>
-              <div class="social-links" aria-label="Redes sociales y comunidad de Sharks">
-                <a class="social-link" href="https://www.instagram.com/sharkstucuman?igsi=NXZiZWsydWozYnFu" target="_blank" rel="noopener noreferrer" aria-label="Instagram de Sharks Tucumán" title="Instagram">
-                  <app-brand-icon [path]="brandIcons.instagram" />
-                </a>
-                <a class="social-link" href="https://www.tiktok.com/@sharkstucuman_?_r=1&_t=ZS-99Im9LzUpuh" target="_blank" rel="noopener noreferrer" aria-label="TikTok de Sharks Tucumán" title="TikTok">
-                  <app-brand-icon [path]="brandIcons.tiktok" />
-                </a>
-                <a class="social-link" href="https://www.facebook.com/profile.php?id=100068814853561" target="_blank" rel="noopener noreferrer" aria-label="Facebook de Sharks Tucumán" title="Facebook">
-                  <app-brand-icon [path]="brandIcons.facebook" />
-                </a>
-                <span class="social-link is-pending" role="img" aria-label="Comunidad de WhatsApp, enlace pendiente de creación" title="Comunidad de WhatsApp · enlace pendiente">
-                  <app-brand-icon [path]="brandIcons.whatsapp" />
-                </span>
-              </div>
-              <small class="social-status">Comunidad de WhatsApp: enlace pendiente de creación.</small>
-            </div>
-          </div>
-        </div>
-        <div class="footer-bottom">
-          <span>© {{ anioActual }} Club Sharks</span>
-          <div><span>Privacidad · pendiente</span><span>Términos · pendiente</span><span>v2.0</span></div>
-        </div>
-      </div>
-    </footer>
+    <app-footer />
   `,
 })
 export class HomeComponent implements OnInit, OnDestroy {
@@ -373,14 +325,6 @@ export class HomeComponent implements OnInit, OnDestroy {
   private readonly accessDialogService = inject(AccessDialogService);
 
   protected readonly icons = icons;
-  protected readonly brandIcons = {
-    instagram: siInstagram.path,
-    tiktok: siTiktok.path,
-    facebook: siFacebook.path,
-    whatsapp: siWhatsapp.path,
-  };
-
-  readonly anioActual = new Date().getFullYear();
   readonly scrolleado = signal(false);
   readonly menuAbierto = signal(false);
 
@@ -551,6 +495,27 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   abrirAcceso(tab: 'login' | 'signup'): void {
     this.accessDialogService.abrir(tab);
+  }
+
+  /**
+   * Los links del nav a #como-funciona/#niveles/etc con el salto nativo del navegador se
+   * sentían bruscos al lado del resto de la página, que scrollea suave con Lenis — esto los
+   * hace pasar por esa misma animación en vez del salto instantáneo. El offset negativo
+   * replica el scroll-padding-top:var(--sk-header-height) que ya usa el scroll nativo, para
+   * no dejar el título de la sección tapado bajo el header fijo.
+   *
+   * Fallback a scrollIntoView nativo (con behavior:'smooth', soportado en todos los
+   * navegadores modernos) si Lenis todavía no se terminó de montar cuando se hace el
+   * click — más lento en arrancar pero nunca deja un salto brusco.
+   */
+  scrollASeccion(id: string, evento: Event): void {
+    evento.preventDefault();
+    const destino = document.getElementById(id);
+    if (this.lenis) {
+      this.lenis.scrollTo(`#${id}`, { offset: -88, duration: 1.05 });
+    } else {
+      destino?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   @HostListener('window:scroll')

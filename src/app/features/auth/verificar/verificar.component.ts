@@ -10,20 +10,30 @@ import { aplicarTemaBody } from '../../../core/utils/tema-body';
  *
  * El socio recibe un código de 6 dígitos por correo (enviado por la Cloud Function
  * `enviarCodigoVerificacion` vía Resend) y lo carga acá.
+ *
+ * tema-portal, no tema-auth: esta pantalla no tiene shell propio (no vive dentro de
+ * PortalShellComponent), así que arma su propio fondo claro y tarjeta centrada, pero con
+ * los mismos tokens y clases (.surface-card, .field, .button) que ya usa el resto del
+ * rediseño — no la piel vieja (.page/.card/.btn) que dejaba esta pantalla con otra
+ * tipografía y sin el navbar/footer actuales.
  */
 @Component({
   selector: 'app-verificar',
   imports: [FormsModule, RouterLink],
-  styleUrl: './verificar.component.scss',
   template: `
-    <section class="page angosta">
-      <h1>Verificá tu correo</h1>
-      <p class="lead">
-        Te enviamos un código de 6 dígitos a <strong>{{ auth.appUser()?.email }}</strong
-        >. Cargalo acá para confirmar tu cuenta.
-      </p>
+    <main class="member-main member-shell verificar-shell">
+      <div class="member-heading panel-heading">
+        <div>
+          <span class="member-eyebrow">Verificación de cuenta</span>
+          <h1>Verificá tu correo</h1>
+          <p>
+            Te enviamos un código de 6 dígitos a <strong>{{ auth.appUser()?.email }}</strong
+            >. Cargalo acá para confirmar tu cuenta.
+          </p>
+        </div>
+      </div>
 
-      <div class="card">
+      <div class="surface-card verificar-card">
         @if (error()) {
           <p class="alert error" role="alert">{{ error() }}</p>
         }
@@ -33,7 +43,7 @@ import { aplicarTemaBody } from '../../../core/utils/tema-body';
 
         @if (auth.estaVerificado()) {
           <p class="alert ok" role="status">Tu cuenta ya está verificada.</p>
-          <button class="btn" type="button" (click)="irAlPanel()">Ir a mi panel</button>
+          <button class="button button-primary button-full" type="button" (click)="irAlPanel()">Ir a mi panel</button>
         } @else {
           <form (ngSubmit)="verificar()">
             <div class="field">
@@ -51,14 +61,14 @@ import { aplicarTemaBody } from '../../../core/utils/tema-body';
                 <span class="error">El código tiene que tener 6 dígitos.</span>
               }
             </div>
-            <div class="row">
-              <button class="btn" type="submit" [disabled]="ocupado() || codigo().length !== 6">
+            <div class="verificar-acciones">
+              <button class="button button-primary" type="submit" [disabled]="ocupado() || codigo().length !== 6">
                 @if (verificando()) {
                   <span class="spinner" aria-hidden="true"></span>
                 }
                 {{ verificando() ? 'Verificando…' : 'Verificar' }}
               </button>
-              <button class="btn ghost" type="button" [disabled]="ocupado()" (click)="reenviar()">
+              <button class="button button-ghost" type="button" [disabled]="ocupado()" (click)="reenviar()">
                 @if (reenviando()) {
                   <span class="spinner" aria-hidden="true"></span>
                 }
@@ -66,14 +76,35 @@ import { aplicarTemaBody } from '../../../core/utils/tema-body';
               </button>
             </div>
           </form>
-          <p class="muted revisar-spam">
+          <p class="muted verificar-nota">
             Si no te llegó, revisá la carpeta de correo no deseado.
             ¿Seguís sin recibirlo? <a routerLink="/soporte">Contactar soporte</a>.
           </p>
         }
       </div>
-    </section>
+    </main>
   `,
+  styles: [
+    `
+      .verificar-shell {
+        max-width: 32rem;
+      }
+      .verificar-card {
+        margin-top: 1.75rem;
+      }
+      .verificar-acciones {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 0.4rem;
+      }
+      .verificar-nota {
+        font-size: 0.82rem;
+        margin-top: 1.25rem;
+      }
+    `,
+  ],
 })
 export class VerificarComponent {
   readonly auth = inject(AuthService);
@@ -88,7 +119,7 @@ export class VerificarComponent {
   readonly codigoTocado = signal(false);
 
   constructor() {
-    aplicarTemaBody('tema-auth');
+    aplicarTemaBody('tema-portal');
   }
 
   async verificar(): Promise<void> {

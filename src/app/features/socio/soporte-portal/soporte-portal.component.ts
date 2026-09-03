@@ -21,7 +21,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
       <div>
         <span class="member-eyebrow">Ayuda exclusiva para socios</span>
         <h1>Soporte</h1>
-        <p>Resolvé inconvenientes técnicos relacionados con tu cuenta Club Sharks.</p>
+        <p>Tu canal directo con el equipo Sharks: contanos qué pasó y te respondemos por correo.</p>
       </div>
       <span class="status-pill support-time-pill">
         <app-icon [node]="icons.info" [size]="16" /> Respuesta en menos de 24 h

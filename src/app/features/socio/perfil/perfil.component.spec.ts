@@ -33,6 +33,7 @@ describe('PerfilComponent', () => {
   let fixture: ComponentFixture<PerfilComponent>;
   let component: PerfilComponent;
   let actualizarMock: ReturnType<typeof vi.fn>;
+  let cambiarEmailMock: ReturnType<typeof vi.fn>;
   let recargarFichaMock: ReturnType<typeof vi.fn>;
   let appUserSignal: ReturnType<typeof signal<AppUser | null>>;
 
@@ -44,32 +45,39 @@ describe('PerfilComponent', () => {
 
   beforeEach(() => {
     actualizarMock = vi.fn().mockResolvedValue(undefined);
+    cambiarEmailMock = vi.fn().mockResolvedValue(undefined);
     recargarFichaMock = vi.fn().mockResolvedValue(undefined);
     appUserSignal = signal<AppUser | null>(fichaBase());
 
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { appUser: appUserSignal, recargarFicha: recargarFichaMock } },
+        {
+          provide: AuthService,
+          useValue: { appUser: appUserSignal, recargarFicha: recargarFichaMock, cambiarEmail: cambiarEmailMock },
+        },
         { provide: UserService, useValue: { actualizar: actualizarMock } },
       ],
     });
   });
 
-  it('se crea correctamente y precarga el formulario con los datos del socio', () => {
+  it('se crea correctamente y precarga el formulario con teléfono y correo del socio', () => {
     crear();
     expect(component).toBeTruthy();
     expect(component.form.getRawValue()).toEqual({
-      nombre: 'Ana',
-      apellido: 'Test',
       telefono: '3815551234',
+      email: 'ana@test.com',
     });
   });
 
-  it('enmascara el DNI y el email del socio', () => {
+  it('nombre, apellido y DNI no son parte del formulario — quedan fijos, solo de lectura', () => {
+    crear();
+    expect(Object.keys(component.form.controls)).toEqual(['telefono', 'email']);
+  });
+
+  it('enmascara el DNI del socio', () => {
     crear();
     expect(component.dniEnmascarado()).toBe('•••• 1222');
-    expect(component.emailEnmascarado()).toBe('a•••@test.com');
   });
 
   it('nivel() devuelve el nombre legible del tier', () => {
@@ -91,15 +99,14 @@ describe('PerfilComponent', () => {
     // siempre — con effect() reacciona cuando el signal cambia después.
     appUserSignal.set(null);
     crear();
-    expect(component.form.getRawValue()).toEqual({ nombre: '', apellido: '', telefono: '' });
+    expect(component.form.getRawValue()).toEqual({ telefono: '', email: '' });
 
     appUserSignal.set(fichaBase());
     fixture.detectChanges();
 
     expect(component.form.getRawValue()).toEqual({
-      nombre: 'Ana',
-      apellido: 'Test',
       telefono: '3815551234',
+      email: 'ana@test.com',
     });
   });
 
@@ -114,12 +121,12 @@ describe('PerfilComponent', () => {
     it('al cancelar la edición, descarta cambios sin guardar y vuelve a los datos del socio', () => {
       crear();
       component.alternarEdicion();
-      component.form.patchValue({ nombre: 'Cambiado' });
+      component.form.patchValue({ telefono: '000' });
 
       component.alternarEdicion();
 
       expect(component.editando()).toBe(false);
-      expect(component.form.getRawValue().nombre).toBe('Ana');
+      expect(component.form.getRawValue().telefono).toBe('3815551234');
     });
   });
 
@@ -142,7 +149,7 @@ describe('PerfilComponent', () => {
     it('con el formulario inválido, no llama a UserService', async () => {
       crear();
       component.alternarEdicion();
-      component.form.patchValue({ nombre: '' });
+      component.form.patchValue({ email: 'no-es-un-correo' });
 
       await component.guardar();
 
@@ -150,22 +157,42 @@ describe('PerfilComponent', () => {
       expect(component.form.touched).toBe(true);
     });
 
-    it('en éxito, actualiza la ficha, recarga la sesión y sale de edición', async () => {
+    it('si solo cambia el teléfono, actualiza la ficha y no toca el correo', async () => {
       crear();
       component.alternarEdicion();
       component.form.patchValue({ telefono: '3815559999' });
 
       await component.guardar();
 
-      expect(actualizarMock).toHaveBeenCalledWith('socio-1', {
-        nombre: 'Ana',
-        apellido: 'Test',
-        telefono: '3815559999',
-      });
+      expect(actualizarMock).toHaveBeenCalledWith('socio-1', { telefono: '3815559999' });
+      expect(cambiarEmailMock).not.toHaveBeenCalled();
       expect(recargarFichaMock).toHaveBeenCalled();
       expect(component.editando()).toBe(false);
       expect(component.aviso()).toBe('Listo, guardamos tus datos.');
       expect(component.guardando()).toBe(false);
+    });
+
+    it('si cambia el correo, pide la verificación por Auth y avisa que queda pendiente', async () => {
+      crear();
+      component.alternarEdicion();
+      component.form.patchValue({ email: 'nueva@test.com' });
+
+      await component.guardar();
+
+      expect(actualizarMock).toHaveBeenCalledWith('socio-1', { telefono: '3815551234' });
+      expect(cambiarEmailMock).toHaveBeenCalledWith('nueva@test.com');
+      expect(component.aviso()).toContain('enlace de confirmación');
+    });
+
+    it('un correo igual al actual (mismo valor, otras mayúsculas) no dispara el cambio', async () => {
+      crear();
+      component.alternarEdicion();
+      component.form.patchValue({ email: 'ANA@TEST.COM' });
+
+      await component.guardar();
+
+      expect(cambiarEmailMock).not.toHaveBeenCalled();
+      expect(component.aviso()).toBe('Listo, guardamos tus datos.');
     });
 
     it('en error, muestra el mensaje y se queda en modo edición', async () => {

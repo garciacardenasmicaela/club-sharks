@@ -5,7 +5,7 @@ import { tierDef } from '../../../core/config/club-rules';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
-import { enmascararDni, enmascararEmail } from '../../../core/utils/mask';
+import { enmascararDni } from '../../../core/utils/mask';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import * as icons from '../../../shared/components/icon/lucide-icons';
 
@@ -17,7 +17,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
       <div>
         <span class="member-eyebrow">Tu cuenta personal</span>
         <h1>Mi perfil</h1>
-        <p>Consultá y mantené actualizados tus datos básicos de Club Sharks.</p>
+        <p>Resumen de tus datos de cuenta en Club Sharks.</p>
       </div>
       <span class="status-pill"><app-icon [node]="icons.shieldCheck" [size]="16" /> Datos protegidos</span>
     </div>
@@ -47,7 +47,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
             <div>
               <span class="card-kicker">Información personal</span>
               <h2>Datos básicos</h2>
-              <p>Los datos enmascarados protegen tu identidad en esta vista.</p>
+              <p>Podés actualizar tu teléfono y tu correo. El resto queda fijo por seguridad.</p>
             </div>
             <button
               class="secondary-action profile-edit"
@@ -63,29 +63,32 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
           <div class="profile-fields">
             <label for="nombre">
               <span>Nombre</span>
-              <input id="nombre" formControlName="nombre" autocomplete="given-name" [readonly]="!editando()" />
+              <input id="nombre" [value]="s.nombre" readonly disabled aria-describedby="fijos" />
             </label>
             <label for="apellido">
               <span>Apellido</span>
-              <input id="apellido" formControlName="apellido" autocomplete="family-name" [readonly]="!editando()" />
+              <input id="apellido" [value]="s.apellido" readonly disabled aria-describedby="fijos" />
             </label>
             <label for="dni">
               <span>DNI</span>
-              <input id="dni" [value]="dniEnmascarado()" readonly aria-describedby="protegido" />
-            </label>
-            <label for="email">
-              <span>Email</span>
-              <input id="email" [value]="emailEnmascarado()" readonly aria-describedby="protegido" />
+              <input id="dni" [value]="dniEnmascarado()" readonly disabled aria-describedby="fijos" />
             </label>
             <label for="telefono">
               <span>Teléfono</span>
               <input id="telefono" formControlName="telefono" type="tel" autocomplete="tel" [readonly]="!editando()" />
             </label>
+            <label for="email">
+              <span>Email</span>
+              <input id="email" formControlName="email" type="email" autocomplete="email" [readonly]="!editando()" />
+              @if (emailInvalido()) {
+                <span class="error">Ingresá un correo válido.</span>
+              }
+            </label>
           </div>
 
-          <p id="protegido" class="profile-protected-note">
-            <app-icon [node]="icons.shieldCheck" [size]="16" /> DNI y email se muestran protegidos. Para
-            modificarlos, contactá a soporte técnico.
+          <p id="fijos" class="profile-protected-note">
+            <app-icon [node]="icons.shieldCheck" [size]="16" /> Para modificar DNI, nombre o apellido
+            cargados por error, comunicate con soporte.
           </p>
 
           @if (error()) {
@@ -124,12 +127,10 @@ export class PerfilComponent {
   readonly aviso = signal('');
 
   readonly dniEnmascarado = computed(() => enmascararDni(this.socio()?.dni ?? ''));
-  readonly emailEnmascarado = computed(() => enmascararEmail(this.socio()?.email ?? ''));
 
   readonly form = this.fb.nonNullable.group({
-    nombre: ['', Validators.required],
-    apellido: ['', Validators.required],
     telefono: ['', Validators.required],
+    email: ['', [Validators.required, Validators.email]],
   });
 
   constructor() {
@@ -160,8 +161,13 @@ export class PerfilComponent {
     return new Date(fechaIso).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
   }
 
-  private cargarForm(s: { nombre: string; apellido: string; telefono: string }): void {
-    this.form.reset({ nombre: s.nombre, apellido: s.apellido, telefono: s.telefono });
+  emailInvalido(): boolean {
+    const control = this.form.controls.email;
+    return control.invalid && control.touched;
+  }
+
+  private cargarForm(s: { telefono: string; email: string }): void {
+    this.form.reset({ telefono: s.telefono, email: s.email });
   }
 
   alternarEdicion(): void {
@@ -174,27 +180,41 @@ export class PerfilComponent {
     this.error.set('');
   }
 
-  cancelar(s: { nombre: string; apellido: string; telefono: string }): void {
+  cancelar(s: { telefono: string; email: string }): void {
     this.cargarForm(s);
     this.editando.set(false);
     this.error.set('');
   }
 
+  /**
+   * Teléfono va directo a la ficha en Firestore. El correo NO — cambiarEmail() solo manda
+   * el enlace de verificación a la dirección nueva, Firebase Auth recién la adopta cuando
+   * el socio lo confirma, así que la ficha se refresca sola en el próximo login/recarga,
+   * nunca se pisa acá con un valor todavía sin confirmar.
+   */
   async guardar(): Promise<void> {
     this.form.markAllAsTouched();
-    const uid = this.socio()?.uid;
-    if (!uid || this.form.invalid || this.guardando()) return;
+    const s = this.socio();
+    if (!s || this.form.invalid || this.guardando()) return;
 
     this.guardando.set(true);
     this.error.set('');
     this.aviso.set('');
 
     try {
-      const { nombre, apellido, telefono } = this.form.getRawValue();
-      await this.users.actualizar(uid, { nombre, apellido, telefono });
+      const { telefono, email } = this.form.getRawValue();
+      await this.users.actualizar(s.uid, { telefono });
+
+      const emailCambio = email.trim().toLowerCase() !== s.email.trim().toLowerCase();
+      if (emailCambio) await this.auth.cambiarEmail(email);
+
       await this.auth.recargarFicha();
       this.editando.set(false);
-      this.aviso.set('Listo, guardamos tus datos.');
+      this.aviso.set(
+        emailCambio
+          ? 'Guardamos tu teléfono. Te enviamos un enlace de confirmación a tu correo nuevo — hasta que lo confirmes, seguís usando el actual para iniciar sesión.'
+          : 'Listo, guardamos tus datos.',
+      );
     } catch (error) {
       this.error.set(mensajeDeError(error));
     } finally {

@@ -13,7 +13,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
       <div>
         <span class="member-eyebrow">Beneficios cerca tuyo</span>
         <h1>Comercios afiliados</h1>
-        <p>Descubrí aliados de la comunidad y los beneficios disponibles para socios.</p>
+        <p>Presentá tu carnet en estos comercios aliados para acceder al descuento o beneficio que ofrece cada uno.</p>
       </div>
       <a class="secondary-action" href="https://www.sharkstucuman.com.ar" target="_blank" rel="noopener noreferrer">
         Ir a la tienda <app-icon [node]="icons.arrowUpRight" [size]="16" />
