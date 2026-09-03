@@ -19,6 +19,18 @@ export const routes: Routes = [
       import('./features/soporte/soporte.component').then((m) => m.SoporteComponent),
   },
   {
+    path: 'terminos',
+    loadComponent: () =>
+      import('./features/legal/terminos/terminos.component').then((m) => m.TerminosComponent),
+  },
+  {
+    path: 'privacidad',
+    loadComponent: () =>
+      import('./features/legal/privacidad/privacidad.component').then(
+        (m) => m.PrivacidadComponent,
+      ),
+  },
+  {
     path: 'verificar',
     canActivate: [authGuard],
     loadComponent: () =>

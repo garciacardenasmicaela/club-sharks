@@ -59,10 +59,10 @@ describe('FooterComponent', () => {
     expect(texto).toContain(`© ${new Date().getFullYear()} Club Sharks`);
   });
 
-  it('Privacidad y Términos son links simples, sin la palabra "pendiente"', () => {
+  it('Privacidad y Términos llevan a sus páginas legales, sin la palabra "pendiente"', () => {
     const texto = fixture.nativeElement.textContent as string;
     expect(texto).not.toContain('pendiente');
-    expect(linkConTexto('Privacidad')?.getAttribute('href')).toBe('#');
-    expect(linkConTexto('Términos')?.getAttribute('href')).toBe('#');
+    expect(linkConTexto('Privacidad')?.getAttribute('href')).toBe('/privacidad');
+    expect(linkConTexto('Términos')?.getAttribute('href')).toBe('/terminos');
   });
 });

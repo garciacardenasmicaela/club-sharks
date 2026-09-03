@@ -2007,6 +2007,44 @@ body.tema-admin .ayuda-admin em {
   padding-left: 1.15rem;
 }
 
+/* Texto largo tipo Términos/Privacidad: usan .surface-card para la tarjeta (ya global),
+   esto de acá es solo la tipografía interna — headings/párrafos/listas — que .surface-card
+   no trae por sí sola (está pensada para dashboards/formularios, no para prosa). Global,
+   no en cada componente, porque TerminosComponent y PrivacidadComponent son dos páginas
+   con la misma estructura. */
+.legal-content h2 {
+  color: var(--sk-navy-900);
+  font-family: var(--sk-font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  margin: 1.9rem 0 .7rem;
+}
+.legal-content h2:first-child {
+  margin-top: 0;
+}
+.legal-content p {
+  color: var(--sk-navy-800);
+  line-height: 1.65;
+  margin: 0 0 .9rem;
+}
+.legal-content ul {
+  display: grid;
+  gap: .5rem;
+  margin: 0 0 .9rem;
+  padding-left: 1.3rem;
+}
+.legal-content li {
+  color: var(--sk-navy-800);
+  line-height: 1.6;
+}
+.legal-content li ul {
+  margin: .5rem 0 0;
+}
+.legal-content strong {
+  color: var(--sk-navy-900);
+}
+
 /* ==========================================================================
    Marca (logo) y footer institucional — globales.
    Nacieron en home.component.ts (la landing) y se traen acá tal cual para que
