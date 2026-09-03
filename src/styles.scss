@@ -2148,6 +2148,9 @@ body.tema-admin .ayuda-admin em {
   color: var(--sk-white);
 }
 @media (width<=760px) {
+  .brand picture {
+    width: 78px;
+  }
   .footer-top {
     grid-template-columns: 1fr;
     gap: 55px;
