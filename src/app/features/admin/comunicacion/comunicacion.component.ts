@@ -4,6 +4,7 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@
 import { TIERS } from '../../../core/config/club-rules';
 import { Campaign } from '../../../core/models/notification.model';
 import { TierId } from '../../../core/models/user.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
@@ -25,9 +26,6 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
 
       @if (error()) {
         <p class="alert error">{{ error() }}</p>
-      }
-      @if (aviso()) {
-        <p class="alert ok">{{ aviso() }}</p>
       }
 
       @if (cargando()) {
@@ -93,12 +91,6 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
             }
             {{ corriendoCumples() ? 'Procesando…' : 'Ejecutar corrida de hoy' }}
           </button>
-
-          @if (resultadoCumples(); as r) {
-            <p class="alert ok resultado">
-              {{ r }}
-            </p>
-          }
         </article>
 
         <article class="card ancha">
@@ -239,17 +231,16 @@ export class ComunicacionComponent {
   private readonly fb = inject(FormBuilder);
   private readonly settings = inject(SettingsService);
   private readonly notifications = inject(NotificationService);
+  private readonly alerts = inject(AlertService);
   readonly tiers = TIERS;
 
   readonly cargando = signal(true);
   readonly error = signal('');
-  readonly aviso = signal('');
   readonly guardandoLema = signal(false);
   readonly guardandoPuntosCumpleanos = signal(false);
   readonly enviando = signal(false);
   readonly guardandoBorrador = signal(false);
   readonly corriendoCumples = signal(false);
-  readonly resultadoCumples = signal('');
   readonly campanas = signal<Campaign[]>([]);
   readonly destinos = signal<TierId[]>([]);
   readonly seleccionadas = signal<Set<string>>(new Set());
@@ -327,16 +318,14 @@ export class ComunicacionComponent {
     }
 
     this.borrandoCampanas.set(true);
-    this.error.set('');
-    this.aviso.set('');
 
     try {
       await this.notifications.eliminarCampanas(ids);
       this.campanas.update((actuales) => actuales.filter((c) => !ids.includes(c.id)));
       this.seleccionadas.set(new Set());
-      this.aviso.set(`${ids.length} campaña${ids.length === 1 ? '' : 's'} borrada${ids.length === 1 ? '' : 's'}.`);
+      this.alerts.ok(`${ids.length} campaña${ids.length === 1 ? '' : 's'} borrada${ids.length === 1 ? '' : 's'}.`);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar el borrado.');
     } finally {
       this.borrandoCampanas.set(false);
     }
@@ -347,15 +336,13 @@ export class ComunicacionComponent {
     if (this.lemaForm.invalid || this.guardandoLema()) return;
 
     this.guardandoLema.set(true);
-    this.error.set('');
-    this.aviso.set('');
 
     try {
       const { lema } = this.lemaForm.getRawValue();
       await this.settings.guardar({ lema });
-      this.aviso.set('Lema guardado.');
+      this.alerts.ok('Lema guardado.');
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar.');
     } finally {
       this.guardandoLema.set(false);
     }
@@ -366,15 +353,13 @@ export class ComunicacionComponent {
     if (this.cumpleanosForm.invalid || this.guardandoPuntosCumpleanos()) return;
 
     this.guardandoPuntosCumpleanos.set(true);
-    this.error.set('');
-    this.aviso.set('');
 
     try {
       const { puntosCumpleanos } = this.cumpleanosForm.getRawValue();
       await this.settings.guardar({ puntosCumpleanos: Number(puntosCumpleanos) });
-      this.aviso.set('Puntos de cumpleaños guardados.');
+      this.alerts.ok('Puntos de cumpleaños guardados.');
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar.');
     } finally {
       this.guardandoPuntosCumpleanos.set(false);
     }
@@ -385,20 +370,18 @@ export class ComunicacionComponent {
     if (this.campanaForm.invalid || this.enviando() || this.guardandoBorrador()) return;
 
     this.enviando.set(true);
-    this.error.set('');
-    this.aviso.set('');
 
     try {
       const { destinatarios } = await this.notifications.enviar({
         ...this.campanaForm.getRawValue(),
         tiersDestino: this.destinos(),
       });
-      this.aviso.set(`Campaña enviada a ${destinatarios} socios.`);
       this.campanaForm.reset();
       this.destinos.set([]);
       this.campanas.set(await this.notifications.listarCampanas());
+      this.alerts.ok(`Campaña enviada a ${destinatarios} socios.`);
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar el envío.');
     } finally {
       this.enviando.set(false);
     }
@@ -409,18 +392,18 @@ export class ComunicacionComponent {
     if (this.campanaForm.invalid || this.guardandoBorrador() || this.enviando()) return;
 
     this.guardandoBorrador.set(true);
-    this.error.set('');
-    this.aviso.set('');
 
     try {
       await this.notifications.guardarBorrador({
         ...this.campanaForm.getRawValue(),
         tiersDestino: this.destinos(),
       });
-      this.aviso.set('Borrador guardado.');
+      this.campanaForm.reset();
+      this.destinos.set([]);
       this.campanas.set(await this.notifications.listarCampanas());
+      this.alerts.ok('Borrador guardado.');
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar.');
     } finally {
       this.guardandoBorrador.set(false);
     }
@@ -428,18 +411,16 @@ export class ComunicacionComponent {
 
   async correrCumples(): Promise<void> {
     this.corriendoCumples.set(true);
-    this.error.set('');
-    this.resultadoCumples.set('');
 
     try {
       const corrida = await this.notifications.correrCumpleanos();
-      this.resultadoCumples.set(
+      this.alerts.ok(
         corrida.socios.length === 0
           ? 'Hoy no cumple años ningún socio.'
           : `${corrida.socios.length} socios recibieron ${corrida.puntosPorSocio} puntos de regalo.`,
       );
     } catch (error) {
-      this.error.set(mensajeDeError(error));
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar la corrida.');
     } finally {
       this.corriendoCumples.set(false);
     }

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Campaign } from '../../../core/models/notification.model';
 import { ClubSettings } from '../../../core/models/settings.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { ComunicacionComponent } from './comunicacion.component';
@@ -39,10 +40,12 @@ describe('ComunicacionComponent', () => {
   let guardarBorradorMock: ReturnType<typeof vi.fn>;
   let correrCumpleanosMock: ReturnType<typeof vi.fn>;
   let confirmSpy: ReturnType<typeof vi.spyOn>;
+  let alerts: AlertService;
 
   function crearComponente(): void {
     fixture = TestBed.createComponent(ComunicacionComponent);
     component = fixture.componentInstance;
+    alerts = TestBed.inject(AlertService);
     fixture.detectChanges();
   }
 
@@ -173,20 +176,22 @@ describe('ComunicacionComponent', () => {
       expect(eliminarCampanasMock).toHaveBeenCalledWith(['c1']);
       expect(component.campanas().map((c) => c.id)).toEqual(['c2']);
       expect(component.seleccionadas()).toEqual(new Set());
-      expect(component.aviso()).toBe('1 campaña borrada.');
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toBe('1 campaña borrada.');
     });
 
     it('con más de una campaña, pluraliza el aviso', async () => {
       component.alternarSeleccion('c2');
       await component.borrarSeleccionadas();
-      expect(component.aviso()).toBe('2 campañas borradas.');
+      expect(alerts.pedido()?.mensaje).toBe('2 campañas borradas.');
     });
 
-    it('si falla, muestra el error', async () => {
+    it('si falla, avisa por AlertService', async () => {
       eliminarCampanasMock.mockRejectedValue({ code: 'unavailable' });
       await component.borrarSeleccionadas();
 
-      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.borrandoCampanas()).toBe(false);
     });
 
@@ -207,14 +212,17 @@ describe('ComunicacionComponent', () => {
       await component.guardarLema();
 
       expect(guardarMock).toHaveBeenCalledWith({ lema: 'Nuevo lema del club' });
-      expect(component.aviso()).toBe('Lema guardado.');
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toBe('Lema guardado.');
+      expect(component.lemaForm.value.lema).toBe('Nuevo lema del club');
     });
 
-    it('si falla, muestra el error', async () => {
+    it('si falla, avisa por AlertService', async () => {
       guardarMock.mockRejectedValue({ code: 'permission-denied' });
       await component.guardarLema();
 
-      expect(component.error()).toBe('No tenés permisos para hacer esta operación.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No tenés permisos para hacer esta operación.');
       expect(component.guardandoLema()).toBe(false);
     });
 
@@ -241,14 +249,17 @@ describe('ComunicacionComponent', () => {
       await component.guardarPuntosCumpleanos();
 
       expect(guardarMock).toHaveBeenCalledWith({ puntosCumpleanos: 2500 });
-      expect(component.aviso()).toBe('Puntos de cumpleaños guardados.');
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toBe('Puntos de cumpleaños guardados.');
+      expect(component.cumpleanosForm.value.puntosCumpleanos).toBe(2500);
     });
 
-    it('si falla, muestra el error', async () => {
+    it('si falla, avisa por AlertService', async () => {
       guardarMock.mockRejectedValue({ code: 'unavailable' });
       await component.guardarPuntosCumpleanos();
 
-      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
     });
 
     it('mientras se está guardando, ignora un segundo pedido', () => {
@@ -285,19 +296,21 @@ describe('ComunicacionComponent', () => {
         cuerpo: 'Cuerpo del mensaje',
         tiersDestino: ['gold', 'elite'],
       });
-      expect(component.aviso()).toBe('Campaña enviada a 12 socios.');
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toBe('Campaña enviada a 12 socios.');
       expect(component.campanaForm.value.asunto).toBeFalsy();
       expect(component.destinos()).toEqual([]);
       expect(listarCampanasMock).toHaveBeenCalledTimes(2);
     });
 
-    it('si falla el envío, muestra el error y no resetea el formulario', async () => {
+    it('si falla el envío, avisa por AlertService y no resetea el formulario', async () => {
       completarFormularioValido();
       enviarMock.mockRejectedValue({ code: 'unavailable' });
 
       await component.enviarCampana();
 
-      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.campanaForm.value.asunto).toBe('Asunto');
       expect(component.enviando()).toBe(false);
     });
@@ -336,17 +349,22 @@ describe('ComunicacionComponent', () => {
         cuerpo: 'Cuerpo del mensaje',
         tiersDestino: ['silver'],
       });
-      expect(component.aviso()).toBe('Borrador guardado.');
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toBe('Borrador guardado.');
+      expect(component.campanaForm.value.asunto).toBeFalsy();
+      expect(component.destinos()).toEqual([]);
       expect(listarCampanasMock).toHaveBeenCalledTimes(2);
     });
 
-    it('si falla, muestra el error', async () => {
+    it('si falla, avisa por AlertService y no resetea el formulario', async () => {
       completarFormularioValido();
       guardarBorradorMock.mockRejectedValue({ code: 'unavailable' });
 
       await component.guardarBorrador();
 
-      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(component.campanaForm.value.asunto).toBe('Asunto');
     });
 
     it('mientras se está guardando o enviando, ignora un segundo pedido', () => {
@@ -372,7 +390,8 @@ describe('ComunicacionComponent', () => {
 
       await component.correrCumples();
 
-      expect(component.resultadoCumples()).toBe('Hoy no cumple años ningún socio.');
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toBe('Hoy no cumple años ningún socio.');
     });
 
     it('con socios que cumplen años, informa cuántos y cuántos puntos recibieron', async () => {
@@ -385,16 +404,16 @@ describe('ComunicacionComponent', () => {
 
       await component.correrCumples();
 
-      expect(component.resultadoCumples()).toBe('3 socios recibieron 1000 puntos de regalo.');
+      expect(alerts.pedido()?.mensaje).toBe('3 socios recibieron 1000 puntos de regalo.');
     });
 
-    it('si falla, muestra el error y no deja un resultado a medias', async () => {
+    it('si falla, avisa por AlertService', async () => {
       correrCumpleanosMock.mockRejectedValue({ code: 'unavailable' });
 
       await component.correrCumples();
 
-      expect(component.error()).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
-      expect(component.resultadoCumples()).toBe('');
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.corriendoCumples()).toBe(false);
     });
   });
