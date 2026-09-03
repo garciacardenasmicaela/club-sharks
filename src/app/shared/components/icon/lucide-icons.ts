@@ -22,6 +22,7 @@ export {
   Sparkles as sparkles,
   Store as store,
   TicketCheck as ticketCheck,
+  Trash2 as trash2,
   TrendingUp as trendingUp,
   UserRound as userRound,
   UserRoundPlus as userRoundPlus,

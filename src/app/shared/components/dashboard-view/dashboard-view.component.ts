@@ -60,7 +60,7 @@ import * as icons from '../icon/lucide-icons';
         </div>
         <div class="points-balance">
           <strong>{{ socio().puntosDisponibles | number: '1.0-0' }}</strong>
-          <span>puntos disponibles<br />para canjear</span>
+          <span>créditos disponibles<br />para canjear</span>
         </div>
         @if (mostrarAcciones()) {
           <a class="inline-action inline-action-light" routerLink="/socio/premios">

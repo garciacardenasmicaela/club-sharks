@@ -7,10 +7,12 @@ import { AuthService } from '../../../core/services/auth.service';
 import { PointsService } from '../../../core/services/points.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import * as icons from '../../../shared/components/icon/lucide-icons';
 
 @Component({
   selector: 'app-socios',
-  imports: [DatePipe, DecimalPipe, FormsModule, NgTemplateOutlet],
+  imports: [DatePipe, DecimalPipe, FormsModule, NgTemplateOutlet, IconComponent],
   styleUrl: './socios.component.scss',
   template: `
     <section class="page">
@@ -182,7 +184,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
           {{ socio.activo ? 'Desactivar' : 'Reactivar' }}
         </button>
         <button
-          class="btn danger sm"
+          class="btn danger sm btn-icon"
           type="button"
           [disabled]="ocupado() === socio.uid"
           (click)="eliminar(socio)"
@@ -192,7 +194,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
           @if (accion() === 'eliminar' && ocupado() === socio.uid) {
             <span class="spinner" aria-hidden="true"></span>
           } @else {
-            🗑
+            <app-icon [node]="icons.trash2" [size]="16" />
           }
         </button>
       </ng-template>
@@ -205,6 +207,7 @@ export class SociosComponent {
   private readonly auth = inject(AuthService);
   readonly tiers = TIERS;
   readonly nombre = nombreCompleto;
+  protected readonly icons = icons;
 
   readonly socios = signal<AppUser[]>([]);
   readonly cargando = signal(true);

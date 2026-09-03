@@ -18,9 +18,9 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
       <div>
         <span class="member-eyebrow">Catálogo de canjes</span>
         <h1>Premios</h1>
-        <p>Convertí tus puntos en productos y experiencias Sharks.</p>
+        <p>Convertí tus créditos en productos y experiencias Sharks.</p>
       </div>
-      <span class="balance-pill"><strong>{{ saldo() | number: '1.0-0' }}</strong> puntos disponibles</span>
+      <span class="balance-pill"><strong>{{ saldo() | number: '1.0-0' }}</strong> créditos disponibles</span>
     </div>
 
     @if (error()) {
@@ -51,7 +51,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
         <h2>Tus próximos premios van a aparecer acá.</h2>
         <p>
           El club todavía no cargó premios disponibles. Cuando haya novedades vas a poder ver
-          el costo en puntos y canjear desde esta pantalla.
+          el costo en créditos y canjear desde esta pantalla.
         </p>
       </div>
     } @else {
@@ -63,7 +63,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
               <p>{{ premio.descripcion }}</p>
             </div>
             <div class="reward-meta">
-              <strong>{{ premio.costoPuntos | number: '1.0-0' }} pts</strong>
+              <strong>{{ premio.costoPuntos | number: '1.0-0' }} créditos</strong>
               @if (premio.stock !== null) {
                 <span class="period-chip">Quedan {{ premio.stock }}</span>
               }
@@ -78,7 +78,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
                 <span class="spinner" aria-hidden="true"></span>
                 Canjeando…
               } @else if (saldo() < premio.costoPuntos) {
-                Te faltan {{ premio.costoPuntos - saldo() | number: '1.0-0' }} pts
+                Te faltan {{ premio.costoPuntos - saldo() | number: '1.0-0' }} créditos
               } @else {
                 Canjear <app-icon [node]="icons.arrowRight" [size]="16" />
               }

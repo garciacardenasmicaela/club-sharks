@@ -105,7 +105,7 @@ export class CuponesComponent {
   descripcion(cupon: Coupon): string {
     return cupon.tipo === 'cumpleanos'
       ? `${cupon.descuentoPorcentaje}% OFF de regalo de cumpleaños`
-      : `${cupon.rewardNombre} · ${cupon.costoPuntos} pts`;
+      : `${cupon.rewardNombre} · ${cupon.costoPuntos} créditos`;
   }
 
   private async cargar(): Promise<void> {

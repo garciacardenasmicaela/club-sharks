@@ -149,10 +149,10 @@ describe('CuponesComponent', () => {
   });
 
   describe('descripcion', () => {
-    it('para un cupón de premio, muestra el nombre y el costo en puntos', () => {
+    it('para un cupón de premio, muestra el nombre y el costo en créditos', () => {
       crear();
       const texto = component.descripcion(cuponBase({ tipo: 'premio', rewardNombre: 'Remera Sharks', costoPuntos: 500 }));
-      expect(texto).toBe('Remera Sharks · 500 pts');
+      expect(texto).toBe('Remera Sharks · 500 créditos');
     });
 
     it('para un cupón de cumpleaños, muestra el porcentaje de descuento', () => {

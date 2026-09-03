@@ -378,7 +378,12 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.lenis = new Lenis({ duration: 1.05, easing: (t) => 1 - Math.pow(1 - t, 3) });
     this.tickerCallback = (tiempo) => this.lenis?.raf(tiempo * 1000);
     gsap.ticker.add(this.tickerCallback);
-    gsap.ticker.lagSmoothing(0);
+    // OJO: nunca gsap.ticker.lagSmoothing(0) acá. Ese ajuste apaga la protección que trae
+    // GSAP contra saltos grandes de deltaTime (pestaña en segundo plano, hilo principal
+    // trabado un instante) — sin ella, un solo tick con un salto grande hace que Lenis
+    // interprete que ya pasó toda la duration de la animación y el scroll "teletransporta"
+    // en vez de deslizarse. Con el smoothing por defecto, esos saltos se recortan y la
+    // animación se ve siempre.
     this.lenis.on('scroll', ScrollTrigger.update);
 
     this.contextoAnimaciones = gsap.context(() => {

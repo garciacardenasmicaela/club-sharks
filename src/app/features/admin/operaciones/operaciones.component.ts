@@ -81,7 +81,7 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
                 <span class="badge" [class]="s.tier">{{ tierNombre(s) }}</span>
               </div>
               <p class="muted saldo">
-                {{ s.puntosDisponibles | number: '1.0-0' }} puntos disponibles ·
+                {{ s.puntosDisponibles | number: '1.0-0' }} créditos disponibles ·
                 {{ descuentoTexto(s) }}
                 @if (!s.emailVerificado) {
                   · <span class="sin-verificar">sin verificar</span>

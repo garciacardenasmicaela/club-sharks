@@ -8,7 +8,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
 /**
  * Catálogo de premios.
  *
- * Los costos en puntos se cargan acá, así el dueño los ajusta sin que haya que tocar el
+ * Los costos en créditos se cargan acá, así el dueño los ajusta sin que haya que tocar el
  * código ni volver a desplegar.
  */
 @Component({
@@ -19,7 +19,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
     <section class="page">
 
       <h1>Premios</h1>
-      <p class="lead">Definí qué se puede canjear y cuántos puntos cuesta.</p>
+      <p class="lead">Definí qué se puede canjear y cuántos créditos cuesta.</p>
 
       @if (error()) {
         <p class="alert error">{{ error() }}</p>
@@ -44,10 +44,10 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
             </div>
 
             <div class="field">
-              <label for="costoPuntos">Costo en puntos</label>
+              <label for="costoPuntos">Costo en créditos</label>
               <input id="costoPuntos" type="number" formControlName="costoPuntos" min="1" />
               @if (invalido('costoPuntos')) {
-                <span class="error">Ingresá un costo de al menos 1 punto.</span>
+                <span class="error">Ingresá un costo de al menos 1 crédito.</span>
               }
             </div>
 
@@ -104,7 +104,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
                 <thead>
                   <tr>
                     <th>Premio</th>
-                    <th class="derecha">Puntos</th>
+                    <th class="derecha">Créditos</th>
                     <th>Stock</th>
                     <th>Estado</th>
                     <th></th>
@@ -147,7 +147,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
       <div class="ayuda-admin">
         <strong>Cómo funciona</strong>
         <ul>
-          <li>Cargá acá los premios que los socios pueden canjear con sus puntos.</li>
+          <li>Cargá acá los premios que los socios pueden canjear con sus créditos.</li>
           <li>Dejá "Stock" vacío para que sea ilimitado.</li>
           <li>Desmarcá "Visible para los socios" para ocultar un premio sin borrarlo.</li>
           <li>"Cargar catálogo de ejemplo" sirve para arrancar rápido con premios típicos.</li>

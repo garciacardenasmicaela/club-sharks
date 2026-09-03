@@ -28,6 +28,16 @@
   justify-content: flex-end;
 }
 
+/* Botón de solo ícono (borrar): mismo alto que los botones de texto de al lado, pero
+   cuadrado y con el ícono centrado en vez del padding horizontal pensado para una palabra. */
+.btn-icon {
+  align-items: center;
+  display: inline-flex;
+  justify-content: center;
+  padding: 0.35rem;
+  width: 2.1rem;
+}
+
 /* Dos filas de header (~2.6rem) + 10 filas de datos (~3.4rem cada una, por el nombre y el
    correo en dos líneas): a partir de ahí se scrollea en vez de estirar la página. */
 .acotado {
@@ -73,6 +83,13 @@
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
+}
+
+/* En la tarjeta mobile las acciones van centradas (a diferencia de la tabla de escritorio,
+   donde van alineadas a la derecha de su columna) — se ve más prolijo con el ancho
+   angosto de la tarjeta que pegadas a un borde. */
+.socio-card .acciones {
+  justify-content: center;
 }
 
 .socio-card-top {
