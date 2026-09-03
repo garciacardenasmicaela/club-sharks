@@ -6,18 +6,6 @@ import { UserService } from '../../../core/services/user.service';
 import { AccessDialogComponent } from './access-dialog.component';
 import { AccessDialogService } from './access-dialog.service';
 
-// jsdom (el DOM que usan los tests) no implementa showModal()/close() de <dialog> de forma
-// completa — showModal ni existe, y no hay garantía de que un close() nativo dispare el
-// evento "close" (del que depende alCerrar()). Se pisan las dos, sin condicional: más
-// predecible que confiar en un soporte parcial.
-HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
-  this.setAttribute('open', '');
-};
-HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
-  this.removeAttribute('open');
-  this.dispatchEvent(new Event('close'));
-};
-
 function fichaBase(overrides: Partial<AppUser> = {}): AppUser {
   return {
     uid: 'socio-1',
@@ -83,42 +71,73 @@ describe('AccessDialogComponent', () => {
     fixture.detectChanges();
   });
 
+  /** El modal es un @if (abierto()) — sin este detectChanges el <div> ni se crea. */
+  function abrirYRenderizar(tab: 'login' | 'signup' = 'login'): void {
+    component.abrir(tab);
+    fixture.detectChanges();
+  }
+
   describe('abrir/cerrar', () => {
-    it('abre el <dialog> nativo en la pestaña pedida', () => {
-      component.abrir('signup');
+    it('abre el modal en la pestaña pedida', () => {
+      abrirYRenderizar('signup');
       expect(component.tab()).toBe('signup');
-      expect(fixture.nativeElement.querySelector('dialog').open).toBe(true);
+      expect(fixture.nativeElement.querySelector('.access-dialog-backdrop')).toBeTruthy();
     });
 
     it('abrir() de nuevo mientras ya está abierto no revienta — solo cambia de pestaña', () => {
-      component.abrir('login');
+      abrirYRenderizar('login');
       expect(() => component.abrir('signup')).not.toThrow();
       expect(component.tab()).toBe('signup');
-      expect(fixture.nativeElement.querySelector('dialog').open).toBe(true);
+      expect(component.abierto()).toBe(true);
     });
 
     it('cerrar() lo cierra', () => {
-      component.abrir('login');
+      abrirYRenderizar('login');
       component.cerrar();
-      expect(fixture.nativeElement.querySelector('dialog').open).toBe(false);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.access-dialog-backdrop')).toBeFalsy();
     });
 
-    it('alCerrar() le avisa a AccessDialogService que ya no hay nada pendiente', () => {
+    it('cerrar() le avisa a AccessDialogService que ya no hay nada pendiente', () => {
       accessDialogService.abrir('login', '/socio/premios');
       fixture.detectChanges();
-      component.alCerrar();
+      component.cerrar();
       expect(accessDialogService.pedido()).toBeNull();
+    });
+
+    it('cerrar() sin estar abierto no revienta ni avisa dos veces al servicio', () => {
+      expect(() => component.cerrar()).not.toThrow();
+    });
+
+    it('clickear el fondo cierra el modal (el click adentro de la tarjeta no)', () => {
+      abrirYRenderizar('login');
+      const caja: HTMLElement = fixture.nativeElement.querySelector('.access-dialog');
+      caja.click();
+      fixture.detectChanges();
+      expect(component.abierto()).toBe(true);
+
+      const fondo: HTMLElement = fixture.nativeElement.querySelector('.access-dialog-backdrop');
+      fondo.click();
+      fixture.detectChanges();
+      expect(component.abierto()).toBe(false);
+    });
+
+    it('Escape cierra el modal', () => {
+      abrirYRenderizar('login');
+      component.alEscape();
+      fixture.detectChanges();
+      expect(component.abierto()).toBe(false);
     });
   });
 
   describe('AccessDialogService abre el modal desde afuera', () => {
     it('un pedido de AccessDialogService abre el modal en la pestaña correcta', () => {
-      expect(fixture.nativeElement.querySelector('dialog').open).toBe(false);
+      expect(fixture.nativeElement.querySelector('.access-dialog-backdrop')).toBeFalsy();
 
       accessDialogService.abrir('signup', '/admin/socios');
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelector('dialog').open).toBe(true);
+      expect(fixture.nativeElement.querySelector('.access-dialog-backdrop')).toBeTruthy();
       expect(component.tab()).toBe('signup');
     });
   });
@@ -155,7 +174,7 @@ describe('AccessDialogComponent', () => {
 
   describe('enviarLogin', () => {
     beforeEach(() => {
-      component.abrir('login');
+      abrirYRenderizar('login');
       component.loginForm.setValue({ email: 'ana@test.com', password: 'clave123' });
     });
 
@@ -165,7 +184,7 @@ describe('AccessDialogComponent', () => {
 
       expect(ingresarMock).toHaveBeenCalledWith('ana@test.com', 'clave123');
       expect(navigateByUrlMock).toHaveBeenCalledWith('/socio');
-      expect(fixture.nativeElement.querySelector('dialog').open).toBe(false);
+      expect(component.abierto()).toBe(false);
     });
 
     it('un admin va a /admin', async () => {
@@ -187,7 +206,7 @@ describe('AccessDialogComponent', () => {
 
       expect(component.error()).toBe('La contraseña no es correcta.');
       expect(navigateByUrlMock).not.toHaveBeenCalled();
-      expect(fixture.nativeElement.querySelector('dialog').open).toBe(true);
+      expect(component.abierto()).toBe(true);
     });
 
     it('con el formulario incompleto no llama a AuthService', async () => {
@@ -220,7 +239,7 @@ describe('AccessDialogComponent', () => {
     // Zone.js, y vi.useFakeTimers() no lo intercepta de forma confiable en ese combo — así
     // que se espera con reloj real, de punta a punta.
     beforeEach(() => {
-      component.abrir('signup');
+      abrirYRenderizar('signup');
     });
 
     async function esperarDebounce() {
@@ -279,7 +298,7 @@ describe('AccessDialogComponent', () => {
     }
 
     it('con el formulario completo, registra y va a /verificar', async () => {
-      component.abrir('signup');
+      abrirYRenderizar('signup');
       completarFormularioValido();
       await fixture.whenStable();
       registrarMock.mockResolvedValue(fichaBase());
@@ -288,11 +307,11 @@ describe('AccessDialogComponent', () => {
 
       expect(registrarMock).toHaveBeenCalled();
       expect(navigateMock).toHaveBeenCalledWith(['/verificar']);
-      expect(fixture.nativeElement.querySelector('dialog').open).toBe(false);
+      expect(component.abierto()).toBe(false);
     });
 
     it('no manda repetirPassword a AuthService.registrar', async () => {
-      component.abrir('signup');
+      abrirYRenderizar('signup');
       completarFormularioValido();
       await fixture.whenStable();
       registrarMock.mockResolvedValue(fichaBase());
@@ -305,7 +324,7 @@ describe('AccessDialogComponent', () => {
     });
 
     it('con contraseñas que no coinciden, el formulario queda inválido y no se envía', async () => {
-      component.abrir('signup');
+      abrirYRenderizar('signup');
       completarFormularioValido();
       component.signupForm.patchValue({ repetirPassword: 'otra-clave' });
       await fixture.whenStable();
@@ -316,7 +335,7 @@ describe('AccessDialogComponent', () => {
     });
 
     it('si falla el registro, muestra el error sin navegar', async () => {
-      component.abrir('signup');
+      abrirYRenderizar('signup');
       completarFormularioValido();
       await fixture.whenStable();
       registrarMock.mockRejectedValue({ code: 'auth/email-already-in-use' });
