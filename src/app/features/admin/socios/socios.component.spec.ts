@@ -37,7 +37,6 @@ describe('SociosComponent', () => {
   let eliminarUsuarioMock: ReturnType<typeof vi.fn>;
   let recalcularVigenciaMock: ReturnType<typeof vi.fn>;
   let ajustarMock: ReturnType<typeof vi.fn>;
-  let confirmSpy: ReturnType<typeof vi.spyOn>;
   let promptSpy: ReturnType<typeof vi.spyOn>;
   let alerts: AlertService;
   const operador = socio({ uid: 'admin-1', role: 'admin' });
@@ -55,7 +54,6 @@ describe('SociosComponent', () => {
     eliminarUsuarioMock = vi.fn().mockResolvedValue(undefined);
     recalcularVigenciaMock = vi.fn().mockResolvedValue('silver');
     ajustarMock = vi.fn().mockResolvedValue(undefined);
-    confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     promptSpy = vi.spyOn(window, 'prompt');
 
     TestBed.configureTestingModule({
@@ -262,23 +260,37 @@ describe('SociosComponent', () => {
       await fixture.whenStable();
     });
 
+    /** eliminar() ahora pide confirmación con AlertService.confirmar() (ya no
+     *  window.confirm()) — acá simulamos que el operador apretó "Borrar para siempre". */
+    function eliminarConfirmado(s: AppUser = socio()): Promise<void> {
+      const promesa = component.eliminar(s);
+      alerts.confirmarSi();
+      return promesa;
+    }
+
     it('no deja borrar la propia cuenta del operador logueado', async () => {
       await component.eliminar(socio({ uid: 'admin-1' }));
 
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toBe('No podés borrar tu propia cuenta desde acá.');
-      expect(confirmSpy).not.toHaveBeenCalled();
       expect(eliminarUsuarioMock).not.toHaveBeenCalled();
     });
 
+    it('antes de borrar, pide confirmación con AlertService', () => {
+      component.eliminar(socio());
+      expect(alerts.pedido()?.tipo).toBe('confirmar');
+      expect(alerts.pedido()?.mensaje).toContain('Ana Test');
+    });
+
     it('si no se confirma, no borra nada', async () => {
-      confirmSpy.mockReturnValue(false);
-      await component.eliminar(socio());
+      const promesa = component.eliminar(socio());
+      alerts.cerrar();
+      await promesa;
       expect(eliminarUsuarioMock).not.toHaveBeenCalled();
     });
 
     it('confirmando, borra al socio y lo saca de la lista local', async () => {
-      await component.eliminar(socio());
+      await eliminarConfirmado();
 
       expect(eliminarUsuarioMock).toHaveBeenCalledWith('socio-1');
       expect(component.socios()).toEqual([]);
@@ -288,19 +300,26 @@ describe('SociosComponent', () => {
 
     it('si falla, avisa por AlertService y no toca la lista', async () => {
       eliminarUsuarioMock.mockRejectedValue({ code: 'unavailable' });
-      await component.eliminar(socio());
+      await eliminarConfirmado();
 
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.socios()).toEqual([socio()]);
     });
 
-    it('mientras hay una operación en curso, ignora un segundo pedido', () => {
-      component.eliminar(socio());
+    it('mientras hay una operación en curso, ignora un segundo pedido', async () => {
+      // Nunca resuelve: simula el borrado real todavía en vuelo, después de confirmado.
+      eliminarUsuarioMock.mockReturnValue(new Promise(() => {}));
+      const promesa = component.eliminar(socio());
+      alerts.confirmarSi();
+      await Promise.resolve();
+      await Promise.resolve();
+
       expect(component.ocupado()).toBe('socio-1');
 
       component.eliminar(socio({ uid: 'otro' }));
       expect(eliminarUsuarioMock).toHaveBeenCalledTimes(1);
+      void promesa;
     });
   });
 });

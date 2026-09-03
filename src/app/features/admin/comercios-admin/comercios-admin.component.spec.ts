@@ -25,7 +25,6 @@ describe('ComerciosAdminComponent', () => {
   let crearMock: ReturnType<typeof vi.fn>;
   let actualizarMock: ReturnType<typeof vi.fn>;
   let eliminarMock: ReturnType<typeof vi.fn>;
-  let confirmSpy: ReturnType<typeof vi.spyOn>;
   let alerts: AlertService;
 
   function crearComponente(): void {
@@ -40,7 +39,6 @@ describe('ComerciosAdminComponent', () => {
     crearMock = vi.fn().mockResolvedValue('nuevo-id');
     actualizarMock = vi.fn().mockResolvedValue(undefined);
     eliminarMock = vi.fn().mockResolvedValue(undefined);
-    confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     TestBed.configureTestingModule({
       providers: [
@@ -207,14 +205,29 @@ describe('ComerciosAdminComponent', () => {
       crearComponente();
     });
 
+    /** eliminar() pide confirmación con AlertService.confirmar() (ya no window.confirm())
+     *  antes de borrar — acá simulamos que se confirmó. */
+    function eliminarConfirmado(c: Comercio): Promise<void> {
+      const promesa = component.eliminar(c);
+      alerts.confirmarSi();
+      return promesa;
+    }
+
+    it('antes de borrar, pide confirmación con AlertService', () => {
+      component.eliminar(comercio());
+      expect(alerts.pedido()?.tipo).toBe('confirmar');
+      expect(alerts.pedido()?.mensaje).toContain(comercio().nombre);
+    });
+
     it('si no se confirma, no borra nada', async () => {
-      confirmSpy.mockReturnValue(false);
-      await component.eliminar(comercio());
+      const promesa = component.eliminar(comercio());
+      alerts.cerrar();
+      await promesa;
       expect(eliminarMock).not.toHaveBeenCalled();
     });
 
     it('confirmando, borra el comercio y recarga el catálogo', async () => {
-      await component.eliminar(comercio({ id: 'com-7' }));
+      await eliminarConfirmado(comercio({ id: 'com-7' }));
 
       expect(eliminarMock).toHaveBeenCalledWith('com-7');
       expect(listarMock).toHaveBeenCalledTimes(2);
@@ -223,18 +236,25 @@ describe('ComerciosAdminComponent', () => {
       expect(alerts.pedido()?.mensaje).toBe(`"${comercio().nombre}" fue borrado del catálogo.`);
     });
 
-    it('mientras hay un borrado en curso, ignora un segundo pedido', () => {
-      component.eliminar(comercio({ id: 'com-1' }));
+    it('mientras hay un borrado en curso, ignora un segundo pedido', async () => {
+      // Nunca resuelve: simula el borrado real todavía en vuelo, después de confirmado.
+      eliminarMock.mockReturnValue(new Promise(() => {}));
+      const promesa = component.eliminar(comercio({ id: 'com-1' }));
+      alerts.confirmarSi();
+      await Promise.resolve();
+      await Promise.resolve();
+
       expect(component.eliminandoId()).toBe('com-1');
 
       component.eliminar(comercio({ id: 'com-2' }));
       expect(eliminarMock).toHaveBeenCalledTimes(1);
       expect(eliminarMock).toHaveBeenCalledWith('com-1');
+      void promesa;
     });
 
     it('si el borrado falla, avisa por AlertService', async () => {
       eliminarMock.mockRejectedValue({ code: 'unavailable' });
-      await component.eliminar(comercio());
+      await eliminarConfirmado(comercio());
 
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');

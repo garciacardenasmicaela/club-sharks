@@ -40,7 +40,8 @@
   margin: 0 auto 1.1rem;
   width: 3rem;
 }
-.app-alert-icon.is-error {
+.app-alert-icon.is-error,
+.app-alert-icon.is-confirmar {
   background: var(--sk-danger);
 }
 .app-alert-mensaje {
@@ -61,4 +62,11 @@
   gap: 0.6rem;
   justify-content: center;
   margin-top: 1.5rem;
+}
+.app-alert-acciones .is-danger {
+  background: var(--sk-danger);
+}
+.app-alert-acciones .is-danger:hover {
+  background: var(--sk-danger);
+  filter: brightness(0.9);
 }

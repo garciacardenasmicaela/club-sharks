@@ -69,4 +69,53 @@ describe('AlertService', () => {
       expect(servicio.pedido()?.mensaje).toBe('Segundo.');
     });
   });
+
+  describe('confirmar', () => {
+    it('deja un pedido de tipo confirmar con el mensaje', () => {
+      servicio.confirmar('¿Borrar a Ana Test?');
+      expect(servicio.pedido()).toEqual({ tipo: 'confirmar', mensaje: '¿Borrar a Ana Test?' });
+    });
+
+    it('acepta sugerencia y texto del botón de confirmar', () => {
+      servicio.confirmar('¿Borrar?', { sugerencia: 'No se puede deshacer.', textoConfirmar: 'Borrar para siempre' });
+      expect(servicio.pedido()).toEqual({
+        tipo: 'confirmar',
+        mensaje: '¿Borrar?',
+        sugerencia: 'No se puede deshacer.',
+        textoConfirmar: 'Borrar para siempre',
+      });
+    });
+
+    it('confirmarSi() resuelve la promesa en true y cierra el pedido', async () => {
+      const promesa = servicio.confirmar('¿Seguro?');
+      servicio.confirmarSi();
+
+      expect(await promesa).toBe(true);
+      expect(servicio.pedido()).toBeNull();
+    });
+
+    it('cerrar() resuelve la promesa en false, no en true', async () => {
+      const promesa = servicio.confirmar('¿Seguro?');
+      servicio.cerrar();
+
+      expect(await promesa).toBe(false);
+    });
+
+    it('si se reemplaza por otro pedido sin responder, la promesa vieja resuelve false', async () => {
+      const promesa = servicio.confirmar('Primero.');
+      servicio.ok('Segundo.');
+
+      expect(await promesa).toBe(false);
+      expect(servicio.pedido()?.mensaje).toBe('Segundo.');
+    });
+
+    it('un avisar() pendiente se resuelve (no queda colgado) si en el medio se pide un confirmar()', async () => {
+      const promesaAviso = servicio.avisar('Ojo con esto.');
+      const promesaConfirmar = servicio.confirmar('¿Seguro?');
+
+      await promesaAviso;
+      servicio.confirmarSi();
+      expect(await promesaConfirmar).toBe(true);
+    });
+  });
 });

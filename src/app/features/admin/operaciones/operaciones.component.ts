@@ -425,14 +425,18 @@ export class OperacionesComponent implements OnDestroy {
 
     // Confirmación antes de acreditar: es plata real, y un typo en el monto (ej. un cero de
     // más) queda mal hecho hasta que alguien lo note y lo corrija a mano. Cancelar deja el
-    // monto tal cual está escrito, para corregirlo sin perder lo demás.
-    if (
-      !confirm(
-        `¿El monto abonado es $${monto.toLocaleString('es-AR')}? Se van a acreditar ${this.puntosPreview()} puntos y ${this.puntosPreview()} créditos.`,
-      )
-    ) {
-      return;
-    }
+    // monto tal cual está escrito, para corregirlo sin perder lo demás. AlertService.
+    // confirmar(), no window.confirm(): ver el comentario en el propio servicio — Chrome
+    // puede silenciar los diálogos nativos por completo después de varios seguidos, y ahí
+    // "Registrar compra" dejaría de hacer algo, sin ningún aviso de por qué.
+    const confirmado = await this.alerts.confirmar(
+      `¿El monto abonado es $${monto.toLocaleString('es-AR')}?`,
+      {
+        sugerencia: `Se van a acreditar ${this.puntosPreview()} puntos y ${this.puntosPreview()} créditos.`,
+        textoConfirmar: 'Sí, acreditar',
+      },
+    );
+    if (!confirmado) return;
 
     this.registrando.set(true);
 
@@ -486,7 +490,10 @@ export class OperacionesComponent implements OnDestroy {
 
     // Crea cuenta de Auth + ficha en Firestore: un DNI o correo mal tipeados quedan
     // registrados así, y corregirlos después implica borrar la cuenta y volver a cargarla.
-    if (!confirm('¿Verificaste que los datos ingresados son correctos?')) return;
+    const confirmado = await this.alerts.confirmar('¿Verificaste que los datos ingresados son correctos?', {
+      textoConfirmar: 'Sí, dar de alta',
+    });
+    if (!confirmado) return;
 
     this.dandoAlta.set(true);
 

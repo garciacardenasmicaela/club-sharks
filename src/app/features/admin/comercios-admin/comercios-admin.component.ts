@@ -247,8 +247,12 @@ export class ComerciosAdminComponent {
   }
 
   async eliminar(comercio: Comercio): Promise<void> {
-    if (!confirm(`¿Borrar "${comercio.nombre}" del catálogo de comercios afiliados?`)) return;
     if (this.eliminandoId()) return;
+    const confirmado = await this.alerts.confirmar(
+      `¿Borrar "${comercio.nombre}" del catálogo de comercios afiliados?`,
+      { textoConfirmar: 'Borrar' },
+    );
+    if (!confirmado) return;
 
     this.eliminandoId.set(comercio.id);
     this.error.set('');

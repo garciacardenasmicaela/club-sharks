@@ -84,7 +84,6 @@ describe('OperacionesComponent', () => {
   let registrarCompraMock: ReturnType<typeof vi.fn>;
   let quemarMock: ReturnType<typeof vi.fn>;
   let appUserMock: ReturnType<typeof vi.fn>;
-  let confirmSpy: ReturnType<typeof vi.spyOn>;
   let alerts: AlertService;
   const operador = socioBase({ uid: 'admin-1', role: 'admin' });
 
@@ -102,10 +101,6 @@ describe('OperacionesComponent', () => {
     registrarCompraMock = vi.fn();
     quemarMock = vi.fn();
     appUserMock = vi.fn().mockReturnValue(operador);
-    // registrarCompra() y darDeAlta() confirman antes de ejecutar (plata real / alta de
-    // cuenta real) — por default se confirma, así el resto de los tests no tiene que
-    // saber de esto; los que prueban puntualmente la cancelación lo pisan.
-    confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     TestBed.configureTestingModule({
       providers: [
@@ -235,6 +230,14 @@ describe('OperacionesComponent', () => {
       component.compraForm.controls.monto.setValue(5000);
     });
 
+    /** registrarCompra() pide confirmación con AlertService.confirmar() (ya no
+     *  window.confirm()) antes de acreditar — acá simulamos que se confirmó. */
+    function registrarCompraConfirmada(): Promise<void> {
+      const promesa = component.registrarCompra();
+      alerts.confirmarSi();
+      return promesa;
+    }
+
     it('sin socio seleccionado, no llama al servicio', async () => {
       await component.registrarCompra();
       expect(registrarCompraMock).not.toHaveBeenCalled();
@@ -254,7 +257,7 @@ describe('OperacionesComponent', () => {
       component.socio.set(socioBase({ uid: 'socio-9', nombre: 'Ana', apellido: 'Test', puntosDisponibles: 100 }));
       registrarCompraMock.mockResolvedValue(resultadoCompraBase({ puntosOtorgados: 500, puntosDisponibles: 600 }));
 
-      await component.registrarCompra();
+      await registrarCompraConfirmada();
 
       expect(registrarCompraMock).toHaveBeenCalledWith('socio-9', 5000, 'admin-1');
       expect(alerts.pedido()).toEqual({
@@ -275,7 +278,7 @@ describe('OperacionesComponent', () => {
         resultadoCompraBase({ subioDeNivel: true, tierAnterior: 'cobre', tierNuevo: 'silver' }),
       );
 
-      await component.registrarCompra();
+      await registrarCompraConfirmada();
 
       expect(alerts.pedido()?.mensaje).toContain('¡Subió a nivel Silver!');
     });
@@ -285,7 +288,7 @@ describe('OperacionesComponent', () => {
       component.socio.set(socioActual);
       registrarCompraMock.mockRejectedValue({ code: 'unavailable' });
 
-      await component.registrarCompra();
+      await registrarCompraConfirmada();
 
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toContain('No pudimos conectarnos con el servidor. Probá de nuevo.');
@@ -294,31 +297,40 @@ describe('OperacionesComponent', () => {
       expect(component.registrando()).toBe(false);
     });
 
-    it('mientras se está registrando, ignora un segundo pedido', () => {
+    it('mientras se está registrando, ignora un segundo pedido', async () => {
+      // Nunca resuelve: simula el registro real todavía en vuelo, después de confirmado.
+      registrarCompraMock.mockReturnValue(new Promise(() => {}));
       component.socio.set(socioBase({ uid: 'socio-9' }));
-      component.registrarCompra();
+      const promesa = component.registrarCompra();
+      alerts.confirmarSi();
+      await Promise.resolve();
+      await Promise.resolve();
+
       expect(component.registrando()).toBe(true);
 
       component.registrarCompra();
       expect(registrarCompraMock).toHaveBeenCalledTimes(1);
+      void promesa;
     });
 
-    it('pide confirmar el monto antes de acreditar, mencionando el monto, los puntos y los créditos', async () => {
+    it('pide confirmar el monto antes de acreditar, mencionando el monto, los puntos y los créditos', () => {
       component.socio.set(socioBase({ uid: 'socio-9' }));
       registrarCompraMock.mockResolvedValue(resultadoCompraBase());
 
-      await component.registrarCompra();
+      component.registrarCompra();
 
-      expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('$5.000'));
-      expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('500 puntos'));
-      expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('500 créditos'));
+      expect(alerts.pedido()?.tipo).toBe('confirmar');
+      expect(alerts.pedido()?.mensaje).toContain('$5.000');
+      expect(alerts.pedido()?.sugerencia).toContain('500 puntos');
+      expect(alerts.pedido()?.sugerencia).toContain('500 créditos');
     });
 
     it('si se cancela la confirmación, no acredita nada ni toca el formulario', async () => {
-      confirmSpy.mockReturnValue(false);
       component.socio.set(socioBase({ uid: 'socio-9' }));
 
-      await component.registrarCompra();
+      const promesa = component.registrarCompra();
+      alerts.cerrar();
+      await promesa;
 
       expect(registrarCompraMock).not.toHaveBeenCalled();
       expect(component.compraForm.value.monto).toBe(5000);
@@ -380,6 +392,14 @@ describe('OperacionesComponent', () => {
       });
     }
 
+    /** darDeAlta() pide confirmación con AlertService.confirmar() (ya no
+     *  window.confirm()) antes de crear la cuenta — acá simulamos que se confirmó. */
+    function darDeAltaConfirmada(): Promise<void> {
+      const promesa = component.darDeAlta();
+      alerts.confirmarSi();
+      return promesa;
+    }
+
     it('con el formulario inválido, no consulta el DNI ni da de alta', async () => {
       await component.darDeAlta();
       expect(existeDniMock).not.toHaveBeenCalled();
@@ -393,7 +413,7 @@ describe('OperacionesComponent', () => {
       completarFormularioValido();
       existeDniMock.mockResolvedValue(true);
 
-      await component.darDeAlta();
+      await darDeAltaConfirmada();
 
       expect(existeDniMock).toHaveBeenCalledWith('28999888');
       expect(alerts.pedido()).toEqual({ tipo: 'error', mensaje: 'Ese DNI ya está registrado en el club.' });
@@ -404,7 +424,7 @@ describe('OperacionesComponent', () => {
       completarFormularioValido();
       altaEnCajaMock.mockResolvedValue(socioBase({ uid: 'nuevo-1', nombre: 'Beto', apellido: 'López', email: 'beto@test.com' }));
 
-      await component.darDeAlta();
+      await darDeAltaConfirmada();
 
       expect(altaEnCajaMock).toHaveBeenCalledWith({
         nombre: 'Beto',
@@ -429,7 +449,7 @@ describe('OperacionesComponent', () => {
       const nuevaFicha = socioBase({ uid: 'nuevo-1' });
       altaEnCajaMock.mockResolvedValue(nuevaFicha);
 
-      await component.darDeAlta();
+      await darDeAltaConfirmada();
 
       expect(component.socio()).toBeNull();
     });
@@ -440,7 +460,7 @@ describe('OperacionesComponent', () => {
       completarFormularioValido();
       altaEnCajaMock.mockResolvedValue(socioBase({ uid: 'nuevo-1' }));
 
-      await component.darDeAlta();
+      await darDeAltaConfirmada();
 
       expect(component.socio()).toEqual(socioPrevio);
     });
@@ -459,7 +479,7 @@ describe('OperacionesComponent', () => {
       completarFormularioValido();
       altaEnCajaMock.mockResolvedValue(socioBase({ uid: 'nuevo-1' }));
 
-      await component.darDeAlta();
+      await darDeAltaConfirmada();
 
       expect(component.busquedaForm.controls.termino.touched).toBe(false);
     });
@@ -473,7 +493,7 @@ describe('OperacionesComponent', () => {
       completarFormularioValido();
       altaEnCajaMock.mockResolvedValue(socioBase({ uid: 'nuevo-1' }));
 
-      await component.darDeAlta();
+      await darDeAltaConfirmada();
 
       expect(component.errorBusqueda()).toBe('');
       expect(component.socio()).toBeNull();
@@ -483,7 +503,7 @@ describe('OperacionesComponent', () => {
       completarFormularioValido();
       altaEnCajaMock.mockRejectedValue({ code: 'email-already-in-use' });
 
-      await component.darDeAlta();
+      await darDeAltaConfirmada();
 
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toBe('Ocurrió un error inesperado. Probá de nuevo.');
@@ -491,29 +511,38 @@ describe('OperacionesComponent', () => {
       expect(component.dandoAlta()).toBe(false);
     });
 
-    it('mientras se está dando de alta, ignora un segundo pedido', () => {
+    it('mientras se está dando de alta, ignora un segundo pedido', async () => {
+      // Nunca resuelve: simula el alta real todavía en vuelo, después de confirmada.
+      altaEnCajaMock.mockReturnValue(new Promise(() => {}));
       completarFormularioValido();
-      component.darDeAlta();
+      const promesa = component.darDeAlta();
+      alerts.confirmarSi();
+      await Promise.resolve();
+      await Promise.resolve();
+
       expect(component.dandoAlta()).toBe(true);
 
       component.darDeAlta();
       expect(existeDniMock).toHaveBeenCalledTimes(1);
+      void promesa;
     });
 
-    it('pide confirmar los datos antes de dar de alta', async () => {
+    it('pide confirmar los datos antes de dar de alta', () => {
       completarFormularioValido();
       altaEnCajaMock.mockResolvedValue(socioBase({ uid: 'nuevo-1' }));
 
-      await component.darDeAlta();
+      component.darDeAlta();
 
-      expect(confirmSpy).toHaveBeenCalled();
+      expect(alerts.pedido()?.tipo).toBe('confirmar');
+      expect(alerts.pedido()?.mensaje).toContain('correctos');
     });
 
     it('si se cancela la confirmación, no consulta el DNI ni da de alta, y no toca el formulario', async () => {
-      confirmSpy.mockReturnValue(false);
       completarFormularioValido();
 
-      await component.darDeAlta();
+      const promesa = component.darDeAlta();
+      alerts.cerrar();
+      await promesa;
 
       expect(existeDniMock).not.toHaveBeenCalled();
       expect(altaEnCajaMock).not.toHaveBeenCalled();

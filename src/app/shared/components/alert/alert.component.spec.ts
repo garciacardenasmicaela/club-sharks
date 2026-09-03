@@ -77,4 +77,85 @@ describe('AlertComponent', () => {
 
     expect(servicio.pedido()).toBeNull();
   });
+
+  describe('pedido tipo confirmar', () => {
+    it('muestra Cancelar y el botón de confirmar (con texto por default), sin botón de soporte', () => {
+      const promesa = servicio.confirmar('¿Borrar definitivamente a Ana Test?');
+      fixture.detectChanges();
+
+      expect(caja()?.textContent).toContain('¿Borrar definitivamente a Ana Test?');
+      expect(caja()?.textContent).toContain('Cancelar');
+      expect(caja()?.textContent).toContain('Confirmar');
+      expect(fixture.nativeElement.querySelector('a[href="/soporte"]')).toBeFalsy();
+
+      servicio.cerrar();
+      return promesa;
+    });
+
+    it('usa el texto de confirmar que le pasen, en vez de "Confirmar"', () => {
+      const promesa = servicio.confirmar('¿Borrar?', { textoConfirmar: 'Borrar para siempre' });
+      fixture.detectChanges();
+
+      expect(caja()?.textContent).toContain('Borrar para siempre');
+
+      servicio.cerrar();
+      return promesa;
+    });
+
+    it('el botón que confirma resuelve la promesa en true y cierra', async () => {
+      const promesa = servicio.confirmar('¿Seguro?');
+      fixture.detectChanges();
+
+      const botonConfirmar: HTMLButtonElement = fixture.nativeElement.querySelector('.is-danger');
+      botonConfirmar.click();
+      fixture.detectChanges();
+
+      expect(await promesa).toBe(true);
+      expect(servicio.pedido()).toBeNull();
+    });
+
+    it('Cancelar resuelve la promesa en false', async () => {
+      const promesa = servicio.confirmar('¿Seguro?');
+      fixture.detectChanges();
+
+      const botonCancelar: HTMLButtonElement = fixture.nativeElement.querySelector('.secondary-action');
+      botonCancelar.click();
+
+      expect(await promesa).toBe(false);
+    });
+
+    it('clickear el fondo también resuelve false, no true', async () => {
+      const promesa = servicio.confirmar('¿Seguro?');
+      fixture.detectChanges();
+
+      fixture.nativeElement.querySelector('.app-alert-backdrop').click();
+
+      expect(await promesa).toBe(false);
+    });
+
+    it('Escape también resuelve false, no true', async () => {
+      const promesa = servicio.confirmar('¿Seguro?');
+      fixture.detectChanges();
+
+      fixture.componentInstance.alEscape();
+
+      expect(await promesa).toBe(false);
+    });
+
+    it('el foco por default va al botón Cancelar, no al que confirma', () => {
+      servicio.confirmar('¿Seguro?');
+      fixture.detectChanges();
+
+      const botonCancelar: HTMLButtonElement = fixture.nativeElement.querySelector('.secondary-action');
+      const focusSpy = vi.spyOn(botonCancelar, 'focus');
+
+      // El effect() de foco corre de nuevo con cualquier cambio de signal — alcanza con
+      // provocar uno (acá, el propio detectChanges ya lo disparó al crear el pedido, pero
+      // el spy recién se instaló después; fuerza un nuevo tick reasignando el mismo pedido).
+      servicio.confirmar('¿Seguro?');
+      fixture.detectChanges();
+
+      expect(focusSpy).toHaveBeenCalled();
+    });
+  });
 });

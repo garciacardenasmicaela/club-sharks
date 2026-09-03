@@ -345,13 +345,18 @@ export class SociosComponent {
       this.alerts.error('No podés borrar tu propia cuenta desde acá.');
       return;
     }
-    if (
-      !confirm(
-        `¿Borrar definitivamente a ${nombreCompleto(socio)}? Esto no se puede deshacer: se elimina su cuenta y su ficha del club.`,
-      )
-    ) {
-      return;
-    }
+    // AlertService.confirmar(), no window.confirm(): después de varios confirm()/prompt()
+    // seguidos en la misma pestaña, Chrome puede silenciarlos por completo (la casilla
+    // "Impedir que este sitio cree más cuadros de diálogo") — ahí el botón de borrar deja
+    // de mostrar nada, para siempre, sin ningún error ni aviso de qué pasó.
+    const confirmado = await this.alerts.confirmar(
+      `¿Borrar definitivamente a ${nombreCompleto(socio)}?`,
+      {
+        sugerencia: 'Se elimina su cuenta y su ficha del club. Esto no se puede deshacer.',
+        textoConfirmar: 'Borrar para siempre',
+      },
+    );
+    if (!confirmado) return;
 
     this.ocupado.set(socio.uid);
     this.accion.set('eliminar');

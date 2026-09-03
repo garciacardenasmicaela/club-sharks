@@ -39,7 +39,6 @@ describe('ComunicacionComponent', () => {
   let enviarMock: ReturnType<typeof vi.fn>;
   let guardarBorradorMock: ReturnType<typeof vi.fn>;
   let correrCumpleanosMock: ReturnType<typeof vi.fn>;
-  let confirmSpy: ReturnType<typeof vi.spyOn>;
   let alerts: AlertService;
 
   function crearComponente(): void {
@@ -57,7 +56,6 @@ describe('ComunicacionComponent', () => {
     enviarMock = vi.fn();
     guardarBorradorMock = vi.fn();
     correrCumpleanosMock = vi.fn();
-    confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     TestBed.configureTestingModule({
       providers: [
@@ -157,21 +155,30 @@ describe('ComunicacionComponent', () => {
       component.alternarSeleccion('c1');
     });
 
+    /** borrarSeleccionadas() pide confirmación con AlertService.confirmar() (ya no
+     *  window.confirm()) antes de borrar — acá simulamos que se confirmó. */
+    function borrarConfirmado(): Promise<void> {
+      const promesa = component.borrarSeleccionadas();
+      alerts.confirmarSi();
+      return promesa;
+    }
+
     it('sin nada seleccionado, no hace nada', async () => {
       component.seleccionadas.set(new Set());
       await component.borrarSeleccionadas();
-      expect(confirmSpy).not.toHaveBeenCalled();
+      expect(alerts.pedido()).toBeNull();
       expect(eliminarCampanasMock).not.toHaveBeenCalled();
     });
 
     it('si no se confirma, no borra nada', async () => {
-      confirmSpy.mockReturnValue(false);
-      await component.borrarSeleccionadas();
+      const promesa = component.borrarSeleccionadas();
+      alerts.cerrar();
+      await promesa;
       expect(eliminarCampanasMock).not.toHaveBeenCalled();
     });
 
     it('confirmando, borra las campañas seleccionadas y las saca de la lista', async () => {
-      await component.borrarSeleccionadas();
+      await borrarConfirmado();
 
       expect(eliminarCampanasMock).toHaveBeenCalledWith(['c1']);
       expect(component.campanas().map((c) => c.id)).toEqual(['c2']);
@@ -182,25 +189,32 @@ describe('ComunicacionComponent', () => {
 
     it('con más de una campaña, pluraliza el aviso', async () => {
       component.alternarSeleccion('c2');
-      await component.borrarSeleccionadas();
+      await borrarConfirmado();
       expect(alerts.pedido()?.mensaje).toBe('2 campañas borradas.');
     });
 
     it('si falla, avisa por AlertService', async () => {
       eliminarCampanasMock.mockRejectedValue({ code: 'unavailable' });
-      await component.borrarSeleccionadas();
+      await borrarConfirmado();
 
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.borrandoCampanas()).toBe(false);
     });
 
-    it('mientras hay un borrado en curso, ignora un segundo pedido', () => {
-      component.borrarSeleccionadas();
+    it('mientras hay un borrado en curso, ignora un segundo pedido', async () => {
+      // Nunca resuelve: simula el borrado real todavía en vuelo, después de confirmado.
+      eliminarCampanasMock.mockReturnValue(new Promise(() => {}));
+      const promesa = component.borrarSeleccionadas();
+      alerts.confirmarSi();
+      await Promise.resolve();
+      await Promise.resolve();
+
       expect(component.borrandoCampanas()).toBe(true);
 
       component.borrarSeleccionadas();
       expect(eliminarCampanasMock).toHaveBeenCalledTimes(1);
+      void promesa;
     });
   });
 

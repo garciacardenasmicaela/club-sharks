@@ -253,8 +253,11 @@ export class PremiosAdminComponent {
   }
 
   async eliminar(premio: Reward): Promise<void> {
-    if (!confirm(`¿Borrar "${premio.nombre}" del catálogo?`)) return;
     if (this.eliminandoId()) return;
+    const confirmado = await this.alerts.confirmar(`¿Borrar "${premio.nombre}" del catálogo?`, {
+      textoConfirmar: 'Borrar',
+    });
+    if (!confirmado) return;
 
     this.eliminandoId.set(premio.id);
     this.error.set('');

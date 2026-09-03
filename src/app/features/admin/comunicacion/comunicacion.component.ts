@@ -309,13 +309,11 @@ export class ComunicacionComponent {
     const ids = [...this.seleccionadas()];
     if (ids.length === 0 || this.borrandoCampanas()) return;
 
-    if (
-      !confirm(
-        `¿Borrar ${ids.length} campaña${ids.length === 1 ? '' : 's'} para siempre? Esta acción no se puede deshacer.`,
-      )
-    ) {
-      return;
-    }
+    const confirmado = await this.alerts.confirmar(
+      `¿Borrar ${ids.length} campaña${ids.length === 1 ? '' : 's'} para siempre?`,
+      { sugerencia: 'Esta acción no se puede deshacer.', textoConfirmar: 'Borrar para siempre' },
+    );
+    if (!confirmado) return;
 
     this.borrandoCampanas.set(true);
 
