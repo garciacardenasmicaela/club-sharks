@@ -230,8 +230,9 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
         <strong>Cómo funciona</strong>
         <ul>
           <li>Buscá al socio por DNI o correo, o escaneá su carnet.</li>
-          <li>Cada $1.000 de compra otorga 100 puntos y 100 créditos — suben siempre juntos.</li>
-          <li>Los <em>puntos</em> son el progreso hacia el próximo nivel (cuentan los últimos 6 meses). Los <em>créditos</em> son el saldo que el socio canjea por premios, y no vencen.</li>
+          <li>Cada $1.000 de compra otorga 100 puntos y 100 créditos — nacen juntos, del mismo número.</li>
+          <li><em>Créditos</em>: es el saldo canjeable. Se descuentan solo al canjear un premio; mientras no se usan, no vencen.</li>
+          <li><em>Puntos</em>: es el progreso de nivel. Se mantienen mientras el socio compre al menos una vez cada 6 meses; el sistema revisa esto todos los días y, si se cumplen los 6 meses sin compras, baja el nivel solo.</li>
           <li>Para entregar un premio canjeado, pedile el código y validalo en "Validar cupón".</li>
           <li>"Alta de socio en caja" crea la cuenta en el momento; el socio recibe un correo para verificarse y elegir su contraseña.</li>
         </ul>
