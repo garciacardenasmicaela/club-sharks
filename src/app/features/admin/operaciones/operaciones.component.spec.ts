@@ -431,6 +431,43 @@ describe('OperacionesComponent', () => {
       expect(component.socio()).toEqual(nuevaFicha);
     });
 
+    // Bug real reportado: si el operador tocaba "Buscar" con el campo vacío antes (o
+    // buscaba a alguien que no aparecía) y después usaba el alta en caja en vez de la
+    // búsqueda, el error de la búsqueda anterior quedaba pegado al lado del socio recién
+    // cargado — parecía que el alta había fallado cuando en realidad salió bien.
+    it('si había quedado tocado un "Buscar" con el campo vacío, se limpia al completar el alta', async () => {
+      // Simula el "Buscar" con el campo vacío: toca el form y deja el campo touched+inválido,
+      // que es lo que dispara el <span class="error"> pegado al campo (no errorBusqueda()).
+      await component.buscar();
+      expect(component.busquedaForm.controls.termino.touched).toBe(true);
+      expect(component.busquedaForm.controls.termino.invalid).toBe(true);
+
+      completarFormularioValido();
+      const nuevaFicha = socioBase({ uid: 'nuevo-1' });
+      altaEnCajaMock.mockResolvedValue(nuevaFicha);
+
+      await component.darDeAlta();
+
+      expect(component.busquedaForm.controls.termino.touched).toBe(false);
+      expect(component.socio()).toEqual(nuevaFicha);
+    });
+
+    it('si había quedado un "no encontramos un socio" de una búsqueda anterior, se limpia al completar el alta', async () => {
+      component.busquedaForm.setValue({ termino: 'nadie@test.com' });
+      buscarMock.mockResolvedValue([]);
+      await component.buscar();
+      expect(component.errorBusqueda()).toContain('No encontramos');
+
+      completarFormularioValido();
+      const nuevaFicha = socioBase({ uid: 'nuevo-1' });
+      altaEnCajaMock.mockResolvedValue(nuevaFicha);
+
+      await component.darDeAlta();
+
+      expect(component.errorBusqueda()).toBe('');
+      expect(component.socio()).toEqual(nuevaFicha);
+    });
+
     it('si falla el alta, avisa por AlertService con sugerencia de contactar soporte', async () => {
       completarFormularioValido();
       altaEnCajaMock.mockRejectedValue({ code: 'email-already-in-use' });
