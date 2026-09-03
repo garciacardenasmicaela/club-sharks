@@ -48,9 +48,9 @@ import { BrandIconComponent } from '../icon/brand-icon.component';
                 <a class="social-link" href="https://www.facebook.com/profile.php?id=100068814853561" target="_blank" rel="noopener noreferrer" aria-label="Facebook de Sharks Tucumán" title="Facebook">
                   <app-brand-icon [path]="brandIcons.facebook" />
                 </a>
-                <span class="social-link is-pending" role="img" aria-label="Comunidad de WhatsApp, enlace pendiente de creación" title="Comunidad de WhatsApp · enlace pendiente">
+                <a class="social-link" href="https://wa.me/5493813038697" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp de Sharks Tucumán" title="WhatsApp">
                   <app-brand-icon [path]="brandIcons.whatsapp" />
-                </span>
+                </a>
               </div>
             </div>
           </div>

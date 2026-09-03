@@ -46,12 +46,17 @@ describe('FooterComponent', () => {
     expect(link?.getAttribute('rel')).toContain('noopener');
   });
 
-  it('muestra los tres links de redes sociales activos y el de WhatsApp como pendiente', () => {
+  it('muestra los cuatro links de redes sociales, todos activos', () => {
     const activos: HTMLAnchorElement[] = fixture.nativeElement.querySelectorAll('a.social-link');
-    expect(activos.length).toBe(3);
+    expect(activos.length).toBe(4);
+    expect(fixture.nativeElement.querySelector('.social-link.is-pending')).toBeFalsy();
+  });
 
-    const pendiente = fixture.nativeElement.querySelector('span.social-link.is-pending');
-    expect(pendiente).toBeTruthy();
+  it('el link de WhatsApp abre el chat con el número del club en una pestaña nueva', () => {
+    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a[aria-label="WhatsApp de Sharks Tucumán"]');
+    expect(link?.getAttribute('href')).toBe('https://wa.me/5493813038697');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toContain('noopener');
   });
 
   it('muestra el año actual en el copyright', () => {
