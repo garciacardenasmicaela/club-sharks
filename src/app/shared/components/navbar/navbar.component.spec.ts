@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AccessDialogService } from '../../../features/auth/access-dialog/access-dialog.service';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NavbarComponent } from './navbar.component';
 
@@ -115,6 +116,24 @@ describe('NavbarComponent', () => {
 
       expect(salirMock).toHaveBeenCalled();
       expect(navigateSpy).toHaveBeenCalledWith(['/']);
+    });
+
+    // Bug real: sin try/catch, un fallo de signOut() (ej. sin conexión) dejaba el botón
+    // "Salir" sin hacer nada — mismo bug que ya se había corregido en AdminShellComponent
+    // y PortalShellComponent; este navbar genérico se había quedado afuera de ese arreglo.
+    it('si falla el cierre de sesión, avisa por AlertService y no navega', async () => {
+      estaLogueado.mockReturnValue(true);
+      salirMock.mockRejectedValue({ code: 'auth/network-request-failed' });
+      crear();
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const alerts = TestBed.inject(AlertService);
+
+      await component.salir();
+
+      expect(navigateSpy).not.toHaveBeenCalled();
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos. Revisá tu conexión.');
     });
   });
 });

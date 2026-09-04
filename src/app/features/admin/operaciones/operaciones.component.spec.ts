@@ -56,7 +56,10 @@ function cuponBase(overrides: Partial<Coupon> = {}): Coupon {
     descuentoPorcentaje: null,
     estado: 'usado',
     creadoEn: '2026-01-01T00:00:00.000Z',
-    vencimiento: '2026-04-01T00:00:00.000Z',
+    // Lejos en el futuro a propósito, no una fecha cercana: así el fixture nunca "vence
+    // solo" con el correr del calendario real, sin que cada test que lo usa tenga que
+    // pisar vencimiento a mano (mismo criterio que ya usa metrics.service.spec.ts).
+    vencimiento: '2099-01-01T00:00:00.000Z',
     usadoEn: '2026-01-05T00:00:00.000Z',
     usadoPorUid: 'admin-1',
     ...overrides,
@@ -83,6 +86,7 @@ describe('OperacionesComponent', () => {
   let altaEnCajaMock: ReturnType<typeof vi.fn>;
   let registrarCompraMock: ReturnType<typeof vi.fn>;
   let quemarMock: ReturnType<typeof vi.fn>;
+  let buscarPorCodigoMock: ReturnType<typeof vi.fn>;
   let appUserMock: ReturnType<typeof vi.fn>;
   let alerts: AlertService;
   const operador = socioBase({ uid: 'admin-1', role: 'admin' });
@@ -100,13 +104,14 @@ describe('OperacionesComponent', () => {
     altaEnCajaMock = vi.fn();
     registrarCompraMock = vi.fn();
     quemarMock = vi.fn();
+    buscarPorCodigoMock = vi.fn();
     appUserMock = vi.fn().mockReturnValue(operador);
 
     TestBed.configureTestingModule({
       providers: [
         { provide: UserService, useValue: { buscar: buscarMock, obtener: obtenerMock, existeDni: existeDniMock } },
         { provide: PointsService, useValue: { registrarCompra: registrarCompraMock } },
-        { provide: CouponService, useValue: { quemar: quemarMock } },
+        { provide: CouponService, useValue: { quemar: quemarMock, buscarPorCodigo: buscarPorCodigoMock } },
         { provide: AuthService, useValue: { appUser: appUserMock, altaEnCaja: altaEnCajaMock } },
       ],
     });
@@ -338,6 +343,18 @@ describe('OperacionesComponent', () => {
   });
 
   describe('validarCupon', () => {
+    /** validarCupon() primero busca el cupón (await buscarPorCodigo) y recién ahí confirma
+     *  quemarlo con AlertService.confirmar() — hace falta dejar pasar ese await antes de
+     *  confirmar, si no confirmarSi() llega antes de que exista el pedido y se cuelga
+     *  esperando un confirmar() que ya nadie va a resolver. */
+    async function validarConfirmado(): Promise<void> {
+      const promesa = component.validarCupon();
+      await Promise.resolve();
+      await Promise.resolve();
+      alerts.confirmarSi();
+      await promesa;
+    }
+
     beforeEach(() => {
       component.cuponForm.setValue({ codigo: 'SHARK-89X2' });
     });
@@ -345,13 +362,35 @@ describe('OperacionesComponent', () => {
     it('sin operador logueado, no llama al servicio', async () => {
       appUserMock.mockReturnValue(null);
       await component.validarCupon();
-      expect(quemarMock).not.toHaveBeenCalled();
+      expect(buscarPorCodigoMock).not.toHaveBeenCalled();
     });
 
-    it('con un código válido, lo quema a nombre del operador, avisa por AlertService con el detalle y resetea el formulario', async () => {
-      quemarMock.mockResolvedValue(cuponBase());
+    it('busca el cupón por código antes de pedir confirmación', async () => {
+      buscarPorCodigoMock.mockResolvedValue(cuponBase({ estado: 'disponible' }));
 
-      await component.validarCupon();
+      component.validarCupon();
+      await Promise.resolve();
+
+      expect(buscarPorCodigoMock).toHaveBeenCalledWith('SHARK-89X2');
+    });
+
+    it('encontrado y disponible, pide confirmación mostrando a quién y qué se le entrega', async () => {
+      buscarPorCodigoMock.mockResolvedValue(cuponBase({ estado: 'disponible', socioNombre: 'Ana Test' }));
+
+      component.validarCupon();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(alerts.pedido()?.tipo).toBe('confirmar');
+      expect(alerts.pedido()?.mensaje).toContain('Ana Test');
+      expect(alerts.pedido()?.sugerencia).toContain('Gorra de la marca');
+    });
+
+    it('confirmado, lo quema a nombre del operador, avisa por AlertService con el detalle y resetea el formulario', async () => {
+      buscarPorCodigoMock.mockResolvedValue(cuponBase({ estado: 'disponible' }));
+      quemarMock.mockResolvedValue(cuponBase({ estado: 'usado' }));
+
+      await validarConfirmado();
 
       expect(quemarMock).toHaveBeenCalledWith('SHARK-89X2', 'admin-1');
       expect(alerts.pedido()).toEqual({
@@ -361,22 +400,70 @@ describe('OperacionesComponent', () => {
       expect(component.cuponForm.value.codigo).toBeFalsy();
     });
 
-    it('si el cupón ya fue usado, avisa por AlertService con sugerencia de revisar antes de entregar', async () => {
-      quemarMock.mockRejectedValue(new Error('Ese cupón ya fue utilizado.'));
+    it('si no se confirma, no lo quema', async () => {
+      buscarPorCodigoMock.mockResolvedValue(cuponBase({ estado: 'disponible' }));
+
+      const promesa = component.validarCupon();
+      await Promise.resolve();
+      await Promise.resolve();
+      alerts.cerrar();
+      await promesa;
+
+      expect(quemarMock).not.toHaveBeenCalled();
+    });
+
+    it('si el código no existe, avisa sin pedir confirmación', async () => {
+      buscarPorCodigoMock.mockResolvedValue(null);
+
+      await component.validarCupon();
+
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('Ese código no existe.');
+      expect(quemarMock).not.toHaveBeenCalled();
+    });
+
+    it('si el cupón ya fue usado, avisa por AlertService con sugerencia de revisar antes de entregar, sin pedir confirmación', async () => {
+      buscarPorCodigoMock.mockResolvedValue(cuponBase({ estado: 'usado' }));
 
       await component.validarCupon();
 
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toBe('Ese cupón ya fue utilizado.');
       expect(alerts.pedido()?.sugerencia).toContain('Mis cupones');
+      expect(quemarMock).not.toHaveBeenCalled();
     });
 
-    it('mientras se está validando, ignora un segundo pedido', () => {
+    it('si el cupón está vencido, avisa sin pedir confirmación', async () => {
+      buscarPorCodigoMock.mockResolvedValue(
+        cuponBase({ estado: 'disponible', vencimiento: '2020-01-01T00:00:00.000Z' }),
+      );
+
+      await component.validarCupon();
+
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('Ese cupón está vencido.');
+      expect(quemarMock).not.toHaveBeenCalled();
+    });
+
+    it('si falla el quemado tras confirmar (ej. otra caja lo quemó primero), avisa por AlertService', async () => {
+      buscarPorCodigoMock.mockResolvedValue(cuponBase({ estado: 'disponible' }));
+      quemarMock.mockRejectedValue(new Error('Ese cupón ya fue utilizado.'));
+
+      await validarConfirmado();
+
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('Ese cupón ya fue utilizado.');
+      expect(alerts.pedido()?.sugerencia).toContain('Mis cupones');
+    });
+
+    it('mientras se está validando, ignora un segundo pedido', async () => {
+      buscarPorCodigoMock.mockReturnValue(new Promise(() => {}));
+
       component.validarCupon();
       expect(component.validando()).toBe(true);
 
       component.validarCupon();
-      expect(quemarMock).toHaveBeenCalledTimes(1);
+      expect(buscarPorCodigoMock).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -2,7 +2,10 @@
   align-items: start;
   grid-template-columns: minmax(18rem, 1fr) 2fr;
 
-  @media (max-width: 55rem) {
+  // 47.5rem (760px), no 55rem: mismo motivo que en premios-admin.component.scss — el
+  // resto del admin colapsa su layout de dos columnas justo en el breakpoint mobile
+  // estándar del sitio (760px); con 880px esta pantalla quedaba desalineada del resto.
+  @media (max-width: 47.5rem) {
     grid-template-columns: 1fr;
   }
 }

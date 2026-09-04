@@ -2,7 +2,12 @@
   align-items: start;
   grid-template-columns: minmax(18rem, 1fr) 2fr;
 
-  @media (max-width: 55rem) {
+  // 47.5rem (760px), no 55rem: el resto del admin (Operaciones, Comunicación, Métricas)
+  // colapsa su propio layout de dos columnas justo en el breakpoint mobile estándar de
+  // todo el sitio (760px) — con 880px, Premios/Comercios seguían en dos columnas en ese
+  // mismo rango mientras las demás pantallas ya habían pasado a una, comportamiento
+  // distinto para el mismo patrón visual en el mismo ancho.
+  @media (max-width: 47.5rem) {
     grid-template-columns: 1fr;
   }
 }

@@ -475,16 +475,47 @@ export class OperacionesComponent implements OnDestroy {
     }
   }
 
+  /**
+   * A diferencia de "Registrar compra" y "Dar de alta" (las otras dos acciones
+   * irreversibles de esta misma pantalla), esto quemaba el cupón directo, sin confirmar
+   * nada — un typo en el código de otro socio, o apretar "Validar" antes de tiempo,
+   * marcaba un cupón ajeno como usado sin vuelta atrás. Ahora primero busca el cupón
+   * (buscarPorCodigo, de solo lectura) y muestra a quién y qué se le va a entregar antes
+   * de confirmar; recién ahí lo quema de verdad. Si alguien más lo quema en el medio (dos
+   * cajas a la vez), quemar() lo vuelve a chequear y avisa igual — esto no abre una
+   * ventana para quemarlo dos veces.
+   */
   async validarCupon(): Promise<void> {
     this.cuponForm.markAllAsTouched();
     const operadorUid = this.auth.appUser()?.uid;
     if (!operadorUid || this.cuponForm.invalid || this.validando()) return;
 
     this.validando.set(true);
+    const codigo = this.cuponForm.getRawValue().codigo;
 
     try {
-      const cupon = await this.coupons.quemar(this.cuponForm.getRawValue().codigo, operadorUid);
-      this.alerts.ok(`Cupón válido y marcado como usado. ${this.detalleCupon(cupon)} — ${cupon.socioNombre}.`);
+      const cupon = await this.coupons.buscarPorCodigo(codigo);
+      if (!cupon) {
+        this.alerts.error('Ese código no existe.', 'Revisá que esté bien escrito.');
+        return;
+      }
+      if (cupon.estado === 'usado') {
+        this.alerts.error('Ese cupón ya fue utilizado.', 'Revisá "Mis cupones" en la cuenta del socio antes de entregar el premio de nuevo.');
+        return;
+      }
+      if (cupon.estado === 'vencido' || new Date(cupon.vencimiento) < new Date()) {
+        this.alerts.error('Ese cupón está vencido.');
+        return;
+      }
+
+      const confirmado = await this.alerts.confirmar(`¿Entregar a ${cupon.socioNombre}?`, {
+        sugerencia: this.detalleCupon(cupon),
+        textoConfirmar: 'Sí, entregar y marcar usado',
+      });
+      if (!confirmado) return;
+
+      const quemado = await this.coupons.quemar(codigo, operadorUid);
+      this.alerts.ok(`Cupón válido y marcado como usado. ${this.detalleCupon(quemado)} — ${quemado.socioNombre}.`);
       this.cuponForm.reset();
     } catch (error) {
       this.alerts.error(
