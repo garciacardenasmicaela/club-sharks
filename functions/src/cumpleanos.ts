@@ -31,13 +31,30 @@ function nombreCompleto(user: Pick<AppUser, 'nombre' | 'apellido'>): string {
   return `${user.nombre} ${user.apellido}`.trim();
 }
 
+function esBisiesto(anio: number): boolean {
+  return (anio % 4 === 0 && anio % 100 !== 0) || anio % 400 === 0;
+}
+
+/**
+ * Si hoy (mesDia, "MM-DD") es el cumpleaños de alguien nacido en fechaNacimiento
+ * ("AAAA-MM-DD"). Un nacido el 29 de febrero festeja el 28 en los años que no son
+ * bisiestos — sin este caso especial, esas personas no tienen NUNCA un "29 de febrero" en
+ * 3 años de cada 4 y jamás les toca la corrida de cumpleaños.
+ */
+export function esCumpleanosHoy(fechaNacimiento: string | undefined, mesDia: string, anioActual: number): boolean {
+  const nacimiento = fechaNacimiento?.slice(5);
+  if (nacimiento === mesDia) return true;
+  return nacimiento === '02-29' && mesDia === '02-28' && !esBisiesto(anioActual);
+}
+
 async function cumpleanosDe(fecha: Date): Promise<AppUser[]> {
   const enArgentina = aFechaArgentina(fecha);
+  const anioActual = enArgentina.getUTCFullYear();
   const mesDia = `${String(enArgentina.getUTCMonth() + 1).padStart(2, '0')}-${String(enArgentina.getUTCDate()).padStart(2, '0')}`;
   const snap = await db.collection('users').where('activo', '==', true).get();
   return snap.docs
     .map((d) => d.data() as AppUser)
-    .filter((s) => s.fechaNacimiento?.slice(5) === mesDia);
+    .filter((s) => esCumpleanosHoy(s.fechaNacimiento, mesDia, anioActual));
 }
 
 /** Emite el cupón de 20% de cumpleaños, vigente ese día y dos más. */
@@ -163,9 +180,24 @@ async function correrCumpleanos(ahora: Date): Promise<BirthdayRun> {
   return corridaReservada;
 }
 
-/** Corrida diaria automática. */
+/**
+ * Corrida diaria automática.
+ *
+ * `timeoutSeconds`/`memory` explícitos (el default de una función programada es 60s): por
+ * cada cumpleañero del día hace un ajuste de puntos, emite un cupón y manda un correo —
+ * con el club chico entra de sobra en el default, pero si crece la base de socios (más
+ * gente cumpliendo años el mismo día) 60s se queda corto y la corrida se corta a mitad de
+ * camino, dejando a algunos sin sus puntos/cupón/correo hasta que alguien lo note. Mismo
+ * criterio que ya usa `cerrarAnio` en historial.ts.
+ */
 export const cumpleanosDiario = onSchedule(
-  { schedule: '0 9 * * *', timeZone: 'America/Argentina/Buenos_Aires', secrets: [RESEND_API_KEY] },
+  {
+    schedule: '0 9 * * *',
+    timeZone: 'America/Argentina/Buenos_Aires',
+    secrets: [RESEND_API_KEY],
+    memory: '512MiB',
+    timeoutSeconds: 300,
+  },
   async () => {
     await correrCumpleanos(new Date());
   },
@@ -173,10 +205,11 @@ export const cumpleanosDiario = onSchedule(
 
 /**
  * Disparo manual desde el panel de Comunicación, para forzar la corrida de hoy. Comparte
- * toda la lógica (y el chequeo de idempotencia) con `cumpleanosDiario`.
+ * toda la lógica (y el chequeo de idempotencia, y el mismo motivo para el timeout más
+ * largo) con `cumpleanosDiario`.
  */
 export const correrCumpleanosManual = onCall(
-  { secrets: [RESEND_API_KEY] },
+  { secrets: [RESEND_API_KEY], memory: '512MiB', timeoutSeconds: 300 },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'Necesitás iniciar sesión.');

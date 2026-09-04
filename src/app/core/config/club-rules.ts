@@ -121,9 +121,31 @@ export function puntosParaSiguienteTier(puntosVigentes: number): number {
  * `tierActual` sin comprar (6 en Cobre/Silver, 3 en Gold/Elite). El nivel que importa acá
  * es el ACTUAL del socio, antes de la compra o el recálculo que se esté por aplicar — si
  * ya es Gold, se lo mide con la vara de Gold (3 meses), no con la de su nivel anterior.
+ *
+ * NO usa `setMonth(getMonth() - meses)` directo: si `desde` cae en un día que el mes
+ * destino no tiene (31 de agosto menos 6 meses = "31 de febrero", que no existe), `Date`
+ * no lo rechaza — lo desborda al mes siguiente ("3 de marzo"), corriendo la ventana varios
+ * días más tarde de lo que corresponde. Como esto corre TODOS LOS DÍAS (recálculo diario
+ * en el servidor, y cada compra nueva del lado del cliente), esos días de desborde (fin de
+ * agosto/octubre/diciembre/marzo/mayo, según la ventana) afectaban a TODOS los socios de
+ * golpe: se les excluían compras recientes de la cuenta de vigentes y podían bajar de
+ * nivel sin haber dejado de comprar en el plazo real. Acá se ancla al mes correcto y se
+ * recorta el día al último real de ese mes en vez de dejarlo desbordar (mismo criterio que
+ * usan date-fns/Luxon para "restar meses": 31 de agosto - 6 meses = 28 (o 29) de febrero).
  */
 export function inicioVentanaVigencia(desde: Date = new Date(), tierActual: TierId = TIER_INICIAL): Date {
-  const inicio = new Date(desde);
-  inicio.setMonth(inicio.getMonth() - tierDef(tierActual).mesesVigencia);
-  return inicio;
+  const meses = tierDef(tierActual).mesesVigencia;
+  const anio = desde.getFullYear();
+  const mesDestino = desde.getMonth() - meses;
+  const ultimoDiaMesDestino = new Date(anio, mesDestino + 1, 0).getDate();
+
+  return new Date(
+    anio,
+    mesDestino,
+    Math.min(desde.getDate(), ultimoDiaMesDestino),
+    desde.getHours(),
+    desde.getMinutes(),
+    desde.getSeconds(),
+    desde.getMilliseconds(),
+  );
 }

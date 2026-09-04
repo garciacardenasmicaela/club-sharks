@@ -49,10 +49,25 @@ export function tierPorPuntos(puntosVigentes: number): TierId {
 
 /**
  * Comienzo de la ventana de vigencia contada desde `desde`, según cuántos meses tolera
- * `tierActual` sin comprar (espejo de club-rules.ts del lado de la app).
+ * `tierActual` sin comprar (espejo de club-rules.ts del lado de la app — ver el comentario
+ * ahí sobre por qué NO se usa `setMonth(getMonth() - meses)` directo: desborda los días que
+ * el mes destino no tiene, ej. 31 de agosto - 6 meses = "3 de marzo" en vez de 28/29 de
+ * febrero. Acá corre en `recalcularVigenciaDiaria`, TODOS los días, así que ese desborde
+ * afectaba a todos los socios activos de golpe en los días de fin de mes donde pasaba).
  */
 export function inicioVentanaVigencia(desde: Date = new Date(), tierActual: TierId = TIER_INICIAL): Date {
-  const inicio = new Date(desde);
-  inicio.setMonth(inicio.getMonth() - tierDef(tierActual).mesesVigencia);
-  return inicio;
+  const meses = tierDef(tierActual).mesesVigencia;
+  const anio = desde.getFullYear();
+  const mesDestino = desde.getMonth() - meses;
+  const ultimoDiaMesDestino = new Date(anio, mesDestino + 1, 0).getDate();
+
+  return new Date(
+    anio,
+    mesDestino,
+    Math.min(desde.getDate(), ultimoDiaMesDestino),
+    desde.getHours(),
+    desde.getMinutes(),
+    desde.getSeconds(),
+    desde.getMilliseconds(),
+  );
 }

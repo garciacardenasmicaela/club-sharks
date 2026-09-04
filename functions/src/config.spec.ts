@@ -20,17 +20,58 @@ describe('tierPorPuntos', () => {
   });
 });
 
+/**
+ * `inicioVentanaVigencia` trabaja con getters/setters LOCALES (getMonth, getDate, etc.).
+ * En producción esto corre en el huso UTC de Cloud Functions, pero para que estos tests
+ * den lo mismo sin importar en qué huso corra la máquina que los ejecuta (CI, la laptop de
+ * quien sea), las fechas de entrada se arman con el constructor local de Date (año, mes,
+ * día — no un string ISO con 'Z') y los resultados se leen con esos mismos getters
+ * locales, en vez de con toISOString(): así no hay ninguna conversión UTC de por medio que
+ * pueda mover el día de un lado y no del otro.
+ */
+function fechaLocal(anio: number, mes1indexado: number, dia: number, hora = 0, min = 0, seg = 0, ms = 0): Date {
+  return new Date(anio, mes1indexado - 1, dia, hora, min, seg, ms);
+}
+
+function comoYMD(fecha: Date): string {
+  return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
+}
+
 describe('inicioVentanaVigencia', () => {
   it('retrocede 6 meses para Cobre/Silver (o sin especificar nivel)', () => {
-    const fecha = new Date('2026-08-22T00:00:00.000Z');
-    expect(inicioVentanaVigencia(fecha).toISOString().slice(0, 10)).toBe('2026-02-22');
-    expect(inicioVentanaVigencia(fecha, 'silver').toISOString().slice(0, 10)).toBe('2026-02-22');
+    const fecha = fechaLocal(2026, 8, 22);
+    expect(comoYMD(inicioVentanaVigencia(fecha))).toBe('2026-02-22');
+    expect(comoYMD(inicioVentanaVigencia(fecha, 'silver'))).toBe('2026-02-22');
   });
 
   it('retrocede solo 3 meses para Gold/Elite', () => {
-    const fecha = new Date('2026-08-22T00:00:00.000Z');
-    expect(inicioVentanaVigencia(fecha, 'gold').toISOString().slice(0, 10)).toBe('2026-05-22');
-    expect(inicioVentanaVigencia(fecha, 'elite').toISOString().slice(0, 10)).toBe('2026-05-22');
+    const fecha = fechaLocal(2026, 8, 22);
+    expect(comoYMD(inicioVentanaVigencia(fecha, 'gold'))).toBe('2026-05-22');
+    expect(comoYMD(inicioVentanaVigencia(fecha, 'elite'))).toBe('2026-05-22');
+  });
+
+  // Bug real: `setMonth(getMonth() - meses)` sin más desborda al mes siguiente cuando el
+  // destino no tiene ese día (31 de agosto - 6 meses = "3 de marzo" en vez de 28 de
+  // febrero). Como `sumarPuntosVigentes` corre TODOS los días vía `recalcularVigenciaDiaria`,
+  // esto afectaba a todos los socios activos de golpe en los días de desborde.
+  it('31 de agosto menos 6 meses es el 28 de febrero, no el 3 de marzo', () => {
+    const fecha = fechaLocal(2026, 8, 31);
+    expect(comoYMD(inicioVentanaVigencia(fecha))).toBe('2026-02-28');
+  });
+
+  it('en año bisiesto, el mismo caso cae el 29 de febrero', () => {
+    const fecha = fechaLocal(2024, 8, 31);
+    expect(comoYMD(inicioVentanaVigencia(fecha))).toBe('2024-02-29');
+  });
+
+  it('31 de mayo menos 3 meses (Gold/Elite) es el 28 de febrero, no desborda a marzo', () => {
+    const fecha = fechaLocal(2026, 5, 31);
+    expect(comoYMD(inicioVentanaVigencia(fecha, 'gold'))).toBe('2026-02-28');
+  });
+
+  it('cruza de año correctamente: 15 de febrero menos 6 meses es 15 de agosto del año anterior', () => {
+    const fecha = fechaLocal(2026, 2, 15);
+    expect(comoYMD(inicioVentanaVigencia(fecha))).toBe('2025-08-15');
   });
 
   it('usa la fecha actual si no se pasa ninguna', () => {

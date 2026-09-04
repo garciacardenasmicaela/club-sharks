@@ -164,16 +164,4 @@ export class UserService {
     const snap = await getDocs(query(this.col(), ...restricciones));
     return snap.docs.map((d) => d.data() as AppUser);
   }
-
-  /**
-   * Socios que cumplen años en la fecha dada.
-   *
-   * `fechaNacimiento` se guarda como `YYYY-MM-DD`, así que el mes y día se comparan en
-   * memoria: Firestore no puede filtrar por una porción del string.
-   */
-  async cumpleanosDe(fecha: Date): Promise<AppUser[]> {
-    const mesDia = `${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
-    const socios = await this.listar({ max: 1000 });
-    return socios.filter((s) => s.activo && s.fechaNacimiento?.slice(5) === mesDia);
-  }
 }
