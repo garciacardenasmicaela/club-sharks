@@ -196,7 +196,7 @@ body.tema-portal {
 .alert.info { background:#e2f5f8; color:var(--blue); }
 
 table { border-collapse:collapse; width:100%; }
-th, td { border-bottom:1px solid var(--line); padding:.6rem .5rem; text-align:left; vertical-align:top; font-size:.9rem; }
+th, td { border-bottom:1px solid var(--line); padding:.6rem .5rem; text-align:left; vertical-align:top; font-size:.9rem; overflow-wrap:anywhere; }
 th { color:var(--muted); font-size:.76rem; letter-spacing:.04em; text-transform:uppercase; }
 .table-wrap { overflow-x:auto; }
 
@@ -551,6 +551,7 @@ p {
 .points-balance {
   z-index:1;
   align-items:flex-end;
+  flex-wrap:wrap;
   gap:14px;
   margin-top:auto;
   display:flex;
@@ -560,7 +561,9 @@ p {
   letter-spacing:-.055em;
   font-size:4.4rem;
   font-weight:800;
-  line-height:.8}
+  line-height:.8;
+  min-width:0;
+  overflow-wrap:anywhere}
 .points-balance span {
   color:#a7b5c1;
   padding-bottom:1px;
@@ -640,6 +643,7 @@ p {
   letter-spacing:-.04em;
   font-size:2.45rem;
   line-height:.98;
+  overflow-wrap:anywhere;
   display:block}
 .progress-meta {
   color:#657480;
@@ -872,7 +876,8 @@ p {
   letter-spacing:-.04em;
   margin-top:7px;
   font-size:2.35rem;
-  line-height:1}
+  line-height:1;
+  overflow-wrap:anywhere}
 .movement-stats small {
   color:#8a959c;
   margin-top:auto;
@@ -1443,8 +1448,9 @@ p {
   font-size:.61rem;
   display:block}
 .support-history {
+  flex-direction:column;
+  align-items:flex-start;
   justify-content:space-between;
-  align-items:center;
   gap:36px;
   min-height:124px;
   margin-top:18px;
@@ -1753,8 +1759,9 @@ p {
 .reward-meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 6px 12px;
 }
 .reward-meta strong {
   font-family: var(--sk-font-display);

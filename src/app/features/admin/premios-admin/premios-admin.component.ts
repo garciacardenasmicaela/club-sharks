@@ -87,7 +87,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
               </button>
             </div>
           } @else {
-            <div class="table-wrap">
+            <div class="table-wrap acotado">
               <table>
                 <thead>
                   <tr>

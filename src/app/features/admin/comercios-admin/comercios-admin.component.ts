@@ -91,7 +91,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
           } @else if (comercios().length === 0) {
             <p class="empty">Todavía no hay comercios cargados.</p>
           } @else {
-            <div class="table-wrap">
+            <div class="table-wrap acotado">
               <table>
                 <thead>
                   <tr>
