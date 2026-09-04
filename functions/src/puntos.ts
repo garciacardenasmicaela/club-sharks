@@ -7,18 +7,21 @@ import { AppUser, Transaction, TransactionType } from './types.js';
  *
  * `tierActual` decide el largo de la ventana (6 meses en Cobre/Silver, 3 en Gold/Elite):
  * pasalo siempre que lo tengas a mano.
+ *
+ * `tx` es opcional: pasalo cuando este cálculo forma parte de una transacción más grande
+ * (ver `ajustarPuntos`) para que la lectura quede atada a esa misma transacción — sin
+ * esto, un ajuste concurrente sobre el mismo socio entre esta consulta y el commit de la
+ * transacción podía dejar `puntosVigentes` calculado sobre datos ya viejos.
  */
 export async function sumarPuntosVigentes(
   uid: string,
   tierActual: TierId = TIER_INICIAL,
   desde: Date = new Date(),
+  tx?: FirebaseFirestore.Transaction,
 ): Promise<number> {
   const inicio = inicioVentanaVigencia(desde, tierActual).toISOString();
-  const snap = await db
-    .collection('transactions')
-    .where('uid', '==', uid)
-    .where('fecha', '>=', inicio)
-    .get();
+  const query = db.collection('transactions').where('uid', '==', uid).where('fecha', '>=', inicio);
+  const snap = tx ? await tx.get(query) : await query.get();
 
   return snap.docs
     .map((d) => d.data() as Transaction)
@@ -37,10 +40,6 @@ export async function ajustarPuntos(
   operadorUid: string | null,
   tipo: TransactionType = 'ajuste',
 ): Promise<void> {
-  const fichaPrevia = await db.collection('users').doc(uid).get();
-  const tierActual = fichaPrevia.exists ? (fichaPrevia.data() as AppUser).tier : TIER_INICIAL;
-  const vigentesPrevios = await sumarPuntosVigentes(uid, tierActual);
-
   await db.runTransaction(async (tx) => {
     const userRef = db.collection('users').doc(uid);
     const snap = await tx.get(userRef);
@@ -50,6 +49,10 @@ export async function ajustarPuntos(
     const disponibles = socio.puntosDisponibles + puntos;
     if (disponibles < 0) throw new Error('El socio no tiene puntos suficientes para ese ajuste.');
 
+    // Atado a esta misma transacción (ver el comentario de sumarPuntosVigentes): si la
+    // transacción se reintenta por una escritura concurrente, esta lectura se repite junto
+    // con el resto en vez de quedarse con un valor leído de antes.
+    const vigentesPrevios = await sumarPuntosVigentes(uid, socio.tier, new Date(), tx);
     const vigentes = Math.max(0, vigentesPrevios + puntos);
 
     tx.update(userRef, {
