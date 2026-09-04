@@ -32,6 +32,17 @@ export class NotificationService {
     return collection(this.firestore, 'campaigns');
   }
 
+  /**
+   * Genera un id de campaña sin escribir nada todavía (`doc()` sin segundo argumento solo
+   * arma el id del lado del cliente). Para que un reintento de `enviar()` (ej. la red se
+   * corta justo al volver la respuesta, aunque el envío ya haya terminado bien del lado
+   * del servidor) apunte SIEMPRE al mismo id — así `enviarCampana` puede darse cuenta de
+   * que esa campaña ya se mandó y no reenviarla a todo el mundo de nuevo.
+   */
+  nuevoIdCampana(): string {
+    return doc(this.campanasCol()).id;
+  }
+
   /** Socios que recibirían una campaña dirigida a esos niveles. Vacío es todos. */
   async audiencia(tiersDestino: TierId[]): Promise<AppUser[]> {
     const socios = await this.users.listar({ max: 1000 });

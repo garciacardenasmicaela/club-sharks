@@ -5,8 +5,9 @@ export type CampaignStatus = 'borrador' | 'enviada';
 /**
  * Envío masivo de correo segmentado por nivel. Vive en la colección `campaigns`.
  *
- * El envío real todavía no está conectado: se registra la campaña y a quiénes le tocaba,
- * y el disparo de correo queda pendiente de backend.
+ * El envío real corre en la Cloud Function `enviarCampana` (Resend): resuelve la
+ * audiencia del lado del servidor, manda los correos y deja acá el registro de a quiénes
+ * le tocó. Un borrador (`guardarBorrador`) solo queda registrado, sin mandar nada.
  */
 export interface Campaign {
   id: string;

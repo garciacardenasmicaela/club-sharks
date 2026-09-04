@@ -39,6 +39,7 @@ describe('ComunicacionComponent', () => {
   let enviarMock: ReturnType<typeof vi.fn>;
   let guardarBorradorMock: ReturnType<typeof vi.fn>;
   let correrCumpleanosMock: ReturnType<typeof vi.fn>;
+  let nuevoIdCampanaMock: ReturnType<typeof vi.fn>;
   let alerts: AlertService;
 
   function crearComponente(): void {
@@ -56,6 +57,8 @@ describe('ComunicacionComponent', () => {
     enviarMock = vi.fn();
     guardarBorradorMock = vi.fn();
     correrCumpleanosMock = vi.fn();
+    let contadorId = 0;
+    nuevoIdCampanaMock = vi.fn(() => `id-generado-${++contadorId}`);
 
     TestBed.configureTestingModule({
       providers: [
@@ -68,6 +71,7 @@ describe('ComunicacionComponent', () => {
             enviar: enviarMock,
             guardarBorrador: guardarBorradorMock,
             correrCumpleanos: correrCumpleanosMock,
+            nuevoIdCampana: nuevoIdCampanaMock,
           },
         },
       ],
@@ -297,19 +301,18 @@ describe('ComunicacionComponent', () => {
       expect(enviarMock).not.toHaveBeenCalled();
     });
 
-    it('con datos válidos, envía la campaña con los niveles destino elegidos', async () => {
+    it('con datos válidos, envía la campaña con los niveles destino elegidos y un id nuevo', async () => {
       completarFormularioValido();
       component.alternarDestino('gold');
       component.alternarDestino('elite');
-      enviarMock.mockResolvedValue({ campanaId: 'nueva', destinatarios: 12 });
+      enviarMock.mockResolvedValue({ campanaId: 'id-generado-1', destinatarios: 12 });
 
       await component.enviarCampana();
 
-      expect(enviarMock).toHaveBeenCalledWith({
-        asunto: 'Asunto',
-        cuerpo: 'Cuerpo del mensaje',
-        tiersDestino: ['gold', 'elite'],
-      });
+      expect(enviarMock).toHaveBeenCalledWith(
+        { asunto: 'Asunto', cuerpo: 'Cuerpo del mensaje', tiersDestino: ['gold', 'elite'] },
+        'id-generado-1',
+      );
       expect(alerts.pedido()?.tipo).toBe('ok');
       expect(alerts.pedido()?.mensaje).toBe('Campaña enviada a 12 socios.');
       expect(component.campanaForm.value.asunto).toBeFalsy();
@@ -327,6 +330,44 @@ describe('ComunicacionComponent', () => {
       expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.campanaForm.value.asunto).toBe('Asunto');
       expect(component.enviando()).toBe(false);
+    });
+
+    // Bug real: sin reusar el id, un reintento después de un error armaba una campaña
+    // nueva y volvía a mandarle el correo a TODA la audiencia — incluida la gente que ya
+    // lo había recibido en el intento anterior (si ese intento había fallado recién al
+    // final, o si solo se perdió la respuesta pero el envío ya había terminado bien del
+    // lado del servidor). Reusar el mismo id le permite al servidor darse cuenta.
+    it('si falla el envío, un reintento reusa el mismo id de campaña en vez de generar uno nuevo', async () => {
+      completarFormularioValido();
+      enviarMock.mockRejectedValueOnce({ code: 'unavailable' });
+      enviarMock.mockResolvedValueOnce({ campanaId: 'id-generado-1', destinatarios: 12 });
+
+      await component.enviarCampana();
+      await component.enviarCampana();
+
+      expect(nuevoIdCampanaMock).toHaveBeenCalledTimes(1);
+      expect(enviarMock).toHaveBeenNthCalledWith(
+        1,
+        { asunto: 'Asunto', cuerpo: 'Cuerpo del mensaje', tiersDestino: [] },
+        'id-generado-1',
+      );
+      expect(enviarMock).toHaveBeenNthCalledWith(
+        2,
+        { asunto: 'Asunto', cuerpo: 'Cuerpo del mensaje', tiersDestino: [] },
+        'id-generado-1',
+      );
+    });
+
+    it('tras un envío exitoso, el próximo envío genera un id nuevo (no reusa el de la campaña ya mandada)', async () => {
+      completarFormularioValido();
+      enviarMock.mockResolvedValue({ campanaId: 'id-generado-1', destinatarios: 5 });
+      await component.enviarCampana();
+
+      completarFormularioValido();
+      await component.enviarCampana();
+
+      expect(nuevoIdCampanaMock).toHaveBeenCalledTimes(2);
+      expect(enviarMock).toHaveBeenNthCalledWith(2, expect.anything(), 'id-generado-2');
     });
 
     it('mientras se está enviando, ignora un segundo pedido', () => {

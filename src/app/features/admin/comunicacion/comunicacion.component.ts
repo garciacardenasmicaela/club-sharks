@@ -259,6 +259,12 @@ export class ComunicacionComponent {
     cuerpo: ['', Validators.required],
   });
 
+  /** Id reservado para el envío en curso (o el último que falló): si el admin reintenta
+   *  después de un error, "Enviar campaña" reusa este mismo id en vez de armar uno nuevo,
+   *  así el servidor puede darse cuenta de que ya se mandó y no reenviarle a todo el mundo
+   *  de nuevo — ver el comentario en enviarCampana() de functions/src/campanas.ts. */
+  private idCampanaPendiente: string | null = null;
+
   constructor() {
     this.cargar();
   }
@@ -368,12 +374,18 @@ export class ComunicacionComponent {
     if (this.campanaForm.invalid || this.enviando() || this.guardandoBorrador()) return;
 
     this.enviando.set(true);
+    // Mismo id en un reintento (ver el campo idCampanaPendiente): si el primer intento sí
+    // había terminado de mandarse del lado del servidor y solo se perdió la respuesta, el
+    // servidor lo detecta y devuelve el resultado que ya había quedado guardado, sin volver
+    // a mandarle el correo a nadie.
+    this.idCampanaPendiente ??= this.notifications.nuevoIdCampana();
 
     try {
-      const { destinatarios } = await this.notifications.enviar({
-        ...this.campanaForm.getRawValue(),
-        tiersDestino: this.destinos(),
-      });
+      const { destinatarios } = await this.notifications.enviar(
+        { ...this.campanaForm.getRawValue(), tiersDestino: this.destinos() },
+        this.idCampanaPendiente,
+      );
+      this.idCampanaPendiente = null;
       this.campanaForm.reset();
       this.destinos.set([]);
       this.campanas.set(await this.notifications.listarCampanas());

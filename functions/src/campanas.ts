@@ -36,50 +36,71 @@ interface EnviarCampanaData {
  * Reemplaza a `NotificationService.enviar`, que solo dejaba el registro en Firestore sin
  * mandar nada. El cliente sigue guardando borradores directo en Firestore (las reglas ya
  * lo permiten solo para admins); acá solo se llega al confirmar el envío.
+ *
+ * `timeoutSeconds`/`memory` explícitos (el default de una función llamada es 60s): con una
+ * audiencia grande, mandar todos los lotes de a 100 por Resend puede superar ese default y
+ * la función se corta a mitad de camino — algunos socios ya recibieron el correo pero la
+ * campaña queda sin marcar como enviada, y un reintento manda todo de nuevo desde el
+ * principio (ver el chequeo de `campanaId` ya enviada, un poco más abajo, que cubre el
+ * caso de reintentar sobre una campaña que sí había terminado de mandarse).
  */
-export const enviarCampana = onCall<EnviarCampanaData>({ secrets: [RESEND_API_KEY] }, async (request) => {
-  const uid = request.auth?.uid;
-  if (!uid) throw new HttpsError('unauthenticated', 'Necesitás iniciar sesión.');
-  if (!(await esAdmin(uid))) throw new HttpsError('permission-denied', 'Solo un administrador puede enviar campañas.');
+export const enviarCampana = onCall<EnviarCampanaData>(
+  { secrets: [RESEND_API_KEY], memory: '512MiB', timeoutSeconds: 300 },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError('unauthenticated', 'Necesitás iniciar sesión.');
+    if (!(await esAdmin(uid))) throw new HttpsError('permission-denied', 'Solo un administrador puede enviar campañas.');
 
-  const { asunto, cuerpo, tiersDestino, campanaId } = request.data ?? ({} as EnviarCampanaData);
-  if (!asunto?.trim() || !cuerpo?.trim()) {
-    throw new HttpsError('invalid-argument', 'Faltan el asunto o el cuerpo del correo.');
-  }
+    const { asunto, cuerpo, tiersDestino, campanaId } = request.data ?? ({} as EnviarCampanaData);
+    if (!asunto?.trim() || !cuerpo?.trim()) {
+      throw new HttpsError('invalid-argument', 'Faltan el asunto o el cuerpo del correo.');
+    }
 
-  const destinatarios = await audiencia(tiersDestino ?? []);
-  const html = envoltorio(cuerpo);
+    // Si ya se había mandado esta misma campaña (el navegador reintentó sobre el mismo
+    // campanaId, por ejemplo después de un error de red al recibir la respuesta aunque el
+    // envío sí hubiera terminado bien del lado del servidor), no se manda dos veces.
+    if (campanaId) {
+      const existente = await db.collection('campaigns').doc(campanaId).get();
+      if (existente.exists && (existente.data() as Campaign).estado === 'enviada') {
+        const campana = existente.data() as Campaign;
+        return { campanaId, destinatarios: campana.destinatarios };
+      }
+    }
 
-  const resend = resendClient();
-  for (let i = 0; i < destinatarios.length; i += LOTE_RESEND) {
-    const lote = destinatarios.slice(i, i + LOTE_RESEND);
-    if (lote.length === 0) continue;
-    const { error } = await resend.batch.send(
-      lote.map((socio) => ({ from: REMITENTE, to: socio.email, subject: asunto, html })),
-    );
-    if (error) throw new HttpsError('internal', `No se pudo enviar la campaña: ${error.message}`);
-  }
+    const destinatarios = await audiencia(tiersDestino ?? []);
+    const html = envoltorio(cuerpo);
 
-  const enviadaEn = new Date().toISOString();
-  const patch = {
-    asunto,
-    cuerpo,
-    tiersDestino: tiersDestino ?? [],
-    estado: 'enviada' as const,
-    destinatarios: destinatarios.length,
-    enviadaEn,
-  };
+    const resend = resendClient();
+    for (let i = 0; i < destinatarios.length; i += LOTE_RESEND) {
+      const lote = destinatarios.slice(i, i + LOTE_RESEND);
+      if (lote.length === 0) continue;
+      const { error } = await resend.batch.send(
+        lote.map((socio) => ({ from: REMITENTE, to: socio.email, subject: asunto, html })),
+      );
+      if (error) throw new HttpsError('internal', `No se pudo enviar la campaña: ${error.message}`);
+    }
 
-  let idFinal = campanaId;
-  if (campanaId) {
-    await db.collection('campaigns').doc(campanaId).update(patch);
-  } else {
-    const ref = await db.collection('campaigns').add({
-      ...patch,
-      creadaEn: enviadaEn,
-    } satisfies Omit<Campaign, 'id'>);
-    idFinal = ref.id;
-  }
+    const enviadaEn = new Date().toISOString();
+    const patch = {
+      asunto,
+      cuerpo,
+      tiersDestino: tiersDestino ?? [],
+      estado: 'enviada' as const,
+      destinatarios: destinatarios.length,
+      enviadaEn,
+    };
 
-  return { campanaId: idFinal, destinatarios: destinatarios.length };
-});
+    let idFinal = campanaId;
+    if (campanaId) {
+      await db.collection('campaigns').doc(campanaId).update(patch);
+    } else {
+      const ref = await db.collection('campaigns').add({
+        ...patch,
+        creadaEn: enviadaEn,
+      } satisfies Omit<Campaign, 'id'>);
+      idFinal = ref.id;
+    }
+
+    return { campanaId: idFinal, destinatarios: destinatarios.length };
+  },
+);
