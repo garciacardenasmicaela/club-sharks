@@ -124,14 +124,14 @@ import * as icons from '../../shared/components/icon/lucide-icons';
                   <span>Quiero ser parte</span><span class="button-arrow" aria-hidden="true">↗</span>
                 </button>
               }
-              <a class="button button-ghost" href="#como-funciona"><span>Descubrir el club</span><span aria-hidden="true">↓</span></a>
+              <a class="button button-ghost" href="#como-funciona" (click)="scrollASeccion('como-funciona', $event)"><span>Descubrir el club</span><span aria-hidden="true">↓</span></a>
             </div>
           </div>
 
           <dl class="hero-proof" aria-label="Datos destacados de Club Sharks">
-            <div class="proof-item"><dd><strong>4</strong></dd><dt>Niveles para avanzar</dt></div>
+            <div class="proof-item"><dd><strong>{{ niveles.length }}</strong></dd><dt>Niveles para avanzar</dt></div>
             <div class="proof-item"><dd><strong class="proof-word">Beneficios</strong></dd><dt>Pensados para acompañarte</dt></div>
-            <div class="proof-item"><dd><strong>3</strong></dd><dt>Sucursales para sumar</dt></div>
+            <div class="proof-item"><dd><strong>{{ sucursales.length }}</strong></dd><dt>Sucursales para sumar</dt></div>
           </dl>
         </div>
       </section>

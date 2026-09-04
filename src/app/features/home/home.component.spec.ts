@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { ScrollService } from '../../core/services/scroll.service';
 import { AccessDialogService } from '../auth/access-dialog/access-dialog.service';
 import { HomeComponent } from './home.component';
 
@@ -18,6 +19,7 @@ describe('HomeComponent', () => {
   let estaLogueado: ReturnType<typeof vi.fn>;
   let esAdmin: ReturnType<typeof vi.fn>;
   let abrirMock: ReturnType<typeof vi.fn>;
+  let scrollToIdMock: ReturnType<typeof vi.fn>;
 
   function crear() {
     fixture = TestBed.createComponent(HomeComponent);
@@ -30,11 +32,17 @@ describe('HomeComponent', () => {
     return Array.from(botones).find((b) => b.textContent?.includes(texto));
   }
 
+  function enlace(texto: string): HTMLAnchorElement | undefined {
+    const enlaces: HTMLAnchorElement[] = fixture.nativeElement.querySelectorAll('a');
+    return Array.from(enlaces).find((a) => a.textContent?.includes(texto));
+  }
+
   beforeEach(() => {
     stubMatchMedia();
     estaLogueado = vi.fn().mockReturnValue(false);
     esAdmin = vi.fn().mockReturnValue(false);
     abrirMock = vi.fn();
+    scrollToIdMock = vi.fn();
 
     TestBed.configureTestingModule({
       imports: [HomeComponent],
@@ -42,6 +50,7 @@ describe('HomeComponent', () => {
         provideRouter([]),
         { provide: AuthService, useValue: { estaLogueado, esAdmin } },
         { provide: AccessDialogService, useValue: { abrir: abrirMock } },
+        { provide: ScrollService, useValue: { scrollToId: scrollToIdMock, registrar: vi.fn() } },
       ],
     });
   });
@@ -199,6 +208,54 @@ describe('HomeComponent', () => {
 
       expect(document.body.classList.contains('tema-landing')).toBe(false);
       expect(document.body.classList.contains('menu-open')).toBe(false);
+    });
+  });
+
+  describe('estadísticas del hero', () => {
+    // Bug real: "4 niveles" y "3 sucursales" estaban escritos a mano en el template, sin
+    // relación con los arrays reales — si algún día se agrega una sucursal (o se saca un
+    // nivel) el dato del hero queda desactualizado en silencio, mostrando un número que ya
+    // no es cierto. Tienen que salir siempre de niveles.length / sucursales.length.
+    it('"Niveles para avanzar" muestra niveles.length, no un número fijo', () => {
+      crear();
+      const dato = fixture.nativeElement.querySelector('.proof-item:first-child strong');
+      expect(dato?.textContent?.trim()).toBe(String(component.niveles.length));
+      expect(component.niveles.length).toBe(4);
+    });
+
+    it('"Sucursales para sumar" muestra sucursales.length, no un número fijo', () => {
+      crear();
+      const dato = fixture.nativeElement.querySelector('.proof-item:last-child strong');
+      expect(dato?.textContent?.trim()).toBe(String(component.sucursales.length));
+      expect(component.sucursales.length).toBe(3);
+    });
+  });
+
+  describe('links internos: scroll suave consistente en toda la página', () => {
+    // Bug real: a diferencia de TODOS los demás links a una sección de esta misma página
+    // (nav de escritorio, menú móvil), "Descubrir el club" del hero no tenía el handler de
+    // scrollASeccion — se quedaba con el salto instantáneo nativo del navegador en vez de
+    // deslizarse suave como el resto. Cada link interno tiene que delegar en ScrollService.
+    it('"Descubrir el club" (hero) desliza a "como-funciona" en vez de saltar', () => {
+      crear();
+      const link = enlace('Descubrir el club');
+      const evento = new Event('click', { cancelable: true });
+      const preventDefaultSpy = vi.spyOn(evento, 'preventDefault');
+
+      link?.dispatchEvent(evento);
+
+      expect(preventDefaultSpy).toHaveBeenCalled();
+      expect(scrollToIdMock).toHaveBeenCalledWith('como-funciona');
+    });
+
+    it('"Cómo funciona" del nav de escritorio también delega en ScrollService', () => {
+      crear();
+      const link = fixture.nativeElement.querySelector('.desktop-nav a[href="#como-funciona"]');
+      const evento = new Event('click', { cancelable: true });
+
+      link?.dispatchEvent(evento);
+
+      expect(scrollToIdMock).toHaveBeenCalledWith('como-funciona');
     });
   });
 });
