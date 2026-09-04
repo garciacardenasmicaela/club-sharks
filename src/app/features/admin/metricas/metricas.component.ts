@@ -5,10 +5,11 @@ import { TIERS, tierDef } from '../../../core/config/club-rules';
 import { TierId } from '../../../core/models/user.model';
 import { ClubMetrics, MetricsService } from '../../../core/services/metrics.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 
 @Component({
   selector: 'app-metricas',
-  imports: [DecimalPipe, RouterLink],
+  imports: [DecimalPipe, RouterLink, InlineAlertComponent],
   styleUrl: './metricas.component.scss',
   template: `
     <section class="page">
@@ -22,7 +23,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
       </div>
 
       @if (error()) {
-        <p class="alert error">{{ error() }}</p>
+        <app-inline-alert>{{ error() }}</app-inline-alert>
       }
 
       @if (cargando()) {

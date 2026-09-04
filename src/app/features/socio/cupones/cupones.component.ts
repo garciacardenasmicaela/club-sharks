@@ -5,13 +5,14 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CouponService } from '../../../core/services/coupon.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 import * as icons from '../../../shared/components/icon/lucide-icons';
 
 type Filtro = 'disponible' | 'usado' | 'vencido';
 
 @Component({
   selector: 'app-cupones',
-  imports: [DatePipe, IconComponent],
+  imports: [DatePipe, IconComponent, InlineAlertComponent],
   template: `
     <div class="member-heading panel-heading">
       <div>
@@ -25,7 +26,7 @@ type Filtro = 'disponible' | 'usado' | 'vencido';
     </div>
 
     @if (error()) {
-      <p class="alert error" role="alert">{{ error() }}</p>
+      <app-inline-alert>{{ error() }}</app-inline-alert>
     }
 
     @if (cargando()) {

@@ -5,6 +5,7 @@ import { Reward } from '../../../core/models/reward.model';
 import { AlertService } from '../../../core/services/alert.service';
 import { RewardService } from '../../../core/services/reward.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 
 /**
  * Catálogo de premios.
@@ -14,7 +15,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
  */
 @Component({
   selector: 'app-premios-admin',
-  imports: [DecimalPipe, ReactiveFormsModule],
+  imports: [DecimalPipe, ReactiveFormsModule, InlineAlertComponent],
   styleUrl: './premios-admin.component.scss',
   template: `
     <section class="page">
@@ -23,7 +24,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
       <p class="lead">Definí qué se puede canjear y cuántos créditos cuesta.</p>
 
       @if (error()) {
-        <p class="alert error">{{ error() }}</p>
+        <app-inline-alert>{{ error() }}</app-inline-alert>
       }
 
       <div class="grid columnas">

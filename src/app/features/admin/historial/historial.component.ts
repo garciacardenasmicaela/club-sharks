@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { HistorialAnual } from '../../../core/models/historial.model';
 import { HistorialService } from '../../../core/services/historial.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 
 const NOMBRES_MES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -20,7 +21,7 @@ const NOMBRES_MES = [
  */
 @Component({
   selector: 'app-historial',
-  imports: [DecimalPipe, FormsModule, RouterLink],
+  imports: [DecimalPipe, FormsModule, RouterLink, InlineAlertComponent],
   styleUrl: './historial.component.scss',
   template: `
     <section class="page">
@@ -33,7 +34,7 @@ const NOMBRES_MES = [
       </p>
 
       @if (error()) {
-        <p class="alert error">{{ error() }}</p>
+        <app-inline-alert>{{ error() }}</app-inline-alert>
       }
 
       @if (cargando()) {
@@ -64,7 +65,7 @@ const NOMBRES_MES = [
 
         @if (elegido(); as h) {
           @if (h.esEjemplo) {
-            <p class="alert info">Estos son datos de ejemplo, no un cierre real todavía.</p>
+            <app-inline-alert tipo="info">Estos son datos de ejemplo, no un cierre real todavía.</app-inline-alert>
           }
 
           <div class="grid cols">

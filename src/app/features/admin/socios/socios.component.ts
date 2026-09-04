@@ -9,11 +9,12 @@ import { PointsService } from '../../../core/services/points.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 import * as icons from '../../../shared/components/icon/lucide-icons';
 
 @Component({
   selector: 'app-socios',
-  imports: [DatePipe, DecimalPipe, FormsModule, NgTemplateOutlet, IconComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule, NgTemplateOutlet, IconComponent, InlineAlertComponent],
   styleUrl: './socios.component.scss',
   template: `
     <section class="page">
@@ -22,7 +23,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
       <p class="lead">{{ socios().length }} socios registrados.</p>
 
       @if (error()) {
-        <p class="alert error">{{ error() }}</p>
+        <app-inline-alert>{{ error() }}</app-inline-alert>
       }
 
       <div class="card filtros">

@@ -1,8 +1,9 @@
-import { Component, ElementRef, afterNextRender, inject, viewChild } from '@angular/core';
+import { Component, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import * as QRCode from 'qrcode';
 import { tierDef } from '../../../core/config/club-rules';
 import { AuthService } from '../../../core/services/auth.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 import * as icons from '../../../shared/components/icon/lucide-icons';
 import { enmascararDni } from '../../../core/utils/mask';
 
@@ -11,7 +12,7 @@ export const PREFIJO_QR_CARNET = 'SHARKS:';
 
 @Component({
   selector: 'app-carnet',
-  imports: [IconComponent],
+  imports: [IconComponent, InlineAlertComponent],
   template: `
     <div class="member-heading panel-heading">
       <div>
@@ -21,6 +22,10 @@ export const PREFIJO_QR_CARNET = 'SHARKS:';
       </div>
       <span class="status-pill"><app-icon [node]="icons.badgeCheck" [size]="16" /> Credencial activa</span>
     </div>
+
+    @if (error()) {
+      <app-inline-alert>{{ error() }}</app-inline-alert>
+    }
 
     @if (socio(); as s) {
       <div class="carnet-layout">
@@ -73,6 +78,7 @@ export class CarnetComponent {
   private readonly qrCanvas = viewChild<ElementRef<HTMLCanvasElement>>('qr');
   protected readonly icons = icons;
   readonly socio = this.auth.appUser;
+  readonly error = signal('');
 
   readonly dniEnmascarado = () => enmascararDni(this.socio()?.dni ?? '');
 
@@ -88,15 +94,25 @@ export class CarnetComponent {
     return new Date(fechaIso).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
   }
 
+  /**
+   * Sin try/catch, un fallo de QRCode.toCanvas() (rarísimo, pero real: hay reportes de
+   * navegadores viejos con el <canvas> renderizado a medias) quedaba como una promesa
+   * rechazada sin capturar — el socio veía el recuadro del QR vacío, sin ningún indicio de
+   * qué pasó ni qué hacer, justo la única pantalla pensada para mostrar en caja.
+   */
   private async dibujarQr(): Promise<void> {
     const uid = this.socio()?.uid;
     const canvas = this.qrCanvas()?.nativeElement;
     if (!uid || !canvas) return;
 
-    await QRCode.toCanvas(canvas, `${PREFIJO_QR_CARNET}${uid}`, {
-      width: 72,
-      margin: 0,
-      color: { dark: '#05090e', light: '#ffffff' },
-    });
+    try {
+      await QRCode.toCanvas(canvas, `${PREFIJO_QR_CARNET}${uid}`, {
+        width: 72,
+        margin: 0,
+        color: { dark: '#05090e', light: '#ffffff' },
+      });
+    } catch {
+      this.error.set('No pudimos generar tu código QR. Recargá la página o mostrá tu DNI en caja mientras tanto.');
+    }
   }
 }

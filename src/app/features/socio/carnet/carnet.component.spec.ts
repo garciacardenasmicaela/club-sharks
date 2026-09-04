@@ -90,6 +90,22 @@ describe('CarnetComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Socio inactivo');
   });
 
+  // Bug real: sin manejo de error, un fallo de QRCode.toCanvas() quedaba como una promesa
+  // rechazada sin capturar — el socio veía el recuadro vacío sin ningún indicio de qué
+  // pasó, justo en la única pantalla pensada para mostrar en caja.
+  it('si falla la generación del QR, avisa y sugiere el DNI como alternativa', async () => {
+    toCanvasMock.mockRejectedValue(new Error('canvas no disponible'));
+    appUserSignal.set(socioBase());
+    crear();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.error()).toBe(
+      'No pudimos generar tu código QR. Recargá la página o mostrá tu DNI en caja mientras tanto.',
+    );
+    expect(fixture.nativeElement.textContent).toContain('No pudimos generar tu código QR');
+  });
+
   describe('nivel()', () => {
     it('devuelve el nombre del tier definido en club-rules', () => {
       crear();

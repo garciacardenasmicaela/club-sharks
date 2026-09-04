@@ -8,11 +8,12 @@ import { CouponService } from '../../../core/services/coupon.service';
 import { RewardService } from '../../../core/services/reward.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 import * as icons from '../../../shared/components/icon/lucide-icons';
 
 @Component({
   selector: 'app-premios',
-  imports: [DecimalPipe, RouterLink, IconComponent],
+  imports: [DecimalPipe, RouterLink, IconComponent, InlineAlertComponent],
   template: `
     <div class="member-heading panel-heading">
       <div>
@@ -24,7 +25,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
     </div>
 
     @if (error()) {
-      <p class="alert error" role="alert">{{ error() }}</p>
+      <app-inline-alert>{{ error() }}</app-inline-alert>
     }
 
     @if (!auth.estaVerificado()) {

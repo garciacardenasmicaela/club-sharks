@@ -5,6 +5,7 @@ import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
 import { aplicarTemaBody } from '../../../core/utils/tema-body';
+import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 
 /**
  * Pantalla de verificación de identidad.
@@ -20,7 +21,7 @@ import { aplicarTemaBody } from '../../../core/utils/tema-body';
  */
 @Component({
   selector: 'app-verificar',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, InlineAlertComponent],
   template: `
     <main class="member-main member-shell verificar-shell">
       <div class="member-heading panel-heading">
@@ -36,7 +37,7 @@ import { aplicarTemaBody } from '../../../core/utils/tema-body';
 
       <div class="surface-card verificar-card">
         @if (auth.estaVerificado()) {
-          <p class="alert ok" role="status">Tu cuenta ya está verificada.</p>
+          <app-inline-alert tipo="ok">Tu cuenta ya está verificada.</app-inline-alert>
           <button class="button button-primary button-full" type="button" (click)="irAlPanel()">Ir a mi panel</button>
         } @else {
           <form (ngSubmit)="verificar()">

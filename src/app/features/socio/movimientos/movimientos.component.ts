@@ -8,6 +8,7 @@ import { PointsService } from '../../../core/services/points.service';
 import { aFechaArgentina } from '../../../core/utils/fecha-argentina';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 import * as icons from '../../../shared/components/icon/lucide-icons';
 
 /** Trae hasta esta cantidad de movimientos: de sobra para que el filtro por fecha tenga
@@ -16,7 +17,7 @@ const MAX_MOVIMIENTOS = 200;
 
 @Component({
   selector: 'app-movimientos',
-  imports: [DatePipe, DecimalPipe, FormsModule, IconComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule, IconComponent, InlineAlertComponent],
   styles: [
     `
       .history-filtro {
@@ -64,7 +65,7 @@ const MAX_MOVIMIENTOS = 200;
     </div>
 
     @if (error()) {
-      <p class="alert error" role="alert">{{ error() }}</p>
+      <app-inline-alert>{{ error() }}</app-inline-alert>
     }
 
     <div class="movement-stats">

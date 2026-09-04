@@ -1,7 +1,9 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import type { IconNode } from 'lucide';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { mensajeDeError } from '../../../core/utils/firebase-errors';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import * as icons from '../../../shared/components/icon/lucide-icons';
 
@@ -71,6 +73,7 @@ interface TabAdmin {
 export class AdminShellComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly alerts = inject(AlertService);
 
   protected readonly icons = icons;
   readonly usuario = this.auth.appUser;
@@ -93,8 +96,17 @@ export class AdminShellComponent implements OnInit, OnDestroy {
     document.body.classList.remove('tema-admin');
   }
 
+  /**
+   * Sin try/catch, un fallo de signOut() (ej. sin conexión) dejaba el botón "sin hacer
+   * nada": ni cierra sesión, ni avisa, ni navega — el admin se queda ahí sin ningún indicio
+   * de qué pasó. mensajeDeError ya sabe traducir 'auth/network-request-failed' y demás.
+   */
   async salir(): Promise<void> {
-    await this.auth.salir();
-    await this.router.navigate(['/']);
+    try {
+      await this.auth.salir();
+      await this.router.navigate(['/']);
+    } catch (error) {
+      this.alerts.error(mensajeDeError(error), 'Probá de nuevo en unos segundos.');
+    }
   }
 }

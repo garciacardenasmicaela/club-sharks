@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { gsap } from 'gsap';
 import { AppUser } from '../../../core/models/user.model';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PortalShellComponent } from './portal-shell.component';
 
@@ -118,6 +119,22 @@ describe('PortalShellComponent', () => {
 
     expect(salirMock).toHaveBeenCalled();
     expect(navigateSpy).toHaveBeenCalledWith(['/']);
+  });
+
+  // Bug real: sin try/catch, un fallo de signOut() (ej. sin conexión) dejaba el botón
+  // "Salir" sin hacer nada — ni cierra sesión, ni avisa, ni navega.
+  it('si falla el cierre de sesión, avisa por AlertService y no navega', async () => {
+    salirMock.mockRejectedValue({ code: 'auth/network-request-failed' });
+    crear();
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const alerts = TestBed.inject(AlertService);
+
+    await component.salir();
+
+    expect(navigateSpy).not.toHaveBeenCalled();
+    expect(alerts.pedido()?.tipo).toBe('error');
+    expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos. Revisá tu conexión.');
   });
 
   it('alCambiarPanel() no anima en la primera carga, pero sí en cambios posteriores', () => {

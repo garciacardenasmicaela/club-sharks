@@ -8,10 +8,11 @@ import { AlertService } from '../../../core/services/alert.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 
 @Component({
   selector: 'app-comunicacion',
-  imports: [DatePipe, ReactiveFormsModule],
+  imports: [DatePipe, ReactiveFormsModule, InlineAlertComponent],
   styleUrl: './comunicacion.component.scss',
   template: `
     <section class="page">
@@ -19,13 +20,13 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
       <h1>Comunicación</h1>
       <p class="lead">Lema del club, envíos masivos y saludos de cumpleaños.</p>
 
-      <p class="alert info">
+      <app-inline-alert tipo="info">
         Los cumpleaños se acreditan solos todos los días. El botón de abajo sirve para forzar la
         corrida del día si hace falta.
-      </p>
+      </app-inline-alert>
 
       @if (error()) {
-        <p class="alert error">{{ error() }}</p>
+        <app-inline-alert>{{ error() }}</app-inline-alert>
       }
 
       @if (cargando()) {

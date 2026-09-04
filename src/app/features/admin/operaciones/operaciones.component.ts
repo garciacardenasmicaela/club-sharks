@@ -11,6 +11,7 @@ import { CouponService } from '../../../core/services/coupon.service';
 import { PointsService } from '../../../core/services/points.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 import { SelectorFechaComponent } from '../../../shared/components/selector-fecha/selector-fecha.component';
 import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
 
@@ -20,7 +21,7 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
  */
 @Component({
   selector: 'app-operaciones',
-  imports: [DecimalPipe, ReactiveFormsModule, SelectorFechaComponent],
+  imports: [DecimalPipe, ReactiveFormsModule, SelectorFechaComponent, InlineAlertComponent],
   styleUrl: './operaciones.component.scss',
   template: `
     <section class="page">
@@ -66,11 +67,11 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
           }
 
           @if (errorEscaneo()) {
-            <p class="alert error">{{ errorEscaneo() }}</p>
+            <app-inline-alert>{{ errorEscaneo() }}</app-inline-alert>
           }
 
           @if (errorBusqueda()) {
-            <p class="alert error">{{ errorBusqueda() }}</p>
+            <app-inline-alert>{{ errorBusqueda() }}</app-inline-alert>
           }
 
           @if (socio(); as s) {

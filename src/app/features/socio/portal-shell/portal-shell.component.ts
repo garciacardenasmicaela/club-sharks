@@ -2,7 +2,9 @@ import { Component, OnDestroy, OnInit, afterNextRender, inject } from '@angular/
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { gsap } from 'gsap';
 import type { IconNode } from 'lucide';
+import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { mensajeDeError } from '../../../core/utils/firebase-errors';
 import { FooterComponent } from '../../../shared/components/footer/footer.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import * as icons from '../../../shared/components/icon/lucide-icons';
@@ -81,6 +83,7 @@ interface TabPortal {
 export class PortalShellComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly alerts = inject(AlertService);
 
   protected readonly icons = icons;
   readonly socio = this.auth.appUser;
@@ -136,8 +139,17 @@ export class PortalShellComponent implements OnInit, OnDestroy {
     return tier.charAt(0).toUpperCase() + tier.slice(1);
   }
 
+  /**
+   * Sin try/catch, un fallo de signOut() (ej. sin conexión) dejaba el botón "sin hacer
+   * nada": ni cierra sesión, ni avisa, ni navega — el socio se queda ahí sin ningún indicio
+   * de qué pasó. mensajeDeError ya sabe traducir 'auth/network-request-failed' y demás.
+   */
   async salir(): Promise<void> {
-    await this.auth.salir();
-    await this.router.navigate(['/']);
+    try {
+      await this.auth.salir();
+      await this.router.navigate(['/']);
+    } catch (error) {
+      this.alerts.error(mensajeDeError(error), 'Probá de nuevo en unos segundos.');
+    }
   }
 }

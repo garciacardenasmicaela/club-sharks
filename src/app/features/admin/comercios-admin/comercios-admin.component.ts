@@ -4,6 +4,7 @@ import { CATEGORIAS_COMERCIO, Comercio } from '../../../core/models/comercio.mod
 import { AlertService } from '../../../core/services/alert.service';
 import { ComercioService } from '../../../core/services/comercio.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 
 /**
  * Alta, baja y edición de comercios afiliados (Módulo "Red de Comercios Afiliados").
@@ -12,7 +13,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
  */
 @Component({
   selector: 'app-comercios-admin',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, InlineAlertComponent],
   styleUrl: './comercios-admin.component.scss',
   template: `
     <section class="page">
@@ -21,7 +22,7 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
       <p class="lead">Gestioná las altas, bajas y convenios con marcas aliadas.</p>
 
       @if (error()) {
-        <p class="alert error">{{ error() }}</p>
+        <app-inline-alert>{{ error() }}</app-inline-alert>
       }
 
       <div class="grid columnas">
