@@ -51,137 +51,12 @@ address {
    encapsulación emulada de Angular hace que el CSS de un componente nunca alcance el HTML
    que renderiza otro. Quedó ahí abajo del todo sin estilos reales (el botón "Ingresar a mi
    cuenta"/"Crear mi cuenta" caía al <button> sin estilar del navegador) hasta que se
-   encontró este bug. */
-.site-header {
-  z-index:100;
-  height:var(--sk-header-height);
-  transition:background var(--sk-duration-base), border-color var(--sk-duration-base), transform var(--sk-duration-base) var(--sk-ease-out);
-  border-bottom:1px solid #0000;
-  position:fixed;
-  inset:0 0 auto}
-.site-header.is-scrolled {
-  background:var(--sk-glass);
-  border-color:var(--sk-line-light);
-  -webkit-backdrop-filter:blur(20px)saturate(130%)}
-.header-inner {
-  justify-content:space-between;
-  align-items:center;
-  gap:28px;
-  height:100%;
-  display:flex}
-.brand {
-  flex:none;
-  align-items:center;
-  display:inline-flex}
-.brand picture {
-  width:132px}
-.brand img {
-  width:100%;
-  height:auto}
-.desktop-nav {
-  align-items:center;
-  gap:clamp(20px,2.5vw,36px);
-  margin-left:auto;
-  display:flex}
-.desktop-nav a,.text-action {
-  color:#ffffffba;
-  letter-spacing:.08em;
-  text-transform:uppercase;
-  transition:color var(--sk-duration-fast);
-  font-size:.72rem;
-  font-weight:750}
-.desktop-nav a {
-  padding-block:14px;
-  position:relative}
-.desktop-nav a:after {
-  content:"";
-  background:var(--sk-accent);
-  height:1px;
-  transition:right var(--sk-duration-base) var(--sk-ease-out);
-  position:absolute;
-  bottom:8px;
-  left:0;
-  right:100%}
-.desktop-nav a:hover,.text-action:hover {
-  color:var(--sk-white)}
-.desktop-nav a:hover:after {
-  right:0}
-.header-actions {
-  align-items:center;
-  gap:16px;
-  display:flex}
-.text-action {
-  background:0 0;
-  border:0;
-  min-height:44px;
-  padding:0 6px}
-.menu-button {
-  border:1px solid var(--sk-line-light);
-  background:#ffffff0a;
-  border-radius:50%;
-  width:46px;
-  height:46px;
-  display:none;
-  position:relative}
-.menu-button span {
-  background:var(--sk-white);
-  width:18px;
-  height:1px;
-  transition:transform var(--sk-duration-base) var(--sk-ease-out), top var(--sk-duration-base) var(--sk-ease-out);
-  position:absolute;
-  left:13px}
-.menu-button span:first-child {
-  top:18px}
-.menu-button span:last-child {
-  top:26px}
-.menu-button[aria-expanded=true] span:first-child {
-  top:22px;
-  transform:rotate(45deg)}
-.menu-button[aria-expanded=true] span:last-child {
-  top:22px;
-  transform:rotate(-45deg)}
-.mobile-menu {
-  z-index:90;
-  padding:calc(var(--sk-header-height) + 54px) 24px 40px;
-  background:var(--sk-navy-950);
-  visibility:hidden;
-  opacity:0;
-  clip-path:inset(0 0 100%);
-  transition:clip-path .58s var(--sk-ease-out), opacity var(--sk-duration-base), visibility var(--sk-duration-base);
-  flex-direction:column;
-  display:flex;
-  position:fixed;
-  inset:0}
-.mobile-menu.is-open {
-  visibility:visible;
-  opacity:1;
-  clip-path:inset(0)}
-.mobile-menu nav {
-  display:grid}
-.mobile-menu nav a {
-  border-bottom:1px solid var(--sk-line-light);
-  min-height:72px;
-  font-family:var(--sk-font-display);
-  letter-spacing:-.035em;
-  align-items:center;
-  gap:22px;
-  font-size:clamp(2rem,8.5vw,3.4rem);
-  font-weight:800;
-  line-height:1.05;
-  display:flex}
-.mobile-menu nav a span {
-  width:24px;
-  color:var(--sk-accent);
-  font-family:var(--sk-font-body);
-  letter-spacing:.12em;
-  font-size:.66rem}
-.mobile-menu .button {
-  margin-top:auto}
-.mobile-menu p {
-  color:var(--sk-muted-light);
-  text-align:center;
-  margin-top:22px;
-  font-size:.76rem}
+   encontró este bug.
+
+   El header (.site-header/.desktop-nav/.header-actions/.menu-button/.mobile-menu) y su
+   ".brand" ya no viven acá: se mudaron a HeaderComponent (shared/components/header) al
+   consolidar el nav en un solo componente para toda la app, en vez de esta versión propia
+   de la landing más la versión recortada que tenía NavbarComponent para /soporte, etc. */
 .hero {
   background:var(--sk-navy-900);
   isolation:isolate;
@@ -937,11 +812,7 @@ address {
   min-height:445px}
 }
 @media (width<=1040px) {
-  .desktop-nav,.header-actions .text-action,.header-actions .button-small {
-  display:none}
-.menu-button {
-  display:block}
-.hero-copy {
+  .hero-copy {
   width:min(720px,82%)}
 .hero-proof {
   width:min(540px,53vw)}
@@ -981,17 +852,10 @@ address {
   bottom:24px}
 }
 @media (width<=760px) {
-  :root {
-  --sk-header-height:76px}
-.container {
+  .container {
   width:min(var(--sk-container), calc(100% - 28px))}
 .membership .container {
   width:min(1480px,100% - 28px)}
-.site-header.is-scrolled {
-  -webkit-backdrop-filter:blur(14px);
-  backdrop-filter:blur(14px)}
-.brand picture {
-  width:112px}
 .hero {
   min-height:max(720px,100svh)}
 .hero-media img {

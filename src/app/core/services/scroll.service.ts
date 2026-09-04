@@ -40,7 +40,15 @@ export class ScrollService {
     if (!destino) return false;
 
     if (this.lenis) {
-      this.lenis.scrollTo(`#${id}`, { offset: opciones.offset ?? 0, duration: opciones.duration ?? 1.05 });
+      // duration/easing explícitos acá (y no en el constructor de Lenis): este es un salto
+      // puntual disparado por un click, no el scroll continuo del trackpad, así que sí tiene
+      // sentido animarlo con una curva fija. Ver el comentario en HomeComponent.configurarAnimaciones
+      // sobre por qué el constructor de Lenis ya no lleva estas dos opciones.
+      this.lenis.scrollTo(`#${id}`, {
+        offset: opciones.offset ?? 0,
+        duration: opciones.duration ?? 1.05,
+        easing: (t) => 1 - Math.pow(1 - t, 3),
+      });
     } else {
       destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }

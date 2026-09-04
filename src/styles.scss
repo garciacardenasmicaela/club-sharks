@@ -195,9 +195,17 @@ body.tema-portal {
 .alert.ok { background:#dcfce7; color:var(--ok); }
 .alert.info { background:#e2f5f8; color:var(--blue); }
 
-table { border-collapse:collapse; width:100%; }
+/* min-width, no width: un width:100% fijo obliga a la tabla a caber en el ancho del
+   contenedor pase lo que pase, así que con muchas columnas (Socios: 9 + acciones) el
+   navegador termina angostando cada columna más de lo que su contenido necesita —
+   sumado a overflow-wrap:anywhere de acá abajo, eso partía palabras cortas como "Socio"
+   o "Disponibles" en dos líneas a la mitad, en vez de dejar que la tabla sea un poco más
+   ancha que su contenedor y scrollee (para eso ya está `.table-wrap { overflow-x:auto }`
+   más abajo). Con min-width, las tablas angostas siguen estirándose a todo el ancho
+   disponible igual que antes; solo las que de verdad no entran ganan ancho propio. */
+table { border-collapse:collapse; min-width:100%; }
 th, td { border-bottom:1px solid var(--line); padding:.6rem .5rem; text-align:left; vertical-align:top; font-size:.9rem; overflow-wrap:anywhere; }
-th { color:var(--muted); font-size:.76rem; letter-spacing:.04em; text-transform:uppercase; }
+th { color:var(--muted); font-size:.76rem; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
 .table-wrap { overflow-x:auto; }
 
 .muted { color:var(--muted); }

@@ -91,7 +91,10 @@ describe('FooterComponent', () => {
         const evento = new Event('click', { cancelable: true });
         fixture.componentInstance.irASeccion('niveles', evento);
 
-        expect(scrollToMock).toHaveBeenCalledWith('#niveles', { offset: 0, duration: 1.05 });
+        expect(scrollToMock).toHaveBeenCalledWith(
+          '#niveles',
+          expect.objectContaining({ offset: 0, duration: 1.05, easing: expect.any(Function) }),
+        );
         expect(scrollIntoViewMock).not.toHaveBeenCalled();
       } finally {
         seccion.remove();

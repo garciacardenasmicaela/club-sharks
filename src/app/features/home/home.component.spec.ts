@@ -65,25 +65,13 @@ describe('HomeComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  // El header propiamente dicho (Ingresar/Ser parte/Mi panel, menú móvil, scroll) ya no es
+  // parte de este componente — se mudó a HeaderComponent (shared/components/header), que
+  // HomeComponent monta como `<app-header />` igual que el resto del sitio público. Su
+  // comportamiento se prueba en header.component.spec.ts. Acá quedan solo los usos de
+  // abrirAcceso/panelDe/scrollASeccion propios del CUERPO de la landing (hero y secciones).
   describe('sin sesión iniciada', () => {
     beforeEach(() => crear());
-
-    it('muestra los botones de acceso en el header, no el link "Mi panel"', () => {
-      const texto = fixture.nativeElement.textContent as string;
-      expect(texto).toContain('Ingresar');
-      expect(texto).toContain('Ser parte');
-      expect(texto).not.toContain('Mi panel');
-    });
-
-    it('clickear "Ingresar" del header abre el modal en la pestaña login', () => {
-      boton('Ingresar')?.click();
-      expect(abrirMock).toHaveBeenCalledWith('login');
-    });
-
-    it('clickear "Ser parte" del header abre el modal en la pestaña signup', () => {
-      boton('Ser parte')?.click();
-      expect(abrirMock).toHaveBeenCalledWith('signup');
-    });
 
     it('clickear "Quiero ser parte" del hero abre el modal en la pestaña signup', () => {
       boton('Quiero ser parte')?.click();
@@ -104,23 +92,12 @@ describe('HomeComponent', () => {
       boton('Explorar alianzas')?.click();
       expect(abrirMock).toHaveBeenCalledWith('signup');
     });
-
-    it('clickear "Ingresar a Club Sharks" del menú móvil abre el modal en login', () => {
-      boton('Ingresar a Club Sharks')?.click();
-      expect(abrirMock).toHaveBeenCalledWith('login');
-    });
   });
 
   describe('con sesión iniciada', () => {
     beforeEach(() => {
       estaLogueado.mockReturnValue(true);
       crear();
-    });
-
-    it('muestra "Mi panel" en vez de los botones de acceso', () => {
-      const texto = fixture.nativeElement.textContent as string;
-      expect(texto).toContain('Mi panel');
-      expect(texto).not.toContain('Ser parte');
     });
 
     it('no muestra el botón "Crear mi cuenta" de la sección comunidad', () => {
@@ -153,61 +130,16 @@ describe('HomeComponent', () => {
     });
   });
 
-  describe('menú móvil', () => {
-    it('el botón de menú alterna menuAbierto', () => {
-      crear();
-      expect(component.menuAbierto()).toBe(false);
-
-      fixture.nativeElement.querySelector('.menu-button').click();
-      expect(component.menuAbierto()).toBe(true);
-
-      fixture.nativeElement.querySelector('.menu-button').click();
-      expect(component.menuAbierto()).toBe(false);
-    });
-
-    it('agrega la clase "menu-open" al body mientras el menú está abierto', () => {
-      crear();
-      component.menuAbierto.set(true);
-      fixture.detectChanges();
-      expect(document.body.classList.contains('menu-open')).toBe(true);
-
-      component.menuAbierto.set(false);
-      fixture.detectChanges();
-      expect(document.body.classList.contains('menu-open')).toBe(false);
-    });
-  });
-
-  describe('scroll', () => {
-    it('onScroll marca scrolleado cuando se bajó más de 8px', () => {
-      crear();
-      Object.defineProperty(window, 'scrollY', { value: 20, configurable: true });
-      component.onScroll();
-      expect(component.scrolleado()).toBe(true);
-    });
-
-    it('onScroll no marca scrolleado cerca del top', () => {
-      crear();
-      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
-      component.onScroll();
-      expect(component.scrolleado()).toBe(false);
-    });
-  });
-
   describe('ciclo de vida', () => {
     it('ngOnInit agrega la clase tema-landing al body', () => {
       crear();
       expect(document.body.classList.contains('tema-landing')).toBe(true);
     });
 
-    it('ngOnDestroy saca tema-landing y menu-open del body', () => {
+    it('ngOnDestroy saca tema-landing del body', () => {
       crear();
-      component.menuAbierto.set(true);
-      fixture.detectChanges();
-
       fixture.destroy();
-
       expect(document.body.classList.contains('tema-landing')).toBe(false);
-      expect(document.body.classList.contains('menu-open')).toBe(false);
     });
   });
 
@@ -231,12 +163,11 @@ describe('HomeComponent', () => {
     });
   });
 
-  describe('links internos: scroll suave consistente en toda la página', () => {
-    // Bug real: a diferencia de TODOS los demás links a una sección de esta misma página
-    // (nav de escritorio, menú móvil), "Descubrir el club" del hero no tenía el handler de
-    // scrollASeccion — se quedaba con el salto instantáneo nativo del navegador en vez de
-    // deslizarse suave como el resto. Cada link interno tiene que delegar en ScrollService.
-    it('"Descubrir el club" (hero) desliza a "como-funciona" en vez de saltar', () => {
+  describe('"Descubrir el club" (hero): scroll suave consistente con el resto de la página', () => {
+    // Bug real: a diferencia de todos los links a una sección de esta misma página (hoy en
+    // el header), "Descubrir el club" del hero no tenía el handler de scrollASeccion — se
+    // quedaba con el salto instantáneo nativo del navegador en vez de deslizarse suave.
+    it('desliza a "como-funciona" en vez de saltar', () => {
       crear();
       const link = enlace('Descubrir el club');
       const evento = new Event('click', { cancelable: true });
@@ -245,16 +176,6 @@ describe('HomeComponent', () => {
       link?.dispatchEvent(evento);
 
       expect(preventDefaultSpy).toHaveBeenCalled();
-      expect(scrollToIdMock).toHaveBeenCalledWith('como-funciona');
-    });
-
-    it('"Cómo funciona" del nav de escritorio también delega en ScrollService', () => {
-      crear();
-      const link = fixture.nativeElement.querySelector('.desktop-nav a[href="#como-funciona"]');
-      const evento = new Event('click', { cancelable: true });
-
-      link?.dispatchEvent(evento);
-
       expect(scrollToIdMock).toHaveBeenCalledWith('como-funciona');
     });
   });

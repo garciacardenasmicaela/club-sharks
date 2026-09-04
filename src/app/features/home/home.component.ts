@@ -1,4 +1,4 @@
-import { Component, HostListener, OnDestroy, OnInit, afterNextRender, effect, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, afterNextRender, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -7,13 +7,17 @@ import { AuthService } from '../../core/services/auth.service';
 import { ScrollService } from '../../core/services/scroll.service';
 import { AccessDialogService } from '../auth/access-dialog/access-dialog.service';
 import { FooterComponent } from '../../shared/components/footer/footer.component';
+import { HeaderComponent } from '../../shared/components/header/header.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import * as icons from '../../shared/components/icon/lucide-icons';
 
 /**
  * Landing pública, porteada del handoff de diseño (index.html adjunto). Trae su propio
- * header y footer — por eso la ruta raíz está marcada en `App` para no mostrar el
- * navbar/footer genéricos encima.
+ * header y footer (montados acá mismo) — por eso la ruta raíz está marcada en `App` para no
+ * mostrar el header/footer genéricos de `app.html` encima. El header y el footer son los
+ * mismos `HeaderComponent`/`FooterComponent` que usa el resto del sitio (/soporte,
+ * /terminos, /privacidad, /verificar) — nacieron acá, pero viven como componentes
+ * compartidos para que no haya dos versiones del nav ni del footer dando vueltas.
  *
  * "Ingresar"/"Ser parte" abren el modal de acceso (AccessDialogComponent, montado una sola
  * vez en App) a través de AccessDialogService, sin salir de la página. Es la única forma de
@@ -26,68 +30,12 @@ import * as icons from '../../shared/components/icon/lucide-icons';
  */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, IconComponent, FooterComponent],
+  imports: [RouterLink, IconComponent, FooterComponent, HeaderComponent],
   styleUrl: './home.component.scss',
   template: `
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
 
-    <header class="site-header" [class.is-scrolled]="scrolleado()">
-      <div class="container header-inner">
-        <a class="brand" routerLink="/" aria-label="Club Sharks, ir al inicio">
-          <picture>
-            <source srcset="/img/logo-sharks.webp" type="image/webp" />
-            <img src="/img/logo-sharks.png" alt="Sharks" width="1200" height="733" />
-          </picture>
-        </a>
-
-        <nav class="desktop-nav" aria-label="Navegación principal">
-          <a href="#como-funciona" (click)="scrollASeccion('como-funciona', $event)">Cómo funciona</a>
-          <a href="#niveles" (click)="scrollASeccion('niveles', $event)">Niveles</a>
-          <a href="#beneficios" (click)="scrollASeccion('beneficios', $event)">Beneficios</a>
-          <a href="#comunidad" (click)="scrollASeccion('comunidad', $event)">Comunidad</a>
-          <a href="https://www.sharkstucuman.com.ar" target="_blank" rel="noopener noreferrer">Tienda ↗</a>
-        </nav>
-
-        <div class="header-actions">
-          @if (auth.estaLogueado()) {
-            <a class="button button-small button-primary" [routerLink]="panelDe()">
-              <span>Mi panel</span><span aria-hidden="true">↗</span>
-            </a>
-          } @else {
-            <button class="text-action" type="button" (click)="abrirAcceso('login')">Ingresar</button>
-            <button class="button button-small button-primary" type="button" (click)="abrirAcceso('signup')">
-              Ser parte <span aria-hidden="true">↗</span>
-            </button>
-          }
-          <button
-            class="menu-button"
-            type="button"
-            aria-label="Abrir menú"
-            aria-controls="mobile-menu"
-            [attr.aria-expanded]="menuAbierto()"
-            (click)="menuAbierto.set(!menuAbierto())"
-          >
-            <span></span><span></span>
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <div class="mobile-menu" id="mobile-menu" [attr.aria-hidden]="!menuAbierto()" [class.is-open]="menuAbierto()">
-      <nav aria-label="Navegación móvil">
-        <a href="#como-funciona" (click)="menuAbierto.set(false); scrollASeccion('como-funciona', $event)"><span>01</span>Cómo funciona</a>
-        <a href="#niveles" (click)="menuAbierto.set(false); scrollASeccion('niveles', $event)"><span>02</span>Niveles</a>
-        <a href="#beneficios" (click)="menuAbierto.set(false); scrollASeccion('beneficios', $event)"><span>03</span>Beneficios</a>
-        <a href="#comunidad" (click)="menuAbierto.set(false); scrollASeccion('comunidad', $event)"><span>04</span>Comunidad</a>
-        <a href="https://www.sharkstucuman.com.ar" target="_blank" rel="noopener noreferrer"><span>05</span>Tienda online ↗</a>
-      </nav>
-      @if (auth.estaLogueado()) {
-        <a class="button button-primary" [routerLink]="panelDe()">Ir a mi panel</a>
-      } @else {
-        <button class="button button-primary" type="button" (click)="abrirAcceso('login')">Ingresar a Club Sharks</button>
-      }
-      <p>Sumá puntos. Subí de nivel. Sentite parte.</p>
-    </div>
+    <app-header />
 
     <main id="contenido" tabindex="-1">
       <section class="hero" id="inicio" aria-labelledby="hero-title">
@@ -327,8 +275,6 @@ export class HomeComponent implements OnInit, OnDestroy {
   private readonly scrollService = inject(ScrollService);
 
   protected readonly icons = icons;
-  readonly scrolleado = signal(false);
-  readonly menuAbierto = signal(false);
 
   readonly niveles = [
     { id: 'bronze', orden: '01', etapa: 'Inicio de la ruta', nombre: 'Cobre', copy: 'Entrá a la tribu, empezá a sumar y activá tus primeros canjes.', beneficio: 'Primeros beneficios' },
@@ -348,9 +294,6 @@ export class HomeComponent implements OnInit, OnDestroy {
   private contextoAnimaciones?: gsap.Context;
 
   constructor() {
-    // El bloqueo de scroll del menú móvil vive en el <body> real, no en este componente.
-    effect(() => document.body.classList.toggle('menu-open', this.menuAbierto()));
-
     // Nunca en el servidor: Lenis y ScrollTrigger necesitan window/document reales.
     afterNextRender(() => this.configurarAnimaciones());
   }
@@ -360,7 +303,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    document.body.classList.remove('tema-landing', 'menu-open');
+    document.body.classList.remove('tema-landing');
     this.contextoAnimaciones?.revert();
     if (this.tickerCallback) gsap.ticker.remove(this.tickerCallback);
     this.lenis?.destroy();
@@ -378,7 +321,16 @@ export class HomeComponent implements OnInit, OnDestroy {
 
     gsap.registerPlugin(ScrollTrigger);
 
-    this.lenis = new Lenis({ duration: 1.05, easing: (t) => 1 - Math.pow(1 - t, 3) });
+    // Sin duration/easing acá: si se los pasa, Lenis anima CADA evento de wheel/trackpad
+    // como un tween de duration fija (ver `Animate.advance()` en node_modules/lenis/dist/
+    // lenis.mjs) en vez de dejar que el scroll siga la entrada con lerp continuo. Un mouse
+    // wheel dispara pocos eventos grandes y no se nota, pero un trackpad dispara muchísimos
+    // eventos chicos por segundo — cada uno reiniciaba la animación anterior a mitad de
+    // camino, y el resultado se sentía "tropezado" en vez de líquido. Con solo `lerp`
+    // (0.1, el default de Lenis) el scroll por wheel/trackpad amortigua continuo sin
+    // reiniciarse. El salto animado con duration/easing propio se reserva para los clicks
+    // de nav/footer, que sí son un salto puntual — ver ScrollService.scrollToId().
+    this.lenis = new Lenis({ lerp: 0.1 });
     this.tickerCallback = (tiempo) => this.lenis?.raf(tiempo * 1000);
     gsap.ticker.add(this.tickerCallback);
     // OJO: nunca gsap.ticker.lagSmoothing(0) acá. Ese ajuste apaga la protección que trae
@@ -510,18 +462,13 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Los links del nav a #como-funciona/#niveles/etc con el salto nativo del navegador se
-   * sentían bruscos al lado del resto de la página, que scrollea suave con Lenis — esto los
-   * hace pasar por esa misma animación en vez del salto instantáneo (vía ScrollService, que
-   * también usa el footer para su columna "Explorar" — ver footer.component.ts).
+   * El link "Descubrir el club" del hero baja a #como-funciona con el salto nativo del
+   * navegador se sentía brusco al lado del resto de la página, que scrollea suave con
+   * Lenis — esto lo hace pasar por esa misma animación en vez del salto instantáneo (vía
+   * ScrollService, el mismo puente que usan el header y el footer).
    */
   scrollASeccion(id: string, evento: Event): void {
     evento.preventDefault();
     this.scrollService.scrollToId(id);
-  }
-
-  @HostListener('window:scroll')
-  onScroll(): void {
-    this.scrolleado.set(window.scrollY > 8);
   }
 }

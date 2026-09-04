@@ -44,7 +44,10 @@ describe('ScrollService', () => {
     try {
       service.registrar({ scrollTo: scrollToMock } as never);
       service.scrollToId('seccion-test');
-      expect(scrollToMock).toHaveBeenCalledWith('#seccion-test', { offset: 0, duration: 1.05 });
+      expect(scrollToMock).toHaveBeenCalledWith(
+        '#seccion-test',
+        expect.objectContaining({ offset: 0, duration: 1.05, easing: expect.any(Function) }),
+      );
     } finally {
       seccion.remove();
       service.registrar(undefined);
@@ -60,7 +63,10 @@ describe('ScrollService', () => {
     try {
       service.registrar({ scrollTo: scrollToMock } as never);
       service.scrollToId('seccion-test', { offset: -40, duration: 0.5 });
-      expect(scrollToMock).toHaveBeenCalledWith('#seccion-test', { offset: -40, duration: 0.5 });
+      expect(scrollToMock).toHaveBeenCalledWith(
+        '#seccion-test',
+        expect.objectContaining({ offset: -40, duration: 0.5, easing: expect.any(Function) }),
+      );
     } finally {
       seccion.remove();
       service.registrar(undefined);

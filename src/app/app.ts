@@ -3,15 +3,18 @@ import { NavigationEnd, NavigationError, Router, RouterOutlet } from '@angular/r
 import { AccessDialogComponent } from './features/auth/access-dialog/access-dialog.component';
 import { AlertComponent } from './shared/components/alert/alert.component';
 import { FooterComponent } from './shared/components/footer/footer.component';
-import { NavbarComponent } from './shared/components/navbar/navbar.component';
+import { HeaderComponent } from './shared/components/header/header.component';
 
 const CLAVE_RECARGA = 'club-sharks:recarga-por-chunk';
 
 /**
- * Rutas que ya tienen su propio header/footer rediseñado (traen el suyo en el propio
- * template de la página, o en el shell que las envuelve) y por eso no usan el navbar/footer
- * genéricos de acá. Se va a ir agregando a medida que el rediseño llegue al resto de las
- * secciones.
+ * Rutas con su propio shell de página logueada (el portal del socio y el admin), que traen
+ * su propio nav — completamente distinto del sitio público — en vez del `HeaderComponent`/
+ * `FooterComponent` de acá. La landing NO está acá: monta ella misma esos mismos
+ * `HeaderComponent`/`FooterComponent` en su propio template (ver home.component.ts) en vez
+ * de recibirlos de `app.html`, pero es el idéntico componente que usa el resto del sitio
+ * público (/soporte, /terminos, /privacidad, /verificar) — un solo nav y un solo footer
+ * para toda la app fuera de las áreas logueadas, no una versión "genérica" recortada.
  */
 const RUTAS_EXACTAS_CON_CHROME_PROPIO = new Set(['/']);
 const PREFIJOS_CON_CHROME_PROPIO = ['/socio', '/admin'];
@@ -22,7 +25,7 @@ function tieneChromePropio(url: string): boolean {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, NavbarComponent, FooterComponent, AccessDialogComponent, AlertComponent],
+  imports: [RouterOutlet, HeaderComponent, FooterComponent, AccessDialogComponent, AlertComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -53,8 +56,8 @@ export class App {
           // Sin sessionStorage no hay guarda contra el loop, pero tampoco hay mucho más
           // por hacer acá: es un caso raro (navegación privada muy restrictiva).
         }
-        // La ruta raíz y el portal del socio ya traen su propio header/footer (rediseño);
-        // el resto sigue con el navbar/footer genéricos hasta que le toque su turno.
+        // Admin y el portal del socio traen su propio shell/nav; todo lo demás (incluida
+        // la landing, que lo monta ella misma) usa el mismo HeaderComponent/FooterComponent.
         this.mostrarChromeGenerico.set(!tieneChromePropio(evento.urlAfterRedirects.split('?')[0].split('#')[0]));
       }
     });

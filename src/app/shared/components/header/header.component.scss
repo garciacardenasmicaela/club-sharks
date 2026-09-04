@@ -1,0 +1,196 @@
+/* Extraído tal cual de home.component.scss (la landing) al consolidar el nav en un solo
+   componente para toda la app — ver el comentario en header.component.ts. `.brand`/`.brand
+   picture`/`.brand img` NO se repiten acá: ya son globales en styles.scss (compartidos con
+   el footer) desde antes de esta consolidación. La única excepción es el ancho del logo en
+   mobile: el footer necesita 78px (global, ≤760px) pero el header necesita 112px — por eso
+   ese único valor sí se repite acá, scoped, para pisar el global solo dentro del header. */
+.container {
+  width: min(var(--sk-container), calc(100% - 48px));
+  margin-inline: auto;
+}
+
+.site-header {
+  z-index: 100;
+  height: var(--sk-header-height);
+  transition:
+    background var(--sk-duration-base),
+    border-color var(--sk-duration-base),
+    transform var(--sk-duration-base) var(--sk-ease-out);
+  border-bottom: 1px solid #0000;
+  position: fixed;
+  inset: 0 0 auto;
+}
+.site-header.is-scrolled {
+  background: var(--sk-glass);
+  border-color: var(--sk-line-light);
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  backdrop-filter: blur(20px) saturate(130%);
+}
+.header-inner {
+  justify-content: space-between;
+  align-items: center;
+  gap: 28px;
+  height: 100%;
+  display: flex;
+}
+.desktop-nav {
+  align-items: center;
+  gap: clamp(20px, 2.5vw, 36px);
+  margin-left: auto;
+  display: flex;
+}
+.desktop-nav a,
+.text-action {
+  color: #ffffffba;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: color var(--sk-duration-fast);
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+.desktop-nav a {
+  padding-block: 14px;
+  position: relative;
+}
+.desktop-nav a:after {
+  content: '';
+  background: var(--sk-accent);
+  height: 1px;
+  transition: right var(--sk-duration-base) var(--sk-ease-out);
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  right: 100%;
+}
+.desktop-nav a:hover,
+.text-action:hover {
+  color: var(--sk-white);
+}
+.desktop-nav a:hover:after {
+  right: 0;
+}
+.header-actions {
+  align-items: center;
+  gap: 16px;
+  display: flex;
+}
+.text-action {
+  background: none;
+  border: 0;
+  min-height: 44px;
+  padding: 0 6px;
+}
+.menu-button {
+  border: 1px solid var(--sk-line-light);
+  background: #ffffff0a;
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  display: none;
+  position: relative;
+}
+.menu-button span {
+  background: var(--sk-white);
+  width: 18px;
+  height: 1px;
+  transition:
+    transform var(--sk-duration-base) var(--sk-ease-out),
+    top var(--sk-duration-base) var(--sk-ease-out);
+  position: absolute;
+  left: 13px;
+}
+.menu-button span:first-child {
+  top: 18px;
+}
+.menu-button span:last-child {
+  top: 26px;
+}
+.menu-button[aria-expanded='true'] span:first-child {
+  top: 22px;
+  transform: rotate(45deg);
+}
+.menu-button[aria-expanded='true'] span:last-child {
+  top: 22px;
+  transform: rotate(-45deg);
+}
+
+.mobile-menu {
+  z-index: 90;
+  padding: calc(var(--sk-header-height) + 54px) 24px 40px;
+  background: var(--sk-navy-950);
+  visibility: hidden;
+  opacity: 0;
+  clip-path: inset(0 0 100%);
+  transition:
+    clip-path 0.58s var(--sk-ease-out),
+    opacity var(--sk-duration-base),
+    visibility var(--sk-duration-base);
+  flex-direction: column;
+  display: flex;
+  position: fixed;
+  inset: 0;
+}
+.mobile-menu.is-open {
+  visibility: visible;
+  opacity: 1;
+  clip-path: inset(0);
+}
+.mobile-menu nav {
+  display: grid;
+}
+.mobile-menu nav a {
+  border-bottom: 1px solid var(--sk-line-light);
+  min-height: 72px;
+  font-family: var(--sk-font-display);
+  letter-spacing: -0.035em;
+  align-items: center;
+  gap: 22px;
+  font-size: clamp(2rem, 8.5vw, 3.4rem);
+  font-weight: 800;
+  line-height: 1.05;
+  display: flex;
+}
+.mobile-menu nav a span {
+  width: 24px;
+  color: var(--sk-accent);
+  font-family: var(--sk-font-body);
+  letter-spacing: 0.12em;
+  font-size: 0.66rem;
+}
+.mobile-menu .button {
+  margin-top: auto;
+}
+.mobile-menu p {
+  color: var(--sk-muted-light);
+  text-align: center;
+  margin-top: 22px;
+  font-size: 0.76rem;
+}
+
+/* Mismos dos quiebres que el resto del header en la landing: colapso a hamburguesa a
+   1040px, header más bajo + logo más chico a 760px (mismo criterio que el resto del sitio). */
+@media (width<=1040px) {
+  .desktop-nav,
+  .header-actions .text-action,
+  .header-actions .button-small {
+    display: none;
+  }
+  .menu-button {
+    display: block;
+  }
+}
+
+@media (width<=760px) {
+  :root {
+    --sk-header-height: 76px;
+  }
+  .site-header.is-scrolled {
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  /* 112px, no los 78px globales de styles.scss (pensados para el logo del footer): acá
+     pisa ese valor porque el header necesita quedar un poco más grande que el del footer. */
+  .brand picture {
+    width: 112px;
+  }
+}
