@@ -25,13 +25,22 @@ export class ScrollService {
    * Scrollea suave hasta el elemento con ese id. Devuelve false sin hacer nada si el
    * elemento no existe en la página actual (por ejemplo, se llamó desde una ruta que no es
    * la landing) — quien llama decide qué hacer en ese caso (dejar navegar el routerLink).
+   *
+   * Sin offset por default: `html { scroll-padding-top: var(--sk-header-height) }`
+   * (styles.scss) ya deja esos 88px de aire para el header fijo, y Lenis lo lee solo al
+   * resolver la posición de destino (ver `scroll-padding-top`/`scrollPaddingTop` en
+   * node_modules/lenis/dist/lenis.mjs). Pasarle acá ADEMÁS un `offset: -88` propio los
+   * restaba dos veces — 176px en vez de 88 — dejando ese margen de más que se veía como la
+   * sección anterior asomando arriba, con el título de la sección empujado más abajo de lo
+   * que corresponde. Un `offset` explícito sigue disponible para el caso puntual que lo
+   * necesite, pero ya no hace falta para el uso normal (nav y footer).
    */
   scrollToId(id: string, opciones: { offset?: number; duration?: number } = {}): boolean {
     const destino = document.getElementById(id);
     if (!destino) return false;
 
     if (this.lenis) {
-      this.lenis.scrollTo(`#${id}`, { offset: opciones.offset ?? -88, duration: opciones.duration ?? 1.05 });
+      this.lenis.scrollTo(`#${id}`, { offset: opciones.offset ?? 0, duration: opciones.duration ?? 1.05 });
     } else {
       destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
