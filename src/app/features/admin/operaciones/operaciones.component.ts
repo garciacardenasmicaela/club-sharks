@@ -347,7 +347,18 @@ export class OperacionesComponent implements OnDestroy {
       return;
     }
     video.srcObject = this.streamActivo;
-    await video.play();
+
+    // Sin try/catch, un video.play() rechazado (rarísimo con muted, pero pasa: hay
+    // navegadores que igual lo bloquean bajo ciertas políticas de autoplay) dejaba
+    // escaneando() trabado en true — la cámara prendida, el botón "Cancelar" a la vista,
+    // pero sin leer nunca un cuadro ni avisar qué pasó.
+    try {
+      await video.play();
+    } catch {
+      this.errorEscaneo.set('No se pudo iniciar la cámara. Probá de nuevo o escribí el DNI a mano.');
+      this.detenerEscaneo();
+      return;
+    }
 
     const canvas = document.createElement('canvas');
     const contexto = canvas.getContext('2d', { willReadFrequently: true });

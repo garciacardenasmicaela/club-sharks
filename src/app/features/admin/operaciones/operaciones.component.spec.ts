@@ -588,6 +588,23 @@ describe('OperacionesComponent', () => {
       expect(component.escaneando()).toBe(false);
     });
 
+    // Bug real: sin try/catch alrededor de video.play(), un rechazo (rarísimo con
+    // muted, pero pasa en algunos navegadores con políticas de autoplay estrictas)
+    // dejaba escaneando() trabado en true — la cámara prendida, "Cancelar" a la vista,
+    // pero sin leer nunca un cuadro ni avisar qué pasó.
+    it('si falla video.play(), avisa, corta la cámara y no queda con el escaneo trabado', async () => {
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new Error('NotAllowedError'));
+
+      const promesa = component.iniciarEscaneo();
+      await Promise.resolve();
+      fixture.detectChanges();
+      await promesa;
+
+      expect(component.errorEscaneo()).toBe('No se pudo iniciar la cámara. Probá de nuevo o escribí el DNI a mano.');
+      expect(component.escaneando()).toBe(false);
+      expect(stopTrack).toHaveBeenCalled();
+    });
+
     /** Deja el <video> renderido en pantalla y el bucle de lectura listo para simular un cuadro. */
     async function iniciarConVideoRenderizado(): Promise<HTMLVideoElement> {
       const ctx = {

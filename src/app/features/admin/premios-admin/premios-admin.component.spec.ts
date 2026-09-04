@@ -88,6 +88,32 @@ describe('PremiosAdminComponent', () => {
       component.form.controls.costoPuntos.markAsTouched();
       expect(component.invalido('costoPuntos')).toBe(false);
     });
+
+    // Bug real: el campo de stock no tenía Validators.min(0) del lado de Angular —
+    // solo el atributo HTML min="0", que no bloquea si se tipea el número a mano. No
+    // rompía nada río abajo (RewardService.listar ya trata cualquier stock <= 0 como
+    // "sin stock", y el canje lo vuelve a chequear en el servidor), pero el form dejaba
+    // guardar un valor sin sentido sin ningún aviso.
+    it('stock negativo es inválido una vez tocado', () => {
+      crearComponente();
+      component.form.controls.stock.setValue(-1);
+      component.form.controls.stock.markAsTouched();
+      expect(component.invalido('stock')).toBe(true);
+    });
+
+    it('stock vacío (null, "ilimitado") sigue siendo válido', () => {
+      crearComponente();
+      component.form.controls.stock.setValue(null);
+      component.form.controls.stock.markAsTouched();
+      expect(component.invalido('stock')).toBe(false);
+    });
+
+    it('stock en 0 es válido (un premio agotado, no uno con dato inválido)', () => {
+      crearComponente();
+      component.form.controls.stock.setValue(0);
+      component.form.controls.stock.markAsTouched();
+      expect(component.invalido('stock')).toBe(false);
+    });
   });
 
   describe('guardar', () => {

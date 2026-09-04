@@ -56,6 +56,9 @@ import { InlineAlertComponent } from '../../../shared/components/inline-alert/in
             <div class="field">
               <label for="stock">Stock (vacío = ilimitado)</label>
               <input id="stock" type="number" formControlName="stock" min="0" />
+              @if (invalido('stock')) {
+                <span class="error">El stock no puede ser negativo.</span>
+              }
             </div>
 
             <div class="row">
@@ -161,7 +164,7 @@ export class PremiosAdminComponent {
     nombre: ['', Validators.required],
     descripcion: [''],
     costoPuntos: [1000, [Validators.required, Validators.min(1)]],
-    stock: [null as number | null],
+    stock: [null as number | null, Validators.min(0)],
   });
 
   constructor() {
