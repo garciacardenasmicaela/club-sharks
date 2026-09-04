@@ -58,7 +58,7 @@ import { BrandIconComponent } from '../icon/brand-icon.component';
         </div>
         <div class="footer-bottom">
           <span>© {{ anioActual }} Club Sharks</span>
-          <div><a routerLink="/privacidad">Privacidad</a><a routerLink="/terminos">Términos</a><span>v2.0</span></div>
+          <div><a routerLink="/privacidad">Privacidad</a><a routerLink="/terminos">Términos</a><span>v2.1</span></div>
         </div>
       </div>
     </footer>
