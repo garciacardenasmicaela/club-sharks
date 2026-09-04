@@ -151,6 +151,17 @@ export const routes: Routes = [
             (m) => m.HistorialComponent,
           ),
       },
+      {
+        // Mismo componente que /socio/soporte, no una copia: el formulario y el
+        // seguimiento de solicitudes no dependen del rol (SoporteService.enviar/
+        // misSolicitudes toman la identidad de la sesión actual, sea admin o socio), así
+        // que reusarlo tal cual evita tener dos versiones del mismo canal de soporte.
+        path: 'soporte',
+        loadComponent: () =>
+          import('./features/socio/soporte-portal/soporte-portal.component').then(
+            (m) => m.SoportePortalComponent,
+          ),
+      },
     ],
   },
 

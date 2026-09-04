@@ -94,6 +94,13 @@ describe('AdminShellComponent', () => {
     expect(fixture.nativeElement.querySelector('.member-account')).toBeNull();
   });
 
+  it('incluye un tab de Soporte, mismo canal que usa el socio', () => {
+    crear();
+    fixture.detectChanges();
+    expect(component.tabs.map((t) => t.path)).toContain('/admin/soporte');
+    expect(fixture.nativeElement.textContent).toContain('Soporte');
+  });
+
   it('renderiza un tab de navegación por cada sección de administración', () => {
     crear();
     fixture.detectChanges();

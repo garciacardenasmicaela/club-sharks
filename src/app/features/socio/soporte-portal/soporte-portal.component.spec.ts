@@ -79,7 +79,7 @@ describe('SoportePortalComponent', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthService, useValue: { appUser: appUserSignal } },
+        { provide: AuthService, useValue: { appUser: appUserSignal, esAdmin: () => appUserSignal()?.role === 'admin' } },
         { provide: SoporteService, useValue: { misSolicitudes: misSolicitudesMock, enviar: enviarMock } },
       ],
     });
@@ -88,6 +88,25 @@ describe('SoportePortalComponent', () => {
   it('se crea correctamente', () => {
     crear();
     expect(component).toBeTruthy();
+  });
+
+  // Este mismo componente se monta también en /admin/soporte (app.routes.ts) — la "Cuenta
+  // asociada" no puede seguir mostrando el nivel del club (cobre/silver/...) para un
+  // admin, que no tiene ninguno.
+  describe('"Cuenta asociada": copy consciente del rol', () => {
+    it('para un socio, muestra su nivel', () => {
+      crear();
+      const texto = fixture.nativeElement.textContent as string;
+      expect(texto).toContain('Ana · cobre');
+    });
+
+    it('para un admin, muestra "Administrador" en vez de un nivel', () => {
+      appUserSignal.set(fichaBase({ role: 'admin', nombre: 'QA' }));
+      crear();
+      const texto = fixture.nativeElement.textContent as string;
+      expect(texto).toContain('QA · Administrador');
+      expect(texto).not.toContain('QA · cobre');
+    });
   });
 
   it('sin sesión, no consulta el historial y deja de cargar', async () => {

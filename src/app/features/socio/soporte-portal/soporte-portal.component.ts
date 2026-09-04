@@ -10,9 +10,12 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 import * as icons from '../../../shared/components/icon/lucide-icons';
 
 /**
- * Soporte del portal: mismo canal que /soporte, pero para socios logueados — la identidad
- * sale de la sesión (nadie la tipea) y las solicitudes quedan con seguimiento acá abajo,
- * a diferencia del formulario público, que es solo para quien no puede ni entrar a su cuenta.
+ * Soporte con seguimiento, para cualquier sesión iniciada (socio o admin) — la identidad
+ * sale de la sesión (nadie la tipea) y las solicitudes quedan listadas acá abajo, a
+ * diferencia del formulario público (/soporte), que es solo para quien no puede ni entrar
+ * a su cuenta. Se monta tanto en /socio/soporte como en /admin/soporte (app.routes.ts):
+ * es el mismo componente, no una copia — por eso el copy de acá no asume un rol
+ * particular.
  */
 @Component({
   selector: 'app-soporte-portal',
@@ -20,7 +23,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
   template: `
     <div class="member-heading panel-heading">
       <div>
-        <span class="member-eyebrow">Ayuda exclusiva para socios</span>
+        <span class="member-eyebrow">Ayuda exclusiva para tu cuenta</span>
         <h1>Soporte</h1>
         <p>Tu canal directo con el equipo Sharks: contanos qué pasó y te respondemos por correo.</p>
       </div>
@@ -32,13 +35,13 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
     <div class="client-support-layout">
       <aside class="client-support-info">
         <span class="support-hero-icon"><app-icon [node]="icons.lifeBuoy" [size]="28" /></span>
-        <span class="card-kicker">Atención a socios</span>
+        <span class="card-kicker">Atención directa</span>
         <h2>Estamos para ayudarte.</h2>
         <p>Contanos el problema con el mayor detalle posible. Tu identidad ya está asociada a esta solicitud.</p>
         <dl>
           <div><dt>Alcance</dt><dd>Problemas técnicos</dd></div>
           @if (socio(); as s) {
-            <div><dt>Cuenta asociada</dt><dd>{{ s.nombre }} · {{ s.tier }}</dd></div>
+            <div><dt>Cuenta asociada</dt><dd>{{ s.nombre }} · {{ auth.esAdmin() ? 'Administrador' : s.tier }}</dd></div>
           }
           <div><dt>Respuesta</dt><dd>Al email registrado</dd></div>
         </dl>
@@ -160,7 +163,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
 })
 export class SoportePortalComponent {
   private readonly fb = inject(FormBuilder);
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly soporteService = inject(SoporteService);
   private readonly alerts = inject(AlertService);
   protected readonly icons = icons;

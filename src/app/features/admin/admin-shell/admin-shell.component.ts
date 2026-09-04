@@ -86,6 +86,7 @@ export class AdminShellComponent implements OnInit, OnDestroy {
     { path: '/admin/comunicacion', label: 'Comunicación', icon: icons.megaphone },
     { path: '/admin/dashboard', label: 'Dashboard', icon: icons.layoutDashboard },
     { path: '/admin/metricas', label: 'Métricas', icon: icons.trendingUp },
+    { path: '/admin/soporte', label: 'Soporte', icon: icons.lifeBuoy },
   ];
 
   ngOnInit(): void {
