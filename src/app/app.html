@@ -1,7 +1,7 @@
 @if (mostrarChromeGenerico()) {
   <app-header />
 }
-<main id="main-content"><router-outlet /></main>
+<main id="main-content" [class.con-header-fijo]="mostrarChromeGenerico()"><router-outlet /></main>
 @if (mostrarChromeGenerico()) {
   <app-footer />
 }

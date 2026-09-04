@@ -31,7 +31,12 @@
   flex-wrap: nowrap;
 
   input {
+    // min-width:0, no el "auto" default de un input: un <input> sin esto no se achica más
+    // allá de su ancho mínimo intrínseco del navegador — sumado al botón de al lado
+    // ("Buscar"/"Buscando…", "Validar"/"Validando…") podía superar el ancho disponible en
+    // un teléfono angosto.
     flex: 1;
+    min-width: 0;
   }
 }
 

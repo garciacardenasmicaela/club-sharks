@@ -1,2 +1,12 @@
 :host { display: flex; flex-direction: column; min-height: 100dvh; }
 #main-content { flex: 1; }
+
+/* HeaderComponent es `position: fixed` (nació en la landing, que compensa el hueco con su
+   propio padding-top calibrado en el hero) — al quedar fuera del flujo normal, sin este
+   padding acá el título de /soporte, /terminos, /privacidad y /verificar quedaba tapado
+   detrás del header. Admin y el portal del socio no llevan esta clase: su propio
+   `.member-header` es `position: sticky` (styles.scss), en flujo normal, así que no hace
+   falta compensar nada ahí. */
+#main-content.con-header-fijo {
+  padding-top: var(--sk-header-height);
+}

@@ -1,11 +1,14 @@
 .filtros {
   display: grid;
   gap: 1rem;
-  grid-template-columns: 2fr 1fr;
+  // minmax(0, ...): sin el 0 explícito, una columna de grid no se achica por debajo del
+  // ancho mínimo de su contenido — un valor largo en el buscador podría empujar la fila
+  // entera en vez de recortarse/scrollear adentro de su propio input.
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   margin-bottom: 1rem;
 
   @media (max-width: 40rem) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -118,6 +121,17 @@
   display: flex;
   gap: 0.6rem;
   justify-content: space-between;
+}
+
+/* min-width:0, no el default "auto" de un hijo flex: sin esto, este div de texto nunca se
+   achica por debajo de su contenido más ancho — un email largo sin espacios donde cortar
+   podría empujar la tarjeta entera más ancha que la pantalla en un teléfono angosto. Esta
+   tarjeta no tiene su propio scroll horizontal (a diferencia de una tabla en
+   .table-wrap), así que overflow-wrap:anywhere acá SÍ es el último recurso correcto: solo
+   para este email puntual, no una regla general como la que se sacó de th/td. */
+.socio-card-top > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .socio-card-datos {

@@ -1,6 +1,13 @@
 .columnas {
   align-items: start;
-  grid-template-columns: minmax(18rem, 1fr) 2fr;
+  // minmax(0, ...) en las dos columnas, no un 2fr/1fr sueltos: sin el 0 explícito, el
+  // mínimo implícito de una columna de grid es el ancho de su contenido más ancho sin
+  // partir (acá, la tabla del catálogo) — a un ancho de ventana donde 2fr ya no alcanza
+  // para esa tabla, la columna se estira igual para no achicarse por debajo de eso y
+  // empuja TODA la página a lo ancho en vez de dejar que `.table-wrap` (overflow-x:auto)
+  // la scrollee adentro de su propia card. Bug real: en mobile esto rompía la pantalla
+  // entera (ver también .table-wrap.acotado acá abajo).
+  grid-template-columns: minmax(18rem, 1fr) minmax(0, 2fr);
 
   // 47.5rem (760px), no 55rem: el resto del admin (Operaciones, Comunicación, Métricas)
   // colapsa su propio layout de dos columnas justo en el breakpoint mobile estándar de
@@ -8,7 +15,7 @@
   // mismo rango mientras las demás pantallas ya habían pasado a una, comportamiento
   // distinto para el mismo patrón visual en el mismo ancho.
   @media (max-width: 47.5rem) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

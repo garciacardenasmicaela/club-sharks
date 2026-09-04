@@ -181,9 +181,8 @@
 }
 
 @media (width<=760px) {
-  :root {
-    --sk-header-height: 76px;
-  }
+  // --sk-header-height:76px vive en styles.scss (global), no acá: ver el comentario largo
+  // ahí mismo sobre por qué un :root scoped a este componente queda muerto.
   .site-header.is-scrolled {
     -webkit-backdrop-filter: blur(14px);
     backdrop-filter: blur(14px);
