@@ -51,14 +51,14 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
         </div>
       </aside>
 
-      <form class="client-support-form surface-card" (ngSubmit)="enviar()">
+      <form class="client-support-form surface-card" [formGroup]="form" (ngSubmit)="enviar()">
         <div class="support-form-title">
           <span class="card-kicker">Nueva solicitud</span>
           <h2>Contanos qué pasó.</h2>
           <p>Los campos marcados con * son obligatorios.</p>
         </div>
 
-        <div class="client-support-fields" [formGroup]="form">
+        <div class="client-support-fields">
           <label for="tipo">
             <span>Tipo de problema *</span>
             <select id="tipo" formControlName="tipo">

@@ -140,6 +140,28 @@ describe('SoportePortalComponent', () => {
   });
 
   describe('enviar', () => {
+    // Bug real: [formGroup]="form" vivía en un <div> adentro del <form> en vez de en el
+    // propio <form>, junto con (ngSubmit). FormGroupDirective (la que expone ngSubmit) solo
+    // se activa en el elemento donde está [formGroup] — sin él en el <form>, (ngSubmit) no
+    // se conecta a nada, y el navegador hacía el submit nativo (recarga completa de la
+    // página, GET a la misma URL) en vez de llamar a enviar(). component.enviar() directo
+    // (como el resto de los tests de este describe) no detecta esto — hace falta disparar
+    // un submit real sobre el <form> del DOM.
+    it('un submit real del <form> (no solo llamar a component.enviar()) dispara enviar() y cancela el envío nativo', async () => {
+      crear();
+      await fixture.whenStable();
+      completarFormularioValido();
+      fixture.detectChanges();
+
+      const form: HTMLFormElement = fixture.nativeElement.querySelector('form.client-support-form');
+      const evento = new Event('submit', { bubbles: true, cancelable: true });
+      form.dispatchEvent(evento);
+      await fixture.whenStable();
+
+      expect(evento.defaultPrevented).toBe(true);
+      expect(enviarMock).toHaveBeenCalled();
+    });
+
     it('con el formulario inválido, no llama al servicio', async () => {
       crear();
       await fixture.whenStable();
