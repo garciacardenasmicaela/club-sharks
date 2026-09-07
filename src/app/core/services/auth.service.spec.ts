@@ -191,6 +191,15 @@ describe('AuthService', () => {
       const resultado = await service.altaEnCaja(datosAltaEnCaja({ email: '  Nueva@Test.com  ' }));
 
       expect(createUserMock).toHaveBeenCalledWith(expect.anything(), 'nueva@test.com', expect.any(String));
+      // Bug real: crypto.randomUUID() (hex en minúscula + guiones) nunca tiene una
+      // mayúscula, así que con la política de contraseña del proyecto exigiendo al menos
+      // una, CADA alta en caja fallaba con "password-does-not-meet-requirements" sin
+      // excepción — expect.any(String) de la línea de arriba no lo detectaba.
+      const passwordUsada = createUserMock.mock.calls[0][2] as string;
+      expect(passwordUsada.length).toBeGreaterThanOrEqual(6);
+      expect(passwordUsada).toMatch(/[A-Z]/);
+      expect(passwordUsada).toMatch(/[a-z]/);
+      expect(passwordUsada).toMatch(/[0-9]/);
       expect(crearFichaMock).toHaveBeenCalledWith('socio-nuevo', expect.objectContaining({ nombre: 'Ana' }), {
         altaEnCaja: true,
       });

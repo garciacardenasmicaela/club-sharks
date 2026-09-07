@@ -162,7 +162,13 @@ export class AuthService {
     const { getAuth, createUserWithEmailAndPassword: crearEnApp } = await import('@angular/fire/auth');
 
     const email = datos.email.trim().toLowerCase();
-    const passwordProvisoria = crypto.randomUUID();
+    // Bug real: crypto.randomUUID() es siempre hex en minúscula + guiones — nunca tiene
+    // una mayúscula. Con la política de contraseña del proyecto exigiendo al menos una
+    // mayúscula, CADA alta en caja fallaba con "auth/password-does-not-meet-requirements"
+    // sin excepción. El prefijo fijo garantiza mayúscula+minúscula+dígito sin restarle
+    // seguridad real: esta contraseña nunca la ve ni la usa nadie (se pisa enseguida con
+    // sendPasswordResetEmail más abajo), toda la entropía real sigue viniendo del UUID.
+    const passwordProvisoria = `Aa1${crypto.randomUUID()}`;
     const appSecundaria = initializeApp(getApp().options, `alta-caja-${Date.now()}`);
 
     try {
