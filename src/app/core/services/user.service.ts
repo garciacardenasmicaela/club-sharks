@@ -65,7 +65,11 @@ export class UserService {
       puntosDisponibles: 0,
       puntosVigentes: 0,
       puntosHistoricos: 0,
-      emailVerificado: false,
+      // Un socio dado de alta en caja ya queda verificado (ver el comentario largo en
+      // AuthService.altaEnCaja): el administrador cargó estos datos en persona, y el
+      // correo aparte para elegir su contraseña ya prueba que controla esa casilla. Quien
+      // se registra solo desde la portada sigue arrancando sin verificar, como siempre.
+      emailVerificado: opciones.altaEnCaja ?? false,
       ultimaCompra: null,
       creadoEn: new Date().toISOString(),
       altaEnCaja: opciones.altaEnCaja ?? false,

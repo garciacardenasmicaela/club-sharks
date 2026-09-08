@@ -152,7 +152,8 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
         <article class="card alta">
           <h2>Alta de socio en caja</h2>
           <p class="muted descripcion-card">
-            El socio recibe un correo para verificar su cuenta y otro para elegir su contraseña.
+            El socio recibe un correo para elegir su contraseña — ya queda verificado, sin
+            ningún código de por medio.
           </p>
 
           <form [formGroup]="altaForm" (ngSubmit)="darDeAlta()">
@@ -220,7 +221,7 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
           <li><em>Puntos</em>: es el progreso de nivel, sumado en la ventana vigente. Niveles: Cobre 0-49.999 · Silver 50.000-299.999 · Gold 300.000-599.999 · Elite 600.000+.</li>
           <li>Para mantener el nivel hay que comprar al menos una vez cada 6 meses en Cobre/Silver, o cada 3 en Gold/Elite (la exigencia sube con el nivel). El sistema lo revisa solo todos los días y baja de categoría al vencerse el plazo.</li>
           <li>Para entregar un premio canjeado, pedile el código y validalo en "Validar cupón".</li>
-          <li>"Alta de socio en caja" crea la cuenta en el momento; el socio recibe un correo para verificarse y elegir su contraseña.</li>
+          <li>"Alta de socio en caja" crea la cuenta en el momento, ya verificada; el socio solo recibe un correo para elegir su contraseña.</li>
         </ul>
       </div>
     </section>
@@ -578,7 +579,7 @@ export class OperacionesComponent implements OnDestroy {
       }
 
       const ficha = await this.auth.altaEnCaja(datos);
-      this.alerts.ok(`${nombreCompleto(ficha)} quedó dado de alta. Le enviamos los correos a ${ficha.email}.`);
+      this.alerts.ok(`${nombreCompleto(ficha)} quedó dado de alta. Le enviamos un correo a ${ficha.email} para elegir su contraseña.`);
       this.altaForm.reset();
       // Ya NO lo deja seleccionado en "Cargar compra": el alta no siempre termina en una
       // compra en el momento (alguien mayor que pidió que le crearan la cuenta, o que se

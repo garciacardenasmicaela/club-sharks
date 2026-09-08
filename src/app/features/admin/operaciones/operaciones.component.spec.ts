@@ -566,7 +566,7 @@ describe('OperacionesComponent', () => {
       });
       expect(alerts.pedido()).toEqual({
         tipo: 'ok',
-        mensaje: 'Beto López quedó dado de alta. Le enviamos los correos a beto@test.com.',
+        mensaje: 'Beto López quedó dado de alta. Le enviamos un correo a beto@test.com para elegir su contraseña.',
       });
       expect(component.altaForm.value.nombre).toBeFalsy();
     });

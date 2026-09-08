@@ -84,6 +84,7 @@ describe('UserService', () => {
       expect(ficha.puntosHistoricos).toBe(0);
       expect(ficha.activo).toBe(true);
       expect(ficha.altaEnCaja).toBe(false);
+      expect(ficha.emailVerificado).toBe(false);
       expect(fichaGuardada).toEqual(ficha);
       expect(dniReservado).toEqual({ uid: 'socio-1' });
     });
@@ -97,6 +98,20 @@ describe('UserService', () => {
       const ficha = await service.crearFicha('op-1', datosRegistro(), { role: 'admin', altaEnCaja: true });
       expect(ficha.role).toBe('admin');
       expect(ficha.altaEnCaja).toBe(true);
+    });
+
+    // A pedido: un socio dado de alta en caja ya arranca verificado — el administrador
+    // cargó sus datos en persona, y el correo aparte para elegir su contraseña ya prueba
+    // que controla esa casilla. Quien se registra solo desde la portada sigue sin verificar
+    // hasta cargar su código, como siempre (ver el test de arriba).
+    it('altaEnCaja:true arranca con emailVerificado:true, sin esperar ningún código', async () => {
+      runTransactionMock.mockImplementation(async (_db, callback) => {
+        const tx = { get: vi.fn().mockResolvedValue({ exists: () => false }), set: vi.fn() };
+        return callback(tx as never);
+      });
+
+      const ficha = await service.crearFicha('op-1', datosRegistro(), { altaEnCaja: true });
+      expect(ficha.emailVerificado).toBe(true);
     });
 
     it('rechaza el alta si el DNI ya está reservado, sin crear la ficha', async () => {

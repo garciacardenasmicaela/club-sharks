@@ -1,5 +1,26 @@
-import { describe, expect, it } from 'vitest';
-import { plantillaRecuperacion } from './recuperacion.js';
+import type { CallableRequest } from 'firebase-functions/v2/https';
+import { describe, expect, it, vi } from 'vitest';
+import { crearFirestoreFalso } from './test-fake-firestore.js';
+
+const firestoreFalso = crearFirestoreFalso();
+const generatePasswordResetLinkMock = vi.fn().mockResolvedValue('https://link-de-prueba');
+vi.mock('./admin.js', () => ({
+  db: firestoreFalso,
+  auth: { generatePasswordResetLink: generatePasswordResetLinkMock, updateUser: vi.fn() },
+}));
+
+const enviarCorreoMock = vi.fn().mockResolvedValue(undefined);
+vi.mock('./resend.js', () => ({ RESEND_API_KEY: {}, enviarCorreo: enviarCorreoMock }));
+
+const { plantillaRecuperacion, enviarRecuperacionPassword } = await import('./recuperacion.js');
+
+function pedido(uid: string | undefined, data: Record<string, unknown>): CallableRequest {
+  return { auth: uid ? { uid, token: {} as never } : undefined, data } as CallableRequest;
+}
+
+async function crearUsuario(uid: string, role: 'admin' | 'socio') {
+  await firestoreFalso.collection('users').doc(uid).set({ uid, role });
+}
 
 describe('plantillaRecuperacion', () => {
   const link = 'https://club-sharks.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=abc123';
@@ -26,5 +47,64 @@ describe('plantillaRecuperacion', () => {
     const html = plantillaRecuperacion(otroLink);
     expect(html).toContain(otroLink);
     expect(html).not.toContain(link);
+  });
+
+  // A pedido: el alta en caja ya no manda un código de verificación aparte — este correo
+  // (el único que le llega al socio) tiene que leerse como "bienvenido, arrancá acá", no
+  // como "alguien pidió cambiarte la contraseña", que suena a algo raro pasando.
+  describe('bienvenida (alta en caja)', () => {
+    it('sin bienvenida, mantiene el texto de "olvidé mi contraseña" de siempre', () => {
+      const html = plantillaRecuperacion(link);
+      expect(html).toContain('Alguien (esperamos que vos) pidió cambiar la contraseña');
+      expect(html).not.toContain('Bienvenido a Club Sharks');
+    });
+
+    it('con bienvenida, cambia a un texto de bienvenida, sin la aclaración de "si no lo pediste"', () => {
+      const html = plantillaRecuperacion(link, true);
+      expect(html).toContain('Bienvenido a Club Sharks');
+      expect(html).toContain('Te dimos de alta como socio en el local');
+      expect(html).not.toContain('Alguien (esperamos que vos) pidió cambiar la contraseña');
+      expect(html).not.toContain('Si vos no lo pediste');
+    });
+
+    it('en ambos casos, el enlace real es el mismo y viaja en un <a href> de verdad', () => {
+      const html = plantillaRecuperacion(link, true);
+      expect(html).toContain(`href="${link}"`);
+    });
+  });
+});
+
+describe('enviarRecuperacionPassword', () => {
+  it('exige un correo válido', async () => {
+    await expect(enviarRecuperacionPassword.run(pedido(undefined, { email: 'no-es-un-correo' }))).rejects.toThrow(
+      'Hace falta un correo válido.',
+    );
+  });
+
+  it('sin sesión de admin, "bienvenida" se ignora: manda el texto normal de siempre', async () => {
+    await enviarRecuperacionPassword.run(pedido(undefined, { email: 'socio@test.com', bienvenida: true }));
+
+    const llamada = enviarCorreoMock.mock.calls.at(-1)![0];
+    expect(llamada.subject).toBe('Recuperar tu contraseña — Club Sharks');
+    expect(llamada.html).not.toContain('Bienvenido a Club Sharks');
+  });
+
+  it('un socio (no admin) tampoco puede pedir el texto de bienvenida para otro correo', async () => {
+    await crearUsuario('socio-1', 'socio');
+
+    await enviarRecuperacionPassword.run(pedido('socio-1', { email: 'otro@test.com', bienvenida: true }));
+
+    const llamada = enviarCorreoMock.mock.calls.at(-1)![0];
+    expect(llamada.subject).toBe('Recuperar tu contraseña — Club Sharks');
+  });
+
+  it('con sesión de admin, "bienvenida" sí cambia el correo al texto de bienvenida', async () => {
+    await crearUsuario('admin-1', 'admin');
+
+    await enviarRecuperacionPassword.run(pedido('admin-1', { email: 'nuevo-socio@test.com', bienvenida: true }));
+
+    const llamada = enviarCorreoMock.mock.calls.at(-1)![0];
+    expect(llamada.subject).toBe('¡Bienvenido a Club Sharks! Elegí tu contraseña');
+    expect(llamada.html).toContain('Bienvenido a Club Sharks');
   });
 });

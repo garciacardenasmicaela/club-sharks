@@ -223,8 +223,16 @@ export class AuthService {
    *
    * Se hace sobre una instancia secundaria de Firebase: `createUserWithEmailAndPassword`
    * deja logueada a la cuenta nueva, y sobre la instancia principal eso expulsaría al
-   * operador en plena atención. El socio recibe el código de verificación (pedido con la
-   * sesión del operador, que es admin) y un correo para elegir su contraseña.
+   * operador en plena atención.
+   *
+   * A diferencia de `registrar()` (autorregistro desde la portada), acá el socio NO recibe
+   * un código de 6 dígitos: el administrador ya cargó nombre/DNI/teléfono/fecha de
+   * nacimiento/correo con la persona ahí adelante, y el único correo que le llega —para
+   * elegir su contraseña— ya prueba que controla esa casilla (tiene que abrirlo para poder
+   * entrar). Pedirle además un código sería un paso de más para este caso puntual. Si por
+   * lo que sea no se pudiera marcar como verificado del lado del servidor (Cloud Functions
+   * caída, por ejemplo), cae a mandarle igual el código de siempre como red de seguridad,
+   * así el socio nunca queda sin ningún camino para terminar de entrar a su cuenta.
    */
   async altaEnCaja(datos: AltaEnCajaData): Promise<AppUser> {
     const { initializeApp, deleteApp, getApp } = await import('@angular/fire/app');
@@ -260,20 +268,33 @@ export class AuthService {
 
       await signOut(authSecundaria);
 
-      // La cuenta y la ficha ya quedaron creadas: si alguno de estos dos correos falla acá
-      // (Resend caído), no hay que tirar abajo el alta entera — el socio ya está cargado
-      // y el operador puede reenviarle el código o el enlace de contraseña más tarde.
-      const enviarCodigo = httpsCallable<{ uid: string }, { ok: true }>(
+      // La ficha ya quedó creada con emailVerificado:true (ver UserService.crearFicha);
+      // esto marca el lado de Firebase Auth, que solo el servidor puede tocar. Si falla,
+      // cae a mandarle el código de siempre como red de seguridad — sin esto, un socio con
+      // la ficha en true pero Auth todavía en false quedaría viendo la pantalla de "cargá
+      // tu código" sin que nadie se lo haya mandado nunca.
+      const marcarVerificado = httpsCallable<{ uid: string }, { ok: true }>(
         this.functions,
-        'enviarCodigoVerificacion',
+        'marcarVerificadoAltaEnCaja',
       );
-      await enviarCodigo({ uid: cred.user.uid }).catch(() => undefined);
+      try {
+        await marcarVerificado({ uid: cred.user.uid });
+      } catch {
+        const enviarCodigo = httpsCallable<{ uid: string }, { ok: true }>(
+          this.functions,
+          'enviarCodigoVerificacion',
+        );
+        await enviarCodigo({ uid: cred.user.uid }).catch(() => undefined);
+      }
 
-      const enviarRecuperacion = httpsCallable<{ email: string }, { ok: true }>(
+      // La cuenta y la ficha ya quedaron creadas: si este correo falla acá (Resend caído),
+      // no hay que tirar abajo el alta entera — el socio ya está cargado y el operador
+      // puede reenviarle el enlace de contraseña más tarde.
+      const enviarRecuperacion = httpsCallable<{ email: string; bienvenida: boolean }, { ok: true }>(
         this.functions,
         'enviarRecuperacionPassword',
       );
-      await enviarRecuperacion({ email }).catch(() => undefined);
+      await enviarRecuperacion({ email, bienvenida: true }).catch(() => undefined);
       return ficha;
     } finally {
       await deleteApp(appSecundaria);

@@ -169,3 +169,30 @@ export const verificarCodigo = onCall<{ codigo: string }>(async (request) => {
 
   return { ok: true };
 });
+
+/**
+ * Marca a un socio dado de alta en caja como verificado, SIN código de por medio.
+ *
+ * A pedido: pedirle a alguien que el administrador ya cargó en persona (nombre, DNI,
+ * teléfono, fecha de nacimiento, correo — todo tipeado con la persona ahí adelante) que
+ * ADEMÁS escriba un código de 6 dígitos es un paso de más. El correo para elegir su
+ * contraseña (el único que le llega ahora, ver auth.service.ts) ya prueba que controla esa
+ * casilla — necesita abrirlo para poner la contraseña — así que no hace falta una prueba
+ * aparte. Nada de esto toca el registro público: quien se anota solo desde la portada
+ * sigue necesitando el código, porque ahí sí el correo lo tipeó la propia persona sin que
+ * nadie lo confirme en el momento.
+ */
+export const marcarVerificadoAltaEnCaja = onCall<{ uid?: string }>(async (request) => {
+  const llamadorUid = request.auth?.uid;
+  if (!llamadorUid) throw new HttpsError('unauthenticated', 'Necesitás iniciar sesión.');
+  if (!(await esAdmin(llamadorUid))) {
+    throw new HttpsError('permission-denied', 'Solo un administrador puede hacer esto.');
+  }
+
+  const uid = request.data?.uid;
+  if (!uid) throw new HttpsError('invalid-argument', 'Falta el uid del socio.');
+
+  await auth.updateUser(uid, { emailVerified: true });
+
+  return { ok: true };
+});

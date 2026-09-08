@@ -184,10 +184,15 @@ describe('AuthService', () => {
   });
 
   describe('altaEnCaja', () => {
-    it('crea la cuenta en una app secundaria, la ficha, y manda los dos correos', async () => {
+    it('crea la cuenta en una app secundaria, la ficha, la marca verificada y manda el correo de contraseña', async () => {
       createUserMock.mockResolvedValue({ user: { uid: 'socio-nuevo' } } as never);
       const ficha = fichaBase({ uid: 'socio-nuevo', altaEnCaja: true });
       crearFichaMock.mockResolvedValue(ficha);
+      const marcarVerificadoFn = vi.fn().mockResolvedValue({ data: { ok: true } });
+      const enviarRecuperacionFn = vi.fn().mockResolvedValue({ data: { ok: true } });
+      httpsCallableMock.mockImplementation((_functions, nombre) =>
+        (nombre === 'marcarVerificadoAltaEnCaja' ? marcarVerificadoFn : enviarRecuperacionFn) as never,
+      );
 
       const resultado = await service.altaEnCaja(datosAltaEnCaja({ email: '  Nueva@Test.com  ' }));
 
@@ -205,10 +210,37 @@ describe('AuthService', () => {
         altaEnCaja: true,
       });
       expect(signOutMock).toHaveBeenCalled();
-      expect(httpsCallableMock).toHaveBeenCalledWith(expect.anything(), 'enviarCodigoVerificacion');
-      expect(httpsCallableMock).toHaveBeenCalledWith(expect.anything(), 'enviarRecuperacionPassword');
+
+      // A pedido: ya no manda un código de verificación aparte — con la marca del lado del
+      // servidor alcanza (ver el comentario largo en el servicio real).
+      expect(httpsCallableMock).not.toHaveBeenCalledWith(expect.anything(), 'enviarCodigoVerificacion');
+      expect(marcarVerificadoFn).toHaveBeenCalledWith({ uid: 'socio-nuevo' });
+      expect(enviarRecuperacionFn).toHaveBeenCalledWith({ email: 'nueva@test.com', bienvenida: true });
+
       expect(deleteAppMock).toHaveBeenCalled();
       expect(resultado).toBe(ficha);
+    });
+
+    // Red de seguridad: si el marcado automático falla (Cloud Functions caída, por
+    // ejemplo), tiene que caer a mandar el código de siempre — sin esto, un socio con la
+    // ficha ya en emailVerificado:true pero Auth todavía en false quedaría viendo la
+    // pantalla de "cargá tu código" sin que nadie se lo haya mandado nunca.
+    it('si falla marcarVerificadoAltaEnCaja, cae a mandar el código de verificación de siempre', async () => {
+      createUserMock.mockResolvedValue({ user: { uid: 'socio-nuevo' } } as never);
+      const ficha = fichaBase({ uid: 'socio-nuevo', altaEnCaja: true });
+      crearFichaMock.mockResolvedValue(ficha);
+      const enviarCodigoFn = vi.fn().mockResolvedValue({ data: { ok: true } });
+      httpsCallableMock.mockImplementation((_functions, nombre) =>
+        (nombre === 'marcarVerificadoAltaEnCaja'
+          ? vi.fn().mockRejectedValue(new Error('Cloud Functions caída'))
+          : nombre === 'enviarCodigoVerificacion'
+            ? enviarCodigoFn
+            : vi.fn().mockResolvedValue({ data: { ok: true } })) as never,
+      );
+
+      await expect(service.altaEnCaja(datosAltaEnCaja())).resolves.toBe(ficha);
+
+      expect(enviarCodigoFn).toHaveBeenCalledWith({ uid: 'socio-nuevo' });
     });
 
     it('si falla crear la ficha, borra la credencial huérfana de la app secundaria', async () => {
