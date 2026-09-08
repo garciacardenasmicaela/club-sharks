@@ -52,6 +52,15 @@ export const canjearPremio = onCall<{ rewardId: string }>(async (request) => {
         const socio = userSnap.data() as AppUser;
         const premio = premioSnap.data() as Omit<Reward, 'id'>;
 
+        // Bug real: esto solo se chequeaba en el cliente (deshabilitar el botón de canje si
+        // `!auth.estaVerificado()`), nunca acá. Como esta función corre con el SDK de admin
+        // —pasa por arriba de firestore.rules— cualquier cuenta logueada pero sin verificar
+        // el correo podía llamarla directo (consola del navegador, curl con su propio ID
+        // token) y canjear premios igual, sin haber confirmado nunca ser dueña de esa
+        // cuenta.
+        if (!socio.emailVerificado) {
+          throw new HttpsError('failed-precondition', 'Verificá tu cuenta para poder canjear premios.');
+        }
         if (!premio.activo) throw new HttpsError('failed-precondition', 'El premio ya no está disponible.');
         if (premio.stock !== null && premio.stock <= 0) {
           throw new HttpsError('failed-precondition', 'El premio está sin stock.');
