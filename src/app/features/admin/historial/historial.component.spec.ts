@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { HistorialAnual } from '../../../core/models/historial.model';
-import { AlertService } from '../../../core/services/alert.service';
 import { HistorialService } from '../../../core/services/historial.service';
 import { HistorialComponent } from './historial.component';
 
@@ -31,29 +30,22 @@ describe('HistorialComponent', () => {
   let component: HistorialComponent;
   let listarAniosMock: ReturnType<typeof vi.fn>;
   let sembrarEjemploMock: ReturnType<typeof vi.fn>;
-  let recalcularMock: ReturnType<typeof vi.fn>;
-  let alerts: AlertService;
 
   function crear() {
     TestBed.configureTestingModule({
       imports: [HistorialComponent],
       providers: [
         provideRouter([]),
-        {
-          provide: HistorialService,
-          useValue: { listarAnios: listarAniosMock, sembrarEjemplo: sembrarEjemploMock, recalcular: recalcularMock },
-        },
+        { provide: HistorialService, useValue: { listarAnios: listarAniosMock, sembrarEjemplo: sembrarEjemploMock } },
       ],
     });
     fixture = TestBed.createComponent(HistorialComponent);
     component = fixture.componentInstance;
-    alerts = TestBed.inject(AlertService);
   }
 
   beforeEach(() => {
     listarAniosMock = vi.fn();
     sembrarEjemploMock = vi.fn();
-    recalcularMock = vi.fn();
   });
 
   it('se crea correctamente y arranca cargando', () => {
@@ -156,116 +148,6 @@ describe('HistorialComponent', () => {
     fixture.detectChanges();
 
     expect(component.anioElegido()).toBe(2024);
-  });
-
-  describe('recalcular', () => {
-    /** recalcular() pide confirmación con AlertService.confirmar() antes de recalcular. */
-    function recalcularConfirmado(): Promise<void> {
-      const promesa = component.recalcular();
-      alerts.confirmarSi();
-      return promesa;
-    }
-
-    it('sin ningún año tipeado, no hace nada', async () => {
-      listarAniosMock.mockResolvedValue([]);
-      crear();
-      await fixture.whenStable();
-
-      await component.recalcular();
-
-      expect(recalcularMock).not.toHaveBeenCalled();
-    });
-
-    it('pide confirmación antes de recalcular', async () => {
-      listarAniosMock.mockResolvedValue([]);
-      crear();
-      await fixture.whenStable();
-      component.anioARecalcular.set(2025);
-
-      component.recalcular();
-
-      expect(alerts.pedido()?.tipo).toBe('confirmar');
-      expect(alerts.pedido()?.mensaje).toContain('2025');
-    });
-
-    it('si no se confirma, no llama al servicio', async () => {
-      listarAniosMock.mockResolvedValue([]);
-      crear();
-      await fixture.whenStable();
-      component.anioARecalcular.set(2025);
-
-      const promesa = component.recalcular();
-      alerts.cerrar();
-      await promesa;
-
-      expect(recalcularMock).not.toHaveBeenCalled();
-    });
-
-    it('recalcular un año nuevo (no archivado todavía) lo agrega a la lista, ordenado', async () => {
-      listarAniosMock.mockResolvedValue([historialFake({ anio: 2025 })]);
-      crear();
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      component.anioARecalcular.set(2026);
-      recalcularMock.mockResolvedValue(historialFake({ anio: 2026, comprasTotales: 5 }));
-
-      await recalcularConfirmado();
-
-      expect(recalcularMock).toHaveBeenCalledWith(2026);
-      expect(component.anios().map((h) => h.anio)).toEqual([2026, 2025]);
-      expect(component.anioElegido()).toBe(2026);
-      expect(component.anioARecalcular()).toBeNull();
-      expect(alerts.pedido()?.tipo).toBe('ok');
-    });
-
-    it('recalcular un año ya archivado lo reemplaza en la lista, sin duplicarlo', async () => {
-      listarAniosMock.mockResolvedValue([historialFake({ anio: 2025, comprasTotales: 60 })]);
-      crear();
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      component.anioARecalcular.set(2025);
-      recalcularMock.mockResolvedValue(historialFake({ anio: 2025, comprasTotales: 999 }));
-
-      await recalcularConfirmado();
-
-      expect(component.anios().length).toBe(1);
-      expect(component.anios()[0].comprasTotales).toBe(999);
-    });
-
-    it('mientras hay un recalculo en curso, ignora un segundo pedido', async () => {
-      listarAniosMock.mockResolvedValue([]);
-      crear();
-      await fixture.whenStable();
-      component.anioARecalcular.set(2025);
-      recalcularMock.mockReturnValue(new Promise(() => {}));
-
-      const promesa = component.recalcular();
-      alerts.confirmarSi();
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(component.recalculando()).toBe(true);
-
-      await component.recalcular();
-      expect(recalcularMock).toHaveBeenCalledTimes(1);
-      void promesa;
-    });
-
-    it('si falla, avisa por AlertService y no deja recalculando en true', async () => {
-      listarAniosMock.mockResolvedValue([]);
-      crear();
-      await fixture.whenStable();
-      component.anioARecalcular.set(2025);
-      recalcularMock.mockRejectedValue({ code: 'unavailable' });
-
-      await recalcularConfirmado();
-
-      expect(alerts.pedido()?.tipo).toBe('error');
-      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
-      expect(component.recalculando()).toBe(false);
-    });
   });
 
   describe('nombreMes', () => {

@@ -31,10 +31,4 @@ export class HistorialService {
     const resultado = await fn({});
     return resultado.data;
   }
-
-  async recalcular(anio: number): Promise<HistorialAnual> {
-    const fn = httpsCallable<{ anio: number }, HistorialAnual>(this.functions, 'recalcularHistorial');
-    const resultado = await fn({ anio });
-    return resultado.data;
-  }
 }

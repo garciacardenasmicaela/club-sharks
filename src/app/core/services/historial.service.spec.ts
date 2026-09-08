@@ -99,18 +99,4 @@ describe('HistorialService', () => {
       expect(resultado).toBe(anio);
     });
   });
-
-  describe('recalcular', () => {
-    it('llama a la Cloud Function recalcularHistorial con el año pedido', async () => {
-      const anio = anioBase();
-      const fn = vi.fn().mockResolvedValue({ data: anio });
-      httpsCallableMock.mockReturnValue(fn as never);
-
-      const resultado = await service.recalcular(2025);
-
-      expect(httpsCallableMock).toHaveBeenCalledWith(expect.anything(), 'recalcularHistorial');
-      expect(fn).toHaveBeenCalledWith({ anio: 2025 });
-      expect(resultado).toBe(anio);
-    });
-  });
 });

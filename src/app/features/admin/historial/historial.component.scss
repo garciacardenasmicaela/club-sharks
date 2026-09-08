@@ -13,26 +13,6 @@
   margin-bottom: 1.25rem;
 }
 
-.recalculo {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  justify-content: space-between;
-  margin-bottom: 1.25rem;
-
-  > div {
-    // min(...,100%), no 16rem seco: en una pantalla angosta de verdad (~320px, algunos
-    // Android chicos) un mínimo fijo más ancho que el propio contenedor fuerza overflow
-    // horizontal en vez de ceder — con el tope en 100% nunca pide más ancho del que hay.
-    min-width: min(16rem, 100%);
-  }
-
-  input[type='number'] {
-    width: 6rem;
-  }
-}
-
 .vacio {
   align-items: flex-start;
   display: flex;

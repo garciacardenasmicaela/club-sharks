@@ -15,7 +15,7 @@ async function esAdmin(uid: string): Promise<boolean> {
  * `users`. Es lo que reemplaza tener que escanear todo el histórico desde la pantalla de
  * Métricas — una vez cerrado el año, esto queda fijo en un solo documento.
  */
-async function calcularHistorialReal(anio: number): Promise<HistorialAnual> {
+export async function calcularHistorialReal(anio: number): Promise<HistorialAnual> {
   // Medianoche del 1° de enero en Argentina es las 03:00 UTC.
   const inicio = new Date(Date.UTC(anio, 0, 1, 3, 0, 0)).toISOString();
   const fin = new Date(Date.UTC(anio + 1, 0, 1, 3, 0, 0)).toISOString();

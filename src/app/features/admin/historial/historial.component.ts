@@ -3,7 +3,6 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HistorialAnual } from '../../../core/models/historial.model';
-import { AlertService } from '../../../core/services/alert.service';
 import { HistorialService } from '../../../core/services/historial.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
 import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
@@ -37,33 +36,6 @@ const NOMBRES_MES = [
       @if (error()) {
         <app-inline-alert>{{ error() }}</app-inline-alert>
       }
-
-      <div class="card recalculo">
-        <div>
-          <strong>¿Un año no se archivó solo, o quedó mal?</strong>
-          <p class="muted sin-margen">
-            Recalcula ese año entero desde las compras, altas y cupones reales — sirve tanto
-            para corregir un cierre como para generar uno que se haya saltado.
-          </p>
-        </div>
-        <form class="row" (ngSubmit)="recalcular()">
-          <input
-            type="number"
-            [ngModel]="anioARecalcular()"
-            (ngModelChange)="anioARecalcular.set($event)"
-            name="anioARecalcular"
-            placeholder="2025"
-            min="2000"
-            [max]="anioActual"
-          />
-          <button class="btn ghost sm" type="submit" [disabled]="!anioARecalcular || recalculando()">
-            @if (recalculando()) {
-              <span class="spinner" aria-hidden="true"></span>
-            }
-            {{ recalculando() ? 'Recalculando…' : 'Recalcular año' }}
-          </button>
-        </form>
-      </div>
 
       @if (cargando()) {
         <p class="empty"><span class="spinner" aria-hidden="true"></span> Cargando historial…</p>
@@ -164,7 +136,6 @@ const NOMBRES_MES = [
         <ul>
           <li>Muestra un año ya cerrado: facturación, compras, altas, puntos y cupones.</li>
           <li>Se archiva solo cada 1° de enero, sin que haga falta hacer nada.</li>
-          <li>"Recalcular año" vuelve a sumar todo el histórico real de ese año — usalo si un cierre automático se saltó o quedó mal.</li>
         </ul>
       </div>
     </section>
@@ -172,20 +143,13 @@ const NOMBRES_MES = [
 })
 export class HistorialComponent {
   private readonly historial = inject(HistorialService);
-  private readonly alerts = inject(AlertService);
-
-  readonly anioActual = new Date().getFullYear();
 
   readonly cargando = signal(true);
   readonly sembrando = signal(false);
-  readonly recalculando = signal(false);
   readonly error = signal('');
   readonly anios = signal<HistorialAnual[]>([]);
   readonly anioElegido = signal<number | null>(null);
   readonly mesElegido = signal<number | null>(null);
-  /** Año tipeado en "Recalcular año" — separado de anioElegido, así elegir un año del
-   *  selector no precarga el input y viceversa. */
-  readonly anioARecalcular = signal<number | null>(null);
 
   readonly elegido = computed(() => this.anios().find((h) => h.anio === this.anioElegido()) ?? null);
 
@@ -219,49 +183,6 @@ export class HistorialComponent {
       this.error.set(mensajeDeError(error));
     } finally {
       this.sembrando.set(false);
-    }
-  }
-
-  /**
-   * Recalcula un año entero desde el histórico real (compras, altas, cupones) y lo deja
-   * archivado en historialAnual/{anio} — el mismo cálculo que hace cerrarAnio() solo, pero
-   * a pedido. Cubre dos casos: corregir un cierre que quedó mal, o generar uno que se
-   * saltó (ej. la Cloud Function no llegó a correr un 1° de enero).
-   */
-  async recalcular(): Promise<void> {
-    const anio = this.anioARecalcular();
-    if (anio === null || this.recalculando()) return;
-
-    const yaExiste = this.anios().some((h) => h.anio === anio);
-    const confirmado = await this.alerts.confirmar(
-      yaExiste ? `¿Recalcular el cierre de ${anio} desde cero?` : `¿Generar el cierre de ${anio}?`,
-      {
-        sugerencia: yaExiste
-          ? 'Pisa los números actuales de ese año con el total real de compras, altas y cupones.'
-          : 'Ese año todavía no está archivado — esto lo arma desde el histórico real.',
-        textoConfirmar: 'Sí, recalcular',
-      },
-    );
-    if (!confirmado) return;
-
-    this.recalculando.set(true);
-    this.error.set('');
-
-    try {
-      const historial = await this.historial.recalcular(anio);
-      const yaEstaba = this.anios().some((h) => h.anio === anio);
-      this.anios.set(
-        (yaEstaba ? this.anios().map((h) => (h.anio === anio ? historial : h)) : [...this.anios(), historial]).sort(
-          (a, b) => b.anio - a.anio,
-        ),
-      );
-      this.anioElegido.set(anio);
-      this.anioARecalcular.set(null);
-      this.alerts.ok(`Se recalculó el cierre de ${anio}.`);
-    } catch (error) {
-      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar.');
-    } finally {
-      this.recalculando.set(false);
     }
   }
 
