@@ -207,7 +207,7 @@ function esDniOEmailCompleto(texto: string): boolean {
               <ul>
                 @for (compra of compras; track compra.id) {
                   <li>
-                    <span>{{ compra.fecha | date: 'dd/MM/yyyy' }}</span>
+                    <span>{{ compra.fecha | date: 'dd/MM/yyyy hh:mm a' }}</span>
                     <span class="monto">\${{ compra.monto | number: '1.0-0' }}</span>
                   </li>
                 }
