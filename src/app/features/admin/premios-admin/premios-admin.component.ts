@@ -116,16 +116,18 @@ import { InlineAlertComponent } from '../../../shared/components/inline-alert/in
                           {{ premio.activo ? 'Activo' : 'Oculto' }}
                         </span>
                       </td>
-                      <td class="acciones">
-                        <button class="btn ghost sm" type="button" [disabled]="eliminandoId() === premio.id" (click)="editar(premio)">
-                          Editar
-                        </button>
-                        <button class="btn danger sm" type="button" [disabled]="eliminandoId() === premio.id" (click)="eliminar(premio)">
-                          @if (eliminandoId() === premio.id) {
-                            <span class="spinner" aria-hidden="true"></span>
-                          }
-                          Borrar
-                        </button>
+                      <td>
+                        <div class="acciones">
+                          <button class="btn ghost sm" type="button" [disabled]="eliminandoId() === premio.id" (click)="editar(premio)">
+                            Editar
+                          </button>
+                          <button class="btn danger sm" type="button" [disabled]="eliminandoId() === premio.id" (click)="eliminar(premio)">
+                            @if (eliminandoId() === premio.id) {
+                              <span class="spinner" aria-hidden="true"></span>
+                            }
+                            Borrar
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   }

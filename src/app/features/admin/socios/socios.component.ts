@@ -119,8 +119,10 @@ function esDniOEmailCompleto(texto: string): boolean {
                   <td>
                     <ng-container *ngTemplateOutlet="estadoBadge; context: { socio }" />
                   </td>
-                  <td class="acciones">
-                    <ng-container *ngTemplateOutlet="acciones; context: { socio }" />
+                  <td>
+                    <div class="acciones">
+                      <ng-container *ngTemplateOutlet="acciones; context: { socio }" />
+                    </div>
                   </td>
                 </tr>
                 @if (expandidos().has(socio.uid)) {
