@@ -53,6 +53,9 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
           <article class="reward-card surface-card">
             <div>
               <h2>{{ premio.nombre }}</h2>
+              @if (premio.fotoUrl) {
+                <img class="reward-photo" [src]="premio.fotoUrl" [alt]="premio.nombre" />
+              }
               <p>{{ premio.descripcion }}</p>
             </div>
             <div class="reward-meta">

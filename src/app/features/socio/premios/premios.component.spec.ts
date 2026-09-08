@@ -41,6 +41,7 @@ function premioBase(overrides: Partial<Reward> = {}): Reward {
     costoPuntos: 500,
     stock: null,
     activo: true,
+    fotoUrl: null,
     ...overrides,
   };
 }
@@ -117,6 +118,25 @@ describe('PremiosComponent', () => {
     expect(recargarFichaMock).toHaveBeenCalled();
     expect(listarMock).toHaveBeenCalledWith(true);
     expect(component.cargando()).toBe(false);
+  });
+
+  it('muestra la foto del premio debajo del título cuando tiene una cargada', async () => {
+    listarMock.mockResolvedValue([premioBase({ fotoUrl: 'https://ejemplo.com/medias.jpg' })]);
+    crear();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const img = fixture.nativeElement.querySelector('.reward-photo');
+    expect(img.src).toBe('https://ejemplo.com/medias.jpg');
+  });
+
+  it('sin foto cargada, no muestra ningún <img>', async () => {
+    listarMock.mockResolvedValue([premioBase({ fotoUrl: null })]);
+    crear();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.reward-photo')).toBeNull();
   });
 
   it('si falla la carga, muestra el mensaje de error', async () => {

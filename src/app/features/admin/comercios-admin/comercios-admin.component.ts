@@ -1,10 +1,12 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CATEGORIAS_COMERCIO, Comercio } from '../../../core/models/comercio.model';
 import { AlertService } from '../../../core/services/alert.service';
 import { ComercioService } from '../../../core/services/comercio.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
+import * as icons from '../../../shared/components/icon/lucide-icons';
 
 /**
  * Alta, baja y edición de comercios afiliados (Módulo "Red de Comercios Afiliados").
@@ -13,7 +15,7 @@ import { InlineAlertComponent } from '../../../shared/components/inline-alert/in
  */
 @Component({
   selector: 'app-comercios-admin',
-  imports: [ReactiveFormsModule, InlineAlertComponent],
+  imports: [ReactiveFormsModule, InlineAlertComponent, IconComponent],
   styleUrl: './comercios-admin.component.scss',
   template: `
     <section class="page">
@@ -36,6 +38,20 @@ import { InlineAlertComponent } from '../../../shared/components/inline-alert/in
               @if (invalido('nombre')) {
                 <span class="error">Ingresá el nombre del comercio.</span>
               }
+            </div>
+
+            <div class="field">
+              <label for="foto">Foto (opcional)</label>
+              @if (fotoPreviewUrl(); as preview) {
+                <div class="foto-preview">
+                  <img [src]="preview" alt="Vista previa de la foto del comercio" />
+                  <button class="btn ghost sm" type="button" [disabled]="guardando()" (click)="quitarFoto()">
+                    <app-icon [node]="icons.trash2" [size]="14" /> Quitar foto
+                  </button>
+                </div>
+              }
+              <input #fotoInput id="foto" type="file" accept="image/*" (change)="onFotoElegida($event)" />
+              <span class="ayuda-campo">Una sola foto por comercio, o su logo (JPG o PNG, hasta 8MB). Subir una nueva reemplaza la anterior.</span>
             </div>
 
             <div class="field">
@@ -108,6 +124,9 @@ import { InlineAlertComponent } from '../../../shared/components/inline-alert/in
                     <tr>
                       <td>
                         <strong>{{ comercio.nombre }}</strong>
+                        @if (comercio.fotoUrl) {
+                          <img class="foto-tabla" [src]="comercio.fotoUrl" [alt]="'Foto de ' + comercio.nombre" />
+                        }
                         <br /><span class="muted detalle">{{ comercio.descripcion }}</span>
                       </td>
                       <td>{{ nombreCategoria(comercio.categoria) }}</td>
@@ -155,6 +174,8 @@ export class ComerciosAdminComponent {
   private readonly comercioService = inject(ComercioService);
   private readonly alerts = inject(AlertService);
   readonly categorias = CATEGORIAS_COMERCIO;
+  protected readonly icons = icons;
+  private readonly fotoInput = viewChild<ElementRef<HTMLInputElement>>('fotoInput');
 
   readonly comercios = signal<Comercio[]>([]);
   readonly cargando = signal(true);
@@ -162,6 +183,13 @@ export class ComerciosAdminComponent {
   readonly eliminandoId = signal<string | null>(null);
   readonly error = signal('');
   readonly editandoId = signal<string | null>(null);
+
+  /** Foto recién elegida en el input, pendiente de subir al guardar. */
+  private fotoSeleccionada: File | null = null;
+  /** Se pidió quitar la foto ya guardada (solo tiene sentido editando un comercio existente). */
+  private quitarFotoAlGuardar = false;
+  /** URL para el <img> de vista previa: la del archivo recién elegido, o la ya guardada. */
+  readonly fotoPreviewUrl = signal<string | null>(null);
 
   readonly form = this.fb.nonNullable.group({
     nombre: ['', Validators.required],
@@ -206,6 +234,9 @@ export class ComerciosAdminComponent {
       direccion: comercio.direccion,
       contacto: comercio.contacto,
     });
+    this.limpiarSeleccionDeFoto();
+    this.limpiarInputNativo();
+    this.fotoPreviewUrl.set(comercio.fotoUrl);
   }
 
   cancelar(): void {
@@ -216,6 +247,45 @@ export class ComerciosAdminComponent {
       direccion: '',
       contacto: '',
     });
+    this.limpiarSeleccionDeFoto();
+    this.limpiarInputNativo();
+    this.fotoPreviewUrl.set(null);
+  }
+
+  /** Se eligió un archivo nuevo en el input: se previsualiza local, sin subirlo todavía. */
+  onFotoElegida(evento: Event): void {
+    const archivo = (evento.target as HTMLInputElement).files?.[0] ?? null;
+    this.limpiarSeleccionDeFoto();
+    if (!archivo) return;
+
+    this.fotoSeleccionada = archivo;
+    this.fotoPreviewUrl.set(URL.createObjectURL(archivo));
+  }
+
+  /** Quita la foto de la vista previa; si el comercio ya tenía una guardada, se borra al guardar. */
+  quitarFoto(): void {
+    this.limpiarSeleccionDeFoto();
+    this.limpiarInputNativo();
+    this.quitarFotoAlGuardar = true;
+    this.fotoPreviewUrl.set(null);
+  }
+
+  private limpiarSeleccionDeFoto(): void {
+    // La preview de un archivo recién elegido es un blob local (URL.createObjectURL): hay
+    // que liberarlo a mano o el navegador lo mantiene en memoria para siempre.
+    if (this.fotoSeleccionada) URL.revokeObjectURL(this.fotoPreviewUrl() ?? '');
+    this.fotoSeleccionada = null;
+    this.quitarFotoAlGuardar = false;
+  }
+
+  /**
+   * El input de archivo no está atado al form (no hay formControlName): sin esto, seguía
+   * mostrando el nombre del archivo elegido aunque ya se guardó, se canceló o se pasó a
+   * editar otro comercio.
+   */
+  private limpiarInputNativo(): void {
+    const input = this.fotoInput()?.nativeElement;
+    if (input) input.value = '';
   }
 
   async guardar(): Promise<void> {
@@ -233,10 +303,14 @@ export class ComerciosAdminComponent {
 
       const id = this.editandoId();
       const nombre = datos.nombre;
-      if (id) {
-        await this.comercioService.actualizar(id, datos);
-      } else {
-        await this.comercioService.crear(datos);
+      const idFinal = id ?? (await this.comercioService.crear({ ...datos, fotoUrl: null }));
+      if (id) await this.comercioService.actualizar(id, datos);
+
+      // La foto se maneja aparte: recién acá existe el id, si el comercio es nuevo.
+      if (this.fotoSeleccionada) {
+        await this.comercioService.subirFoto(idFinal, this.fotoSeleccionada);
+      } else if (this.quitarFotoAlGuardar) {
+        await this.comercioService.borrarFoto(idFinal);
       }
 
       this.cancelar();

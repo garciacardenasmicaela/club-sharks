@@ -14,8 +14,17 @@ function comercio(overrides: Partial<Comercio> = {}): Comercio {
     direccion: 'Calle Falsa 123',
     contacto: '@sharksfit',
     activo: true,
+    fotoUrl: null,
     ...overrides,
   };
+}
+
+/** Simula el evento (change) de un <input type="file"> con un único archivo elegido. */
+function eventoConArchivo(archivo: File): Event {
+  const input = document.createElement('input');
+  input.type = 'file';
+  Object.defineProperty(input, 'files', { value: [archivo] });
+  return { target: input } as unknown as Event;
 }
 
 describe('ComerciosAdminComponent', () => {
@@ -25,6 +34,8 @@ describe('ComerciosAdminComponent', () => {
   let crearMock: ReturnType<typeof vi.fn>;
   let actualizarMock: ReturnType<typeof vi.fn>;
   let eliminarMock: ReturnType<typeof vi.fn>;
+  let subirFotoMock: ReturnType<typeof vi.fn>;
+  let borrarFotoMock: ReturnType<typeof vi.fn>;
   let alerts: AlertService;
 
   function crearComponente(): void {
@@ -35,16 +46,30 @@ describe('ComerciosAdminComponent', () => {
   }
 
   beforeEach(() => {
+    // jsdom no implementa los blob URLs de verdad; se mockean para probar la preview sin
+    // depender de eso.
+    URL.createObjectURL = vi.fn().mockReturnValue('blob:mock-url');
+    URL.revokeObjectURL = vi.fn();
+
     listarMock = vi.fn().mockResolvedValue([]);
     crearMock = vi.fn().mockResolvedValue('nuevo-id');
     actualizarMock = vi.fn().mockResolvedValue(undefined);
     eliminarMock = vi.fn().mockResolvedValue(undefined);
+    subirFotoMock = vi.fn().mockResolvedValue('https://ejemplo.com/foto.jpg');
+    borrarFotoMock = vi.fn().mockResolvedValue(undefined);
 
     TestBed.configureTestingModule({
       providers: [
         {
           provide: ComercioService,
-          useValue: { listar: listarMock, crear: crearMock, actualizar: actualizarMock, eliminar: eliminarMock },
+          useValue: {
+            listar: listarMock,
+            crear: crearMock,
+            actualizar: actualizarMock,
+            eliminar: eliminarMock,
+            subirFoto: subirFotoMock,
+            borrarFoto: borrarFotoMock,
+          },
         },
       ],
     });
@@ -127,6 +152,7 @@ describe('ComerciosAdminComponent', () => {
         direccion: 'dir',
         contacto: 'contacto',
         activo: true,
+        fotoUrl: null,
       });
       // vuelve a modo alta y recarga el catálogo
       expect(component.editandoId()).toBeNull();
@@ -259,6 +285,78 @@ describe('ComerciosAdminComponent', () => {
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.eliminandoId()).toBeNull();
+    });
+  });
+
+  describe('foto', () => {
+    beforeEach(() => {
+      crearComponente();
+    });
+
+    it('editar() muestra la foto ya guardada del comercio como preview', () => {
+      component.editar(comercio({ fotoUrl: 'https://ejemplo.com/actual.jpg' }));
+      expect(component.fotoPreviewUrl()).toBe('https://ejemplo.com/actual.jpg');
+    });
+
+    it('cancelar() saca la preview', () => {
+      component.editar(comercio({ fotoUrl: 'https://ejemplo.com/actual.jpg' }));
+      component.cancelar();
+      expect(component.fotoPreviewUrl()).toBeNull();
+    });
+
+    it('elegir un archivo lo previsualiza local, sin subirlo todavía', () => {
+      const archivo = new File(['x'], 'logo.jpg', { type: 'image/jpeg' });
+      component.onFotoElegida(eventoConArchivo(archivo));
+
+      expect(component.fotoPreviewUrl()).toBe('blob:mock-url');
+      expect(subirFotoMock).not.toHaveBeenCalled();
+    });
+
+    it('al crear un comercio con foto elegida, la sube después de crear el documento', async () => {
+      const archivo = new File(['x'], 'logo.jpg', { type: 'image/jpeg' });
+      component.form.setValue({
+        nombre: 'Nutrición Sur',
+        categoria: 'nutricion',
+        descripcion: 'desc',
+        beneficio: '10% OFF',
+        direccion: 'dir',
+        contacto: 'contacto',
+      });
+      component.onFotoElegida(eventoConArchivo(archivo));
+
+      await component.guardar();
+
+      expect(crearMock).toHaveBeenCalledWith(expect.objectContaining({ fotoUrl: null }));
+      expect(subirFotoMock).toHaveBeenCalledWith('nuevo-id', archivo);
+    });
+
+    it('al editar un comercio con una foto nueva elegida, la sube con el id existente', async () => {
+      const archivo = new File(['x'], 'logo.jpg', { type: 'image/jpeg' });
+      component.editar(comercio({ id: 'com-9' }));
+      component.onFotoElegida(eventoConArchivo(archivo));
+
+      await component.guardar();
+
+      expect(subirFotoMock).toHaveBeenCalledWith('com-9', archivo);
+      expect(borrarFotoMock).not.toHaveBeenCalled();
+    });
+
+    it('al pedir "Quitar foto" y guardar, la borra en vez de subir nada', async () => {
+      component.editar(comercio({ id: 'com-9', fotoUrl: 'https://ejemplo.com/actual.jpg' }));
+      component.quitarFoto();
+
+      await component.guardar();
+
+      expect(borrarFotoMock).toHaveBeenCalledWith('com-9');
+      expect(subirFotoMock).not.toHaveBeenCalled();
+    });
+
+    it('guardar sin tocar la foto no sube ni borra nada', async () => {
+      component.editar(comercio({ id: 'com-9' }));
+      await component.guardar();
+
+      expect(subirFotoMock).not.toHaveBeenCalled();
+      expect(borrarFotoMock).not.toHaveBeenCalled();
     });
   });
 });

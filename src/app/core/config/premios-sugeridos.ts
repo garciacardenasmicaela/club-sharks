@@ -17,6 +17,7 @@ export const PREMIOS_SUGERIDOS: Omit<Reward, 'id'>[] = [
     costoPuntos: 10_000,
     stock: null,
     activo: true,
+    fotoUrl: null,
   },
   {
     nombre: 'Shaker / Botella deportiva Sharks',
@@ -24,6 +25,7 @@ export const PREMIOS_SUGERIDOS: Omit<Reward, 'id'>[] = [
     costoPuntos: 20_000,
     stock: null,
     activo: true,
+    fotoUrl: null,
   },
   {
     nombre: 'Gorra oficial Sharks',
@@ -31,6 +33,7 @@ export const PREMIOS_SUGERIDOS: Omit<Reward, 'id'>[] = [
     costoPuntos: 40_000,
     stock: null,
     activo: true,
+    fotoUrl: null,
   },
   {
     nombre: 'Remera técnica deportiva',
@@ -38,6 +41,7 @@ export const PREMIOS_SUGERIDOS: Omit<Reward, 'id'>[] = [
     costoPuntos: 80_000,
     stock: null,
     activo: true,
+    fotoUrl: null,
   },
   {
     nombre: 'Mochila deportiva / Bolso Sharks',
@@ -45,6 +49,7 @@ export const PREMIOS_SUGERIDOS: Omit<Reward, 'id'>[] = [
     costoPuntos: 150_000,
     stock: null,
     activo: true,
+    fotoUrl: null,
   },
   {
     nombre: 'Campera rompeviento / Conjunto térmico Sharks',
@@ -52,5 +57,6 @@ export const PREMIOS_SUGERIDOS: Omit<Reward, 'id'>[] = [
     costoPuntos: 250_000,
     stock: null,
     activo: true,
+    fotoUrl: null,
   },
 ];

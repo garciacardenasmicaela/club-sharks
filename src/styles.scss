@@ -1808,6 +1808,16 @@ p {
   font-size: 0.8rem;
   line-height: 1.5;
 }
+/* Foto de premio/comercio, cargada opcionalmente desde el panel: va debajo del título
+   (pedido explícito), por eso vive entre el h2 y la descripción acá y en el markup. */
+.reward-photo {
+  aspect-ratio: 16 / 10;
+  border-radius: 0.6rem;
+  display: block;
+  margin-top: 10px;
+  object-fit: cover;
+  width: 100%;
+}
 .reward-meta {
   display: flex;
   align-items: center;

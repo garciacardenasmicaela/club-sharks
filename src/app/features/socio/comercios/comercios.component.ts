@@ -55,6 +55,9 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
             <div>
               <span class="period-chip">{{ nombreCategoria(comercio) }}</span>
               <h2>{{ comercio.nombre }}</h2>
+              @if (comercio.fotoUrl) {
+                <img class="reward-photo" [src]="comercio.fotoUrl" [alt]="comercio.nombre" />
+              }
               <p>{{ comercio.descripcion }}</p>
               <p class="reward-beneficio">{{ comercio.beneficio }}</p>
             </div>

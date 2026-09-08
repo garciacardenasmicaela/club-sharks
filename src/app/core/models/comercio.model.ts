@@ -28,4 +28,6 @@ export interface Comercio {
   direccion: string;
   contacto: string;
   activo: boolean;
+  /** URL pública en Firebase Storage de la foto del comercio (o su logo). Null si no tiene. */
+  fotoUrl: string | null;
 }

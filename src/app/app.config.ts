@@ -6,6 +6,7 @@ import { initializeApp, provideFirebaseApp } from '@angular/fire/app';
 import { connectFirestoreEmulator, getFirestore, provideFirestore } from '@angular/fire/firestore';
 import { connectAuthEmulator, getAuth, provideAuth } from '@angular/fire/auth';
 import { connectFunctionsEmulator, getFunctions, provideFunctions } from '@angular/fire/functions';
+import { connectStorageEmulator, getStorage, provideStorage } from '@angular/fire/storage';
 
 const firebaseConfig = {
   apiKey: "AIzaSyByxvKwUa4QWzsjft4vhzjZ1QuwWOYiR3I",
@@ -47,6 +48,11 @@ export const appConfig: ApplicationConfig = {
       const functions = getFunctions();
       if (USAR_EMULADORES) connectFunctionsEmulator(functions, 'localhost', 5001);
       return functions;
+    }),
+    provideStorage(() => {
+      const storage = getStorage();
+      if (USAR_EMULADORES) connectStorageEmulator(storage, 'localhost', 9199);
+      return storage;
     }),
   ]
 };

@@ -10,15 +10,22 @@ import {
   query,
   updateDoc,
 } from '@angular/fire/firestore';
+import { Storage, deleteObject, getDownloadURL, ref, uploadBytes } from '@angular/fire/storage';
 import { Comercio } from '../models/comercio.model';
 
 /** Comercios afiliados al club: gimnasios, nutrición, preparadores físicos, gastronomía. */
 @Injectable({ providedIn: 'root' })
 export class ComercioService {
   private readonly firestore = inject(Firestore);
+  private readonly storage = inject(Storage);
 
   private col() {
     return collection(this.firestore, 'comercios');
+  }
+
+  /** Un solo archivo por comercio: subir uno nuevo pisa el anterior en el mismo path. */
+  private fotoRef(id: string) {
+    return ref(this.storage, `comercios/${id}`);
   }
 
   /** Orden alfabético: no hay un número a mano que mantener. */
@@ -39,5 +46,31 @@ export class ComercioService {
 
   async eliminar(id: string): Promise<void> {
     await deleteDoc(doc(this.firestore, 'comercios', id));
+    // Best-effort: si el comercio nunca tuvo foto, esto tira storage/object-not-found y no
+    // importa — lo que sí importaría es dejar el archivo huérfano en Storage.
+    try {
+      await deleteObject(this.fotoRef(id));
+    } catch {
+      // El comercio ya se borró; no hay nada más que hacer si la limpieza de la foto falla.
+    }
+  }
+
+  /** Sube (o reemplaza) la foto del comercio y guarda su URL en el documento. */
+  async subirFoto(id: string, archivo: File): Promise<string> {
+    const fotoRef = this.fotoRef(id);
+    await uploadBytes(fotoRef, archivo, { contentType: archivo.type });
+    const fotoUrl = await getDownloadURL(fotoRef);
+    await this.actualizar(id, { fotoUrl });
+    return fotoUrl;
+  }
+
+  /** Borra la foto del comercio (si tenía) y limpia el campo en el documento. */
+  async borrarFoto(id: string): Promise<void> {
+    try {
+      await deleteObject(this.fotoRef(id));
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'storage/object-not-found') throw error;
+    }
+    await this.actualizar(id, { fotoUrl: null });
   }
 }

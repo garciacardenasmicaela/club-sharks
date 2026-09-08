@@ -11,6 +11,7 @@ import {
   query,
   updateDoc,
 } from '@angular/fire/firestore';
+import { Storage, deleteObject, getDownloadURL, ref, uploadBytes } from '@angular/fire/storage';
 import { PREMIOS_SUGERIDOS } from '../config/premios-sugeridos';
 import { Reward } from '../models/reward.model';
 
@@ -21,9 +22,15 @@ import { Reward } from '../models/reward.model';
 @Injectable({ providedIn: 'root' })
 export class RewardService {
   private readonly firestore = inject(Firestore);
+  private readonly storage = inject(Storage);
 
   private col() {
     return collection(this.firestore, 'rewards');
+  }
+
+  /** Un solo archivo por premio: subir uno nuevo pisa el anterior en el mismo path. */
+  private fotoRef(id: string) {
+    return ref(this.storage, `premios/${id}`);
   }
 
   /** Más baratos primero: el orden del catálogo lo da el costo, no un número a mano. */
@@ -49,6 +56,32 @@ export class RewardService {
 
   async eliminar(id: string): Promise<void> {
     await deleteDoc(doc(this.firestore, 'rewards', id));
+    // Best-effort: si el premio nunca tuvo foto, esto tira storage/object-not-found y no
+    // importa — lo que sí importaría es dejar el archivo huérfano en Storage.
+    try {
+      await deleteObject(this.fotoRef(id));
+    } catch {
+      // El premio ya se borró; no hay nada más que hacer si la limpieza de la foto falla.
+    }
+  }
+
+  /** Sube (o reemplaza) la foto del premio y guarda su URL en el documento. */
+  async subirFoto(id: string, archivo: File): Promise<string> {
+    const fotoRef = this.fotoRef(id);
+    await uploadBytes(fotoRef, archivo, { contentType: archivo.type });
+    const fotoUrl = await getDownloadURL(fotoRef);
+    await this.actualizar(id, { fotoUrl });
+    return fotoUrl;
+  }
+
+  /** Borra la foto del premio (si tenía) y limpia el campo en el documento. */
+  async borrarFoto(id: string): Promise<void> {
+    try {
+      await deleteObject(this.fotoRef(id));
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'storage/object-not-found') throw error;
+    }
+    await this.actualizar(id, { fotoUrl: null });
   }
 
   /**

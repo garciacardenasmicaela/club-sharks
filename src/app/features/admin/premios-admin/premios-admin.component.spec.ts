@@ -12,8 +12,17 @@ function premio(overrides: Partial<Reward> = {}): Reward {
     costoPuntos: 2000,
     stock: 10,
     activo: true,
+    fotoUrl: null,
     ...overrides,
   };
+}
+
+/** Simula el evento (change) de un <input type="file"> con un único archivo elegido. */
+function eventoConArchivo(archivo: File): Event {
+  const input = document.createElement('input');
+  input.type = 'file';
+  Object.defineProperty(input, 'files', { value: [archivo] });
+  return { target: input } as unknown as Event;
 }
 
 describe('PremiosAdminComponent', () => {
@@ -24,6 +33,8 @@ describe('PremiosAdminComponent', () => {
   let actualizarMock: ReturnType<typeof vi.fn>;
   let eliminarMock: ReturnType<typeof vi.fn>;
   let sembrarSugeridosMock: ReturnType<typeof vi.fn>;
+  let subirFotoMock: ReturnType<typeof vi.fn>;
+  let borrarFotoMock: ReturnType<typeof vi.fn>;
   let alerts: AlertService;
 
   function crearComponente(): void {
@@ -34,11 +45,18 @@ describe('PremiosAdminComponent', () => {
   }
 
   beforeEach(() => {
+    // jsdom no implementa los blob URLs de verdad; se mockean para probar la preview sin
+    // depender de eso.
+    URL.createObjectURL = vi.fn().mockReturnValue('blob:mock-url');
+    URL.revokeObjectURL = vi.fn();
+
     listarMock = vi.fn().mockResolvedValue([]);
     crearMock = vi.fn().mockResolvedValue('nuevo-id');
     actualizarMock = vi.fn().mockResolvedValue(undefined);
     eliminarMock = vi.fn().mockResolvedValue(undefined);
     sembrarSugeridosMock = vi.fn().mockResolvedValue(6);
+    subirFotoMock = vi.fn().mockResolvedValue('https://ejemplo.com/foto.jpg');
+    borrarFotoMock = vi.fn().mockResolvedValue(undefined);
 
     TestBed.configureTestingModule({
       providers: [
@@ -50,6 +68,8 @@ describe('PremiosAdminComponent', () => {
             actualizar: actualizarMock,
             eliminar: eliminarMock,
             sembrarSugeridos: sembrarSugeridosMock,
+            subirFoto: subirFotoMock,
+            borrarFoto: borrarFotoMock,
           },
         },
       ],
@@ -143,6 +163,7 @@ describe('PremiosAdminComponent', () => {
         costoPuntos: 1500,
         stock: 20,
         activo: true,
+        fotoUrl: null,
       });
       expect(component.editandoId()).toBeNull();
       expect(listarMock).toHaveBeenCalledTimes(2);
@@ -339,6 +360,71 @@ describe('PremiosAdminComponent', () => {
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.eliminandoId()).toBeNull();
+    });
+  });
+
+  describe('foto', () => {
+    beforeEach(() => {
+      crearComponente();
+    });
+
+    it('editar() muestra la foto ya guardada del premio como preview', () => {
+      component.editar(premio({ fotoUrl: 'https://ejemplo.com/actual.jpg' }));
+      expect(component.fotoPreviewUrl()).toBe('https://ejemplo.com/actual.jpg');
+    });
+
+    it('cancelar() saca la preview', () => {
+      component.editar(premio({ fotoUrl: 'https://ejemplo.com/actual.jpg' }));
+      component.cancelar();
+      expect(component.fotoPreviewUrl()).toBeNull();
+    });
+
+    it('elegir un archivo lo previsualiza local, sin subirlo todavía', () => {
+      const archivo = new File(['x'], 'medias.jpg', { type: 'image/jpeg' });
+      component.onFotoElegida(eventoConArchivo(archivo));
+
+      expect(component.fotoPreviewUrl()).toBe('blob:mock-url');
+      expect(subirFotoMock).not.toHaveBeenCalled();
+    });
+
+    it('al crear un premio con foto elegida, la sube después de crear el documento', async () => {
+      const archivo = new File(['x'], 'medias.jpg', { type: 'image/jpeg' });
+      component.form.setValue({ nombre: 'Medias', descripcion: '', costoPuntos: 1000, stock: null });
+      component.onFotoElegida(eventoConArchivo(archivo));
+
+      await component.guardar();
+
+      expect(crearMock).toHaveBeenCalledWith(expect.objectContaining({ fotoUrl: null }));
+      expect(subirFotoMock).toHaveBeenCalledWith('nuevo-id', archivo);
+    });
+
+    it('al editar un premio con una foto nueva elegida, la sube con el id existente', async () => {
+      const archivo = new File(['x'], 'medias.jpg', { type: 'image/jpeg' });
+      component.editar(premio({ id: 'premio-9' }));
+      component.onFotoElegida(eventoConArchivo(archivo));
+
+      await component.guardar();
+
+      expect(subirFotoMock).toHaveBeenCalledWith('premio-9', archivo);
+      expect(borrarFotoMock).not.toHaveBeenCalled();
+    });
+
+    it('al pedir "Quitar foto" y guardar, la borra en vez de subir nada', async () => {
+      component.editar(premio({ id: 'premio-9', fotoUrl: 'https://ejemplo.com/actual.jpg' }));
+      component.quitarFoto();
+
+      await component.guardar();
+
+      expect(borrarFotoMock).toHaveBeenCalledWith('premio-9');
+      expect(subirFotoMock).not.toHaveBeenCalled();
+    });
+
+    it('guardar sin tocar la foto no sube ni borra nada', async () => {
+      component.editar(premio({ id: 'premio-9' }));
+      await component.guardar();
+
+      expect(subirFotoMock).not.toHaveBeenCalled();
+      expect(borrarFotoMock).not.toHaveBeenCalled();
     });
   });
 });

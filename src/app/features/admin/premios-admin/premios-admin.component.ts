@@ -1,11 +1,13 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Reward } from '../../../core/models/reward.model';
 import { AlertService } from '../../../core/services/alert.service';
 import { RewardService } from '../../../core/services/reward.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
+import * as icons from '../../../shared/components/icon/lucide-icons';
 
 /**
  * Catálogo de premios.
@@ -15,7 +17,7 @@ import { InlineAlertComponent } from '../../../shared/components/inline-alert/in
  */
 @Component({
   selector: 'app-premios-admin',
-  imports: [DecimalPipe, ReactiveFormsModule, InlineAlertComponent],
+  imports: [DecimalPipe, ReactiveFormsModule, InlineAlertComponent, IconComponent],
   styleUrl: './premios-admin.component.scss',
   template: `
     <section class="page">
@@ -38,6 +40,20 @@ import { InlineAlertComponent } from '../../../shared/components/inline-alert/in
               @if (invalido('nombre')) {
                 <span class="error">Ingresá el nombre del premio.</span>
               }
+            </div>
+
+            <div class="field">
+              <label for="foto">Foto (opcional)</label>
+              @if (fotoPreviewUrl(); as preview) {
+                <div class="foto-preview">
+                  <img [src]="preview" alt="Vista previa de la foto del premio" />
+                  <button class="btn ghost sm" type="button" [disabled]="guardando()" (click)="quitarFoto()">
+                    <app-icon [node]="icons.trash2" [size]="14" /> Quitar foto
+                  </button>
+                </div>
+              }
+              <input #fotoInput id="foto" type="file" accept="image/*" (change)="onFotoElegida($event)" />
+              <span class="ayuda-campo">Una sola foto por premio (JPG o PNG, hasta 8MB). Subir una nueva reemplaza la anterior.</span>
             </div>
 
             <div class="field">
@@ -107,6 +123,9 @@ import { InlineAlertComponent } from '../../../shared/components/inline-alert/in
                     <tr>
                       <td>
                         <strong>{{ premio.nombre }}</strong>
+                        @if (premio.fotoUrl) {
+                          <img class="foto-tabla" [src]="premio.fotoUrl" [alt]="'Foto de ' + premio.nombre" />
+                        }
                         <br /><span class="muted detalle">{{ premio.descripcion }}</span>
                       </td>
                       <td class="derecha">{{ premio.costoPuntos | number: '1.0-0' }}</td>
@@ -154,6 +173,8 @@ export class PremiosAdminComponent {
   private readonly fb = inject(FormBuilder);
   private readonly rewards = inject(RewardService);
   private readonly alerts = inject(AlertService);
+  protected readonly icons = icons;
+  private readonly fotoInput = viewChild<ElementRef<HTMLInputElement>>('fotoInput');
   readonly premios = signal<Reward[]>([]);
   readonly cargando = signal(true);
   readonly guardando = signal(false);
@@ -161,6 +182,13 @@ export class PremiosAdminComponent {
   readonly eliminandoId = signal<string | null>(null);
   readonly error = signal('');
   readonly editandoId = signal<string | null>(null);
+
+  /** Foto recién elegida en el input, pendiente de subir al guardar. */
+  private fotoSeleccionada: File | null = null;
+  /** Se pidió quitar la foto ya guardada (solo tiene sentido editando un premio existente). */
+  private quitarFotoAlGuardar = false;
+  /** URL para el <img> de vista previa: la del archivo recién elegido, o la ya guardada. */
+  readonly fotoPreviewUrl = signal<string | null>(null);
 
   readonly form = this.fb.nonNullable.group({
     nombre: ['', Validators.required],
@@ -197,11 +225,53 @@ export class PremiosAdminComponent {
       costoPuntos: premio.costoPuntos,
       stock: premio.stock,
     });
+    this.limpiarSeleccionDeFoto();
+    this.limpiarInputNativo();
+    this.fotoPreviewUrl.set(premio.fotoUrl);
   }
 
   cancelar(): void {
     this.editandoId.set(null);
     this.form.reset({ costoPuntos: 1000, stock: null });
+    this.limpiarSeleccionDeFoto();
+    this.limpiarInputNativo();
+    this.fotoPreviewUrl.set(null);
+  }
+
+  /** Se eligió un archivo nuevo en el input: se previsualiza local, sin subirlo todavía. */
+  onFotoElegida(evento: Event): void {
+    const archivo = (evento.target as HTMLInputElement).files?.[0] ?? null;
+    this.limpiarSeleccionDeFoto();
+    if (!archivo) return;
+
+    this.fotoSeleccionada = archivo;
+    this.fotoPreviewUrl.set(URL.createObjectURL(archivo));
+  }
+
+  /** Quita la foto de la vista previa; si el premio ya tenía una guardada, se borra al guardar. */
+  quitarFoto(): void {
+    this.limpiarSeleccionDeFoto();
+    this.limpiarInputNativo();
+    this.quitarFotoAlGuardar = true;
+    this.fotoPreviewUrl.set(null);
+  }
+
+  private limpiarSeleccionDeFoto(): void {
+    // La preview de un archivo recién elegido es un blob local (URL.createObjectURL): hay
+    // que liberarlo a mano o el navegador lo mantiene en memoria para siempre.
+    if (this.fotoSeleccionada) URL.revokeObjectURL(this.fotoPreviewUrl() ?? '');
+    this.fotoSeleccionada = null;
+    this.quitarFotoAlGuardar = false;
+  }
+
+  /**
+   * El input de archivo no está atado al form (no hay formControlName): sin esto, seguía
+   * mostrando el nombre del archivo elegido aunque ya se guardó, se canceló o se pasó a
+   * editar otro premio.
+   */
+  private limpiarInputNativo(): void {
+    const input = this.fotoInput()?.nativeElement;
+    if (input) input.value = '';
   }
 
   async guardar(): Promise<void> {
@@ -225,10 +295,14 @@ export class PremiosAdminComponent {
 
       const id = this.editandoId();
       const nombre = datos.nombre;
-      if (id) {
-        await this.rewards.actualizar(id, datos);
-      } else {
-        await this.rewards.crear(datos);
+      const idFinal = id ?? (await this.rewards.crear({ ...datos, fotoUrl: null }));
+      if (id) await this.rewards.actualizar(id, datos);
+
+      // La foto se maneja aparte: recién acá existe el id, si el premio es nuevo.
+      if (this.fotoSeleccionada) {
+        await this.rewards.subirFoto(idFinal, this.fotoSeleccionada);
+      } else if (this.quitarFotoAlGuardar) {
+        await this.rewards.borrarFoto(idFinal);
       }
 
       this.cancelar();

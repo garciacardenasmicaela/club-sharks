@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { addDoc, Firestore, getDocs, orderBy } from '@angular/fire/firestore';
+import { addDoc, doc, Firestore, getDocs, orderBy, updateDoc } from '@angular/fire/firestore';
+import { deleteObject, getDownloadURL, Storage, uploadBytes } from '@angular/fire/storage';
 import { Reward } from '../models/reward.model';
 import { RewardService } from './reward.service';
 
@@ -16,9 +17,24 @@ vi.mock('@angular/fire/firestore', () => ({
   deleteDoc: vi.fn(),
 }));
 
+// La foto vive en Storage, no en Firestore: se mockea aparte para no depender de un
+// bucket real en los tests, igual que ya se hace con Firestore acá arriba.
+vi.mock('@angular/fire/storage', () => ({
+  Storage: class {},
+  ref: vi.fn((_storage, path) => ({ path })),
+  uploadBytes: vi.fn(),
+  getDownloadURL: vi.fn(),
+  deleteObject: vi.fn(),
+}));
+
 const getDocsMock = vi.mocked(getDocs);
 const addDocMock = vi.mocked(addDoc);
 const orderByMock = vi.mocked(orderBy);
+const updateDocMock = vi.mocked(updateDoc);
+const docMock = vi.mocked(doc);
+const uploadBytesMock = vi.mocked(uploadBytes);
+const getDownloadURLMock = vi.mocked(getDownloadURL);
+const deleteObjectMock = vi.mocked(deleteObject);
 
 function premio(id: string, overrides: Partial<Reward> = {}): Reward {
   return {
@@ -28,6 +44,7 @@ function premio(id: string, overrides: Partial<Reward> = {}): Reward {
     costoPuntos: 500,
     stock: null,
     activo: true,
+    fotoUrl: null,
     ...overrides,
   };
 }
@@ -44,7 +61,7 @@ describe('RewardService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     TestBed.configureTestingModule({
-      providers: [RewardService, { provide: Firestore, useValue: {} }],
+      providers: [RewardService, { provide: Firestore, useValue: {} }, { provide: Storage, useValue: {} }],
     });
     service = TestBed.inject(RewardService);
   });
@@ -97,6 +114,69 @@ describe('RewardService', () => {
 
       expect(cargados).toBeGreaterThan(0);
       expect(addDocMock).toHaveBeenCalledTimes(cargados);
+    });
+  });
+
+  describe('subirFoto', () => {
+    it('sube el archivo al path del premio y guarda la URL en el documento', async () => {
+      uploadBytesMock.mockResolvedValue(undefined as never);
+      getDownloadURLMock.mockResolvedValue('https://ejemplo.com/foto.jpg');
+      updateDocMock.mockResolvedValue(undefined);
+      const archivo = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' });
+
+      const url = await service.subirFoto('1', archivo);
+
+      expect(uploadBytesMock).toHaveBeenCalledWith(
+        expect.objectContaining({ path: 'premios/1' }),
+        archivo,
+        { contentType: 'image/jpeg' },
+      );
+      expect(docMock).toHaveBeenCalledWith(expect.anything(), 'rewards', '1');
+      expect(updateDocMock).toHaveBeenCalledWith(expect.anything(), { fotoUrl: 'https://ejemplo.com/foto.jpg' });
+      expect(url).toBe('https://ejemplo.com/foto.jpg');
+    });
+  });
+
+  describe('borrarFoto', () => {
+    it('borra el archivo y limpia el campo en el documento', async () => {
+      deleteObjectMock.mockResolvedValue(undefined);
+      updateDocMock.mockResolvedValue(undefined);
+
+      await service.borrarFoto('1');
+
+      expect(deleteObjectMock).toHaveBeenCalledWith(expect.objectContaining({ path: 'premios/1' }));
+      expect(updateDocMock).toHaveBeenCalledWith(expect.anything(), { fotoUrl: null });
+    });
+
+    it('si el premio nunca tuvo foto, igual limpia el campo sin romperse', async () => {
+      deleteObjectMock.mockRejectedValue({ code: 'storage/object-not-found' });
+      updateDocMock.mockResolvedValue(undefined);
+
+      await expect(service.borrarFoto('1')).resolves.toBeUndefined();
+      expect(updateDocMock).toHaveBeenCalledWith(expect.anything(), { fotoUrl: null });
+    });
+
+    it('un error real de Storage se propaga, en vez de tratarse como "no había foto"', async () => {
+      deleteObjectMock.mockRejectedValue({ code: 'storage/unauthorized' });
+
+      await expect(service.borrarFoto('1')).rejects.toEqual({ code: 'storage/unauthorized' });
+      expect(updateDocMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('eliminar', () => {
+    it('borra el documento y, en lo posible, la foto en Storage', async () => {
+      deleteObjectMock.mockResolvedValue(undefined);
+
+      await service.eliminar('1');
+
+      expect(deleteObjectMock).toHaveBeenCalledWith(expect.objectContaining({ path: 'premios/1' }));
+    });
+
+    it('si la limpieza de la foto falla, el premio ya borrado no vuelve a fallar por eso', async () => {
+      deleteObjectMock.mockRejectedValue(new Error('lo que sea'));
+
+      await expect(service.eliminar('1')).resolves.toBeUndefined();
     });
   });
 });

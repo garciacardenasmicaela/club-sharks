@@ -10,4 +10,6 @@ export interface Reward {
   /** Null significa stock ilimitado. */
   stock: number | null;
   activo: boolean;
+  /** URL pública en Firebase Storage de la foto del premio. Null si no tiene foto cargada. */
+  fotoUrl: string | null;
 }

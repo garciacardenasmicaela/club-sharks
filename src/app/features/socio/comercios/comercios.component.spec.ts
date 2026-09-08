@@ -13,6 +13,7 @@ function comercio(overrides: Partial<Comercio> = {}): Comercio {
     direccion: 'Av. Siempre Viva 123',
     contacto: '381-1234567',
     activo: true,
+    fotoUrl: null,
     ...overrides,
   };
 }
@@ -106,5 +107,24 @@ describe('ComerciosComponent', () => {
     it('nombreCategoria() traduce el id a su nombre legible', () => {
       expect(component.nombreCategoria(comercio({ categoria: 'nutricion' }))).toBe('Centro de nutrición');
     });
+  });
+
+  it('muestra la foto del comercio debajo del título cuando tiene una cargada', async () => {
+    listarMock.mockResolvedValue([comercio({ fotoUrl: 'https://ejemplo.com/logo.jpg' })]);
+    crear();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const img = fixture.nativeElement.querySelector('.reward-photo');
+    expect(img.src).toBe('https://ejemplo.com/logo.jpg');
+  });
+
+  it('sin foto cargada, no muestra ningún <img>', async () => {
+    listarMock.mockResolvedValue([comercio({ fotoUrl: null })]);
+    crear();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.reward-photo')).toBeNull();
   });
 });
