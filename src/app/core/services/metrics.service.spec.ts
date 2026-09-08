@@ -66,7 +66,7 @@ function cupon(overrides: Partial<Coupon> = {}): Coupon {
 describe('MetricsService', () => {
   let service: MetricsService;
   let listarMock: ReturnType<typeof vi.fn>;
-  let movimientosRecientesMock: ReturnType<typeof vi.fn>;
+  let movimientosDesdeMock: ReturnType<typeof vi.fn>;
   let emitidosRecientesMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
@@ -75,14 +75,14 @@ describe('MetricsService', () => {
     vi.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
 
     listarMock = vi.fn().mockResolvedValue([]);
-    movimientosRecientesMock = vi.fn().mockResolvedValue([]);
+    movimientosDesdeMock = vi.fn().mockResolvedValue([]);
     emitidosRecientesMock = vi.fn().mockResolvedValue([]);
 
     TestBed.configureTestingModule({
       providers: [
         MetricsService,
         { provide: UserService, useValue: { listar: listarMock } },
-        { provide: PointsService, useValue: { movimientosRecientes: movimientosRecientesMock } },
+        { provide: PointsService, useValue: { movimientosDesde: movimientosDesdeMock } },
         { provide: CouponService, useValue: { emitidosRecientes: emitidosRecientesMock } },
       ],
     });
@@ -121,7 +121,7 @@ describe('MetricsService', () => {
   });
 
   it('solo suma compras de los últimos 30 días para facturación y ticket promedio, ignorando canjes/ajustes', async () => {
-    movimientosRecientesMock.mockResolvedValue([
+    movimientosDesdeMock.mockResolvedValue([
       movimiento({ tipo: 'compra', monto: 1000, fecha: '2026-06-10T00:00:00.000Z' }), // adentro
       movimiento({ tipo: 'compra', monto: 3000, fecha: '2026-06-14T00:00:00.000Z' }), // adentro
       movimiento({ tipo: 'compra', monto: 5000, fecha: '2026-01-01T00:00:00.000Z' }), // afuera (30 días)
@@ -136,8 +136,20 @@ describe('MetricsService', () => {
     expect(m.ticketPromedio).toBe(2000);
   });
 
+  // Bug que este test evita reintroducir: antes se pedían "los últimos 1000 movimientos"
+  // (un límite por CANTIDAD) en vez de "los movimientos desde hace 6 meses" (un límite por
+  // FECHA) — con más de 1000 transacciones en la ventana que Métricas mira, una parte de
+  // esos días quedaba afuera del cálculo sin ningún aviso, mostrando una facturación menor
+  // a la real.
+  it('pide los movimientos por rango de fecha (6 meses atrás), no por una cantidad fija', async () => {
+    await service.calcular();
+    expect(movimientosDesdeMock).toHaveBeenCalledTimes(1);
+    const desde: Date = movimientosDesdeMock.mock.calls[0][0];
+    expect(desde.toISOString()).toBe('2025-12-15T12:00:00.000Z'); // "hoy" (fake) menos 6 meses
+  });
+
   it('el ticket promedio es 0 si no hubo compras en los últimos 30 días', async () => {
-    movimientosRecientesMock.mockResolvedValue([]);
+    movimientosDesdeMock.mockResolvedValue([]);
     const m = await service.calcular();
     expect(m.ticketPromedio).toBe(0);
     expect(m.facturacionUltimos30Dias).toBe(0);
@@ -164,7 +176,7 @@ describe('MetricsService', () => {
   });
 
   it('agrupa la facturación en los últimos 6 meses, con los meses sin ventas en cero', async () => {
-    movimientosRecientesMock.mockResolvedValue([
+    movimientosDesdeMock.mockResolvedValue([
       movimiento({ tipo: 'compra', monto: 1000, fecha: '2026-06-05T12:00:00.000Z' }),
       movimiento({ tipo: 'compra', monto: 500, fecha: '2026-04-20T12:00:00.000Z' }),
       // Fuera de la ventana de 6 meses (hoy es junio 2026): no debería contarse en ningún mes.

@@ -28,7 +28,14 @@ export interface ClubMetrics {
  *
  * Los agregados se calculan en el cliente sobre los últimos movimientos. Alcanza para el
  * volumen de una tienda; si el histórico crece mucho, conviene mover esto a contadores
- * mantenidos por backend.
+ * mantenidos por backend — sociosTotales/sociosPorTier/puntosEnCirculacion/cuponesEmitidos
+ * siguen acotados por cantidad (`max`/`emitidosRecientes`, bien generosos para lo que el
+ * club puede llegar a tener en un buen tiempo), así que quedaría como tarea pendiente para
+ * cuando la base de socios o de cupones sea GRANDE de verdad. Los números que sí dependen
+ * del volumen de actividad reciente (facturación/compras/ticket promedio de los últimos 30
+ * días, y la serie de 6 meses) van acotados por FECHA en vez de por cantidad —
+ * `movimientosDesde` — precisamente porque esos sí podían quedar mal con solo unas pocas
+ * sucursales activas moviendo más de 1000 transacciones por mes.
  */
 @Injectable({ providedIn: 'root' })
 export class MetricsService {
@@ -37,14 +44,18 @@ export class MetricsService {
   private readonly coupons = inject(CouponService);
 
   async calcular(): Promise<ClubMetrics> {
-    const [socios, movimientos, cupones] = await Promise.all([
-      this.users.listar({ max: 1000 }),
-      this.points.movimientosRecientes(1000),
-      this.coupons.emitidosRecientes(500),
-    ]);
-
     const hace30Dias = new Date();
     hace30Dias.setDate(hace30Dias.getDate() - 30);
+    // 6 meses atrás, no 30 días: agruparPorMes (más abajo) necesita esa ventana entera para
+    // el gráfico de facturación mensual.
+    const hace6Meses = new Date();
+    hace6Meses.setMonth(hace6Meses.getMonth() - 6);
+
+    const [socios, movimientos, cupones] = await Promise.all([
+      this.users.listar({ max: 5000 }),
+      this.points.movimientosDesde(hace6Meses),
+      this.coupons.emitidosRecientes(5000),
+    ]);
 
     const compras = movimientos.filter((m) => m.tipo === 'compra');
     const comprasRecientes = compras.filter((m) => new Date(m.fecha) >= hace30Dias);

@@ -212,4 +212,31 @@ export class PointsService {
     );
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Transaction, 'id'>) }));
   }
+
+  /**
+   * Todos los movimientos de todo el club desde una fecha, para Métricas.
+   *
+   * A propósito NO es "los últimos N movimientos" (`movimientosRecientes`, de arriba): un
+   * `limit()` fijo sobre un `orderBy('fecha', 'desc')` corta por CANTIDAD de documentos, no
+   * por tiempo — con las 3 sucursales moviendo más de `limit` compras dentro de la ventana
+   * que se está mirando (ej. los últimos 30 días de Métricas), quedaba afuera una parte de
+   * esos días y la facturación mostrada era menor a la real, en silencio, sin ningún error.
+   * Acotando por `where('fecha', '>=', desde)` en cambio, siempre trae TODO lo que
+   * corresponde al período sin importar el volumen. `limiteSeguridad` es solo un techo
+   * defensivo (evitar traer un histórico entero de años si alguien pasara una fecha muy
+   * vieja por error), no la forma real de acotar la consulta — 10.000 es además el máximo
+   * real que Firestore acepta en un `limit()` (probado en vivo: pedir más tira
+   * "Limit value in the structured query is over the maximum value of 10000").
+   */
+  async movimientosDesde(desde: Date, limiteSeguridad = 10_000): Promise<Transaction[]> {
+    const snap = await getDocs(
+      query(
+        this.transaccionesCol(),
+        where('fecha', '>=', desde.toISOString()),
+        orderBy('fecha', 'desc'),
+        limit(limiteSeguridad),
+      ),
+    );
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Transaction, 'id'>) }));
+  }
 }

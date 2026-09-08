@@ -237,4 +237,23 @@ describe('PointsService', () => {
       expect(resultado.tierNuevo).toBe('silver');
     });
   });
+
+  describe('movimientosDesde', () => {
+    // Bug que este test evita reintroducir: Métricas necesita TODOS los movimientos de un
+    // período (para no subestimar la facturación real si un mes activo supera un límite
+    // fijo de documentos) — filtra por `where('fecha', '>=', ...)`, no por un `limit` chico
+    // pensado como si fuera "los últimos N movimientos" (eso es `movimientosRecientes`, un
+    // método distinto, a propósito).
+    it('filtra por fecha (where fecha >= desde), no por una cantidad fija de documentos', async () => {
+      getDocsMock.mockResolvedValue({
+        docs: [{ id: 'tx-1', data: () => ({ tipo: 'compra', monto: 500, fecha: '2026-05-01T00:00:00.000Z' }) }],
+      } as unknown as Awaited<ReturnType<typeof getDocs>>);
+
+      const desde = new Date('2026-01-01T00:00:00.000Z');
+      const resultado = await service.movimientosDesde(desde);
+
+      expect(whereMock).toHaveBeenCalledWith('fecha', '>=', desde.toISOString());
+      expect(resultado).toEqual([{ id: 'tx-1', tipo: 'compra', monto: 500, fecha: '2026-05-01T00:00:00.000Z' }]);
+    });
+  });
 });
