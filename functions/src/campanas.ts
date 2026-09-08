@@ -42,10 +42,16 @@ interface EnviarCampanaData {
  * la función se corta a mitad de camino — algunos socios ya recibieron el correo pero la
  * campaña queda sin marcar como enviada, y un reintento manda todo de nuevo desde el
  * principio (ver el chequeo de `campanaId` ya enviada, un poco más abajo, que cubre el
- * caso de reintentar sobre una campaña que sí había terminado de mandarse).
+ * caso de reintentar sobre una campaña que sí había terminado de mandarse, pero NO el caso
+ * de un corte a mitad de camino: ese reintento sí volvería a mandarle a quien ya había
+ * recibido el correo en el intento cortado). 1800s (30 min, el tope real está en 3600s)
+ * cubre una audiencia bastante más grande que la de cualquier campaña real hoy — si el club
+ * llegara a crecer lo suficiente como para necesitar más margen todavía, el paso siguiente
+ * es guardar qué lotes ya se mandaron (no solo si la campaña terminó entera) para que un
+ * reintento arranque donde quedó, en vez de estirar el timeout de nuevo.
  */
 export const enviarCampana = onCall<EnviarCampanaData>(
-  { secrets: [RESEND_API_KEY], memory: '512MiB', timeoutSeconds: 300 },
+  { secrets: [RESEND_API_KEY], memory: '512MiB', timeoutSeconds: 1800 },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'Necesitás iniciar sesión.');

@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TIERS, tierDef } from '../../../core/config/club-rules';
 import { AppUser, TierId, nombreCompleto } from '../../../core/models/user.model';
@@ -11,6 +11,17 @@ import { mensajeDeError } from '../../../core/utils/firebase-errors';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 import * as icons from '../../../shared/components/icon/lucide-icons';
+
+/** Bien por encima de cualquier cantidad realista de socios activos en un buen tiempo —
+ *  ver el comentario en `cargar()`. */
+const MAX_SOCIOS = 5000;
+
+/** Un DNI (7-9 dígitos) o un correo con forma de correo, tipeado entero — no cualquier
+ *  fragmento suelto: dispararía una consulta al servidor en cada letra mientras el
+ *  operador todavía está escribiendo un DNI o correo a medio terminar. */
+function esDniOEmailCompleto(texto: string): boolean {
+  return /^\d{7,9}$/.test(texto) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto);
+}
 
 @Component({
   selector: 'app-socios',
@@ -45,7 +56,11 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
       @if (cargando()) {
         <p class="empty"><span class="spinner" aria-hidden="true"></span> Cargando socios…</p>
       } @else if (filtrados().length === 0) {
-        <p class="empty">No hay socios que coincidan con el filtro.</p>
+        @if (buscandoExacto()) {
+          <p class="empty"><span class="spinner" aria-hidden="true"></span> Buscando ese DNI/correo directo en la base…</p>
+        } @else {
+          <p class="empty">No hay socios que coincidan con el filtro.</p>
+        }
       } @else {
         <!-- Tabla completa: de escritorio en adelante. Con 9 columnas + 4 botones de acción
              por fila, forzarla a caber en un teléfono (ocultando columnas, achicando los
@@ -235,8 +250,27 @@ export class SociosComponent {
     });
   });
 
+  /** Textos de filtro que ya dispararon `buscarExacto` (con o sin resultado), para no
+   *  repetir la misma búsqueda en el servidor en cada `computed()` que se recalcula. */
+  private readonly yaBuscados = new Set<string>();
+  readonly buscandoExacto = signal(false);
+
   constructor() {
     this.cargar();
+
+    // `listar()` trae como mucho los MAX_SOCIOS más recientes: un socio de hace tiempo
+    // (de antes de que hubiera tantas altas nuevas) puede no estar en esa tanda y quedar
+    // invisible para este filtro, aunque exista de verdad. Si tipeás algo que parece un DNI
+    // o un correo completo y no aparece nada local, se lo busca directo en el servidor
+    // (mismo `buscar()` que ya usa "Cargar compra" en Operaciones) y se suma a la lista.
+    effect(() => {
+      const texto = this.filtro().trim().toLowerCase();
+      if (this.filtrados().length > 0 || this.cargando()) return;
+      if (!esDniOEmailCompleto(texto) || this.yaBuscados.has(texto)) return;
+
+      this.yaBuscados.add(texto);
+      this.buscarExacto(texto);
+    });
   }
 
   nombreTier(tier: TierId): string {
@@ -246,11 +280,34 @@ export class SociosComponent {
   private async cargar(): Promise<void> {
     this.cargando.set(true);
     try {
-      this.socios.set(await this.users.listar({ max: 1000 }));
+      // MAX_SOCIOS bien por encima de lo que va a tener el club en un buen tiempo: manejar
+      // unos pocos miles de fichas chicas en un solo query sigue siendo liviano, y deja
+      // mucho margen antes de que "buscarExacto" (ver el effect de arriba) tenga que hacer
+      // el trabajo de encontrar a alguien que quedó afuera de esta carga inicial.
+      this.socios.set(await this.users.listar({ max: MAX_SOCIOS }));
     } catch (error) {
       this.error.set(mensajeDeError(error));
     } finally {
       this.cargando.set(false);
+    }
+  }
+
+  /** Busca por DNI/correo exacto directo en el servidor, para el caso de un socio que
+   *  quedó afuera de la carga inicial (ver el `effect` del constructor). */
+  private async buscarExacto(texto: string): Promise<void> {
+    this.buscandoExacto.set(true);
+    try {
+      const encontrados = await this.users.buscar(texto);
+      if (encontrados.length === 0) return;
+
+      const existentes = new Set(this.socios().map((s) => s.uid));
+      const nuevos = encontrados.filter((s) => !existentes.has(s.uid));
+      if (nuevos.length > 0) this.socios.set([...this.socios(), ...nuevos]);
+    } catch {
+      // Best-effort: si falla, el socio simplemente sigue sin aparecer — no tiene sentido
+      // mostrar un error por una búsqueda de respaldo que ni el operador pidió a propósito.
+    } finally {
+      this.buscandoExacto.set(false);
     }
   }
 

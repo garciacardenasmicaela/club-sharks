@@ -33,6 +33,7 @@ describe('SociosComponent', () => {
   let fixture: ComponentFixture<SociosComponent>;
   let component: SociosComponent;
   let listarMock: ReturnType<typeof vi.fn>;
+  let buscarMock: ReturnType<typeof vi.fn>;
   let actualizarMock: ReturnType<typeof vi.fn>;
   let eliminarUsuarioMock: ReturnType<typeof vi.fn>;
   let recalcularVigenciaMock: ReturnType<typeof vi.fn>;
@@ -50,6 +51,7 @@ describe('SociosComponent', () => {
 
   beforeEach(() => {
     listarMock = vi.fn().mockResolvedValue([]);
+    buscarMock = vi.fn().mockResolvedValue([]);
     actualizarMock = vi.fn().mockResolvedValue(undefined);
     eliminarUsuarioMock = vi.fn().mockResolvedValue(undefined);
     recalcularVigenciaMock = vi.fn().mockResolvedValue('silver');
@@ -58,7 +60,10 @@ describe('SociosComponent', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: UserService, useValue: { listar: listarMock, actualizar: actualizarMock, eliminar: eliminarUsuarioMock } },
+        {
+          provide: UserService,
+          useValue: { listar: listarMock, buscar: buscarMock, actualizar: actualizarMock, eliminar: eliminarUsuarioMock },
+        },
         { provide: PointsService, useValue: { recalcularVigencia: recalcularVigenciaMock, ajustar: ajustarMock } },
         { provide: AuthService, useValue: { appUser: () => operador } },
       ],
@@ -71,7 +76,7 @@ describe('SociosComponent', () => {
     expect(component.cargando()).toBe(true);
     await fixture.whenStable();
 
-    expect(listarMock).toHaveBeenCalledWith({ max: 1000 });
+    expect(listarMock).toHaveBeenCalledWith({ max: 5000 });
     expect(component.cargando()).toBe(false);
     expect(component.socios()).toEqual([socio()]);
   });
@@ -127,6 +132,96 @@ describe('SociosComponent', () => {
       component.filtro.set('ana');
       component.tierFiltro.set('gold');
       expect(component.filtrados()).toEqual([]);
+    });
+  });
+
+  // Bug que estos tests evitan reintroducir: `listar()` solo trae los MAX_SOCIOS más
+  // recientes — un socio de antes de esa tanda no está en `socios()` y el filtro de arriba
+  // (que solo mira la lista ya cargada) nunca lo va a encontrar, aunque exista de verdad.
+  describe('búsqueda exacta en el servidor (socio que quedó afuera de la carga inicial)', () => {
+    it('un DNI completo sin coincidencia local busca en el servidor y lo agrega a la lista', async () => {
+      listarMock.mockResolvedValue([socio({ uid: '1' })]); // no incluye al que se busca
+      const encontrado = socio({ uid: 'viejo', dni: '20123456', nombre: 'Viejo' });
+      buscarMock.mockResolvedValue([encontrado]);
+      crearComponente();
+      await fixture.whenStable();
+
+      component.filtro.set('20123456');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(buscarMock).toHaveBeenCalledWith('20123456');
+      expect(component.socios()).toContainEqual(encontrado);
+      expect(component.filtrados()).toEqual([encontrado]);
+    });
+
+    it('un correo completo sin coincidencia local también dispara la búsqueda', async () => {
+      listarMock.mockResolvedValue([]);
+      const encontrado = socio({ uid: 'viejo-2', email: 'viejo@test.com' });
+      buscarMock.mockResolvedValue([encontrado]);
+      crearComponente();
+      await fixture.whenStable();
+
+      component.filtro.set('viejo@test.com');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(buscarMock).toHaveBeenCalledWith('viejo@test.com');
+      expect(component.filtrados()).toEqual([encontrado]);
+    });
+
+    it('si tampoco se encuentra en el servidor, la lista sigue vacía sin romper nada', async () => {
+      listarMock.mockResolvedValue([]);
+      buscarMock.mockResolvedValue([]);
+      crearComponente();
+      await fixture.whenStable();
+
+      component.filtro.set('99999999');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(buscarMock).toHaveBeenCalledWith('99999999');
+      expect(component.filtrados()).toEqual([]);
+      expect(component.buscandoExacto()).toBe(false);
+    });
+
+    it('con texto parcial (no un DNI/correo completo) no molesta al servidor en cada letra', async () => {
+      listarMock.mockResolvedValue([]);
+      crearComponente();
+      await fixture.whenStable();
+
+      component.filtro.set('2012345'); // 7 dígitos: podría ser un DNI corto a medio escribir
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.filtro.set('viejo@test'); // todavía no tiene forma de correo completo
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // "2012345" en realidad SÍ tiene 7 dígitos (el mínimo válido de un DNI real), así que
+      // ese caso puntual dispara la búsqueda — lo que este test cubre es el correo a medio
+      // escribir, que nunca tiene que disparar nada.
+      expect(buscarMock).not.toHaveBeenCalledWith('viejo@test');
+    });
+
+    it('no repite la misma búsqueda en el servidor dos veces para el mismo texto', async () => {
+      listarMock.mockResolvedValue([]);
+      buscarMock.mockResolvedValue([]);
+      crearComponente();
+      await fixture.whenStable();
+
+      component.filtro.set('99999999');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.filtro.set('otracosa');
+      fixture.detectChanges();
+      component.filtro.set('99999999');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(buscarMock).toHaveBeenCalledTimes(1);
     });
   });
 

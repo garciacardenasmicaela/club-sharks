@@ -12,21 +12,19 @@ import {
 } from '@angular/fire/firestore';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { BirthdayRun, Campaign } from '../models/notification.model';
-import { AppUser, TierId } from '../models/user.model';
-import { UserService } from './user.service';
 
 /**
  * Envíos masivos y felicitación de cumpleaños.
  *
- * El envío real de correo corre en la Cloud Function `enviarCampana` (Resend). La corrida
- * de cumpleaños ahora también corre sola todos los días vía `cumpleanosDiario`; el botón
- * manual de acá queda como respaldo para forzarla en el momento.
+ * El envío real de correo corre en la Cloud Function `enviarCampana` (Resend), que resuelve
+ * la audiencia del lado del servidor — el cliente no calcula ni previsualiza destinatarios.
+ * La corrida de cumpleaños ahora también corre sola todos los días vía `cumpleanosDiario`;
+ * el botón manual de acá queda como respaldo para forzarla en el momento.
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
   private readonly firestore = inject(Firestore);
   private readonly functions = inject(Functions);
-  private readonly users = inject(UserService);
 
   private campanasCol() {
     return collection(this.firestore, 'campaigns');
@@ -41,17 +39,6 @@ export class NotificationService {
    */
   nuevoIdCampana(): string {
     return doc(this.campanasCol()).id;
-  }
-
-  /** Socios que recibirían una campaña dirigida a esos niveles. Vacío es todos. */
-  async audiencia(tiersDestino: TierId[]): Promise<AppUser[]> {
-    const socios = await this.users.listar({ max: 1000 });
-    return socios.filter(
-      (s) =>
-        s.activo &&
-        s.emailVerificado &&
-        (tiersDestino.length === 0 || tiersDestino.includes(s.tier)),
-    );
   }
 
   async listarCampanas(max = 200): Promise<Campaign[]> {
@@ -92,7 +79,16 @@ export class NotificationService {
     const enviarCampana = httpsCallable<
       Pick<Campaign, 'asunto' | 'cuerpo' | 'tiersDestino'> & { campanaId?: string },
       { campanaId: string; destinatarios: number }
-    >(this.functions, 'enviarCampana');
+    >(
+      this.functions,
+      'enviarCampana',
+      // El default del SDK (70s) es MENOS que el timeout del lado del servidor (1800s,
+      // para audiencias grandes): sin este ajuste, con una audiencia lo bastante grande el
+      // navegador se rendía y mostraba "error" mientras la Cloud Function seguía mandando
+      // correos igual del otro lado — la campaña terminaba enviándose, pero la admin veía
+      // un cartel de fallo y quedaba tentada a reintentar (mandando todo de nuevo).
+      { timeout: 1_800_000 },
+    );
 
     const resultado = await enviarCampana({ ...datos, campanaId });
     return resultado.data;
