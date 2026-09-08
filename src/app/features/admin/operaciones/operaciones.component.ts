@@ -95,13 +95,25 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
             <form [formGroup]="compraForm" (ngSubmit)="registrarCompra()">
               <div class="field">
                 <label for="monto">Monto abonado</label>
-                <input id="monto" type="number" formControlName="monto" min="1" placeholder="50000" />
-                @if (invalido(compraForm, 'monto')) {
+                <input
+                  id="monto"
+                  type="number"
+                  formControlName="monto"
+                  min="1"
+                  [max]="MONTO_MAXIMO"
+                  placeholder="50000"
+                  (input)="limitarMonto($event)"
+                />
+                @if (compraForm.controls.monto.hasError('max')) {
+                  <span class="error">El monto máximo por compra es \${{ MONTO_MAXIMO | number: '1.0-0' }}.</span>
+                } @else if (invalido(compraForm, 'monto')) {
                   <span class="error">Ingresá un monto mayor a cero.</span>
                 } @else if (montoIngresado() > 0) {
                   <span class="muted">
                     Otorga {{ puntosPreview() | number: '1.0-0' }} puntos y {{ puntosPreview() | number: '1.0-0' }} créditos.
                   </span>
+                } @else {
+                  <span class="muted">Hasta \${{ MONTO_MAXIMO | number: '1.0-0' }} por compra.</span>
                 }
               </div>
               <button class="btn" type="submit" [disabled]="compraForm.invalid || registrando()">
@@ -237,12 +249,15 @@ export class OperacionesComponent implements OnDestroy {
   readonly validando = signal(false);
   readonly dandoAlta = signal(false);
 
+  /** Tope de un solo pago en caja: 7 cifras, $9.999.999. Ver limitarMonto() más abajo. */
+  readonly MONTO_MAXIMO = 9_999_999;
+
   readonly busquedaForm = this.fb.nonNullable.group({
     termino: ['', Validators.required],
   });
 
   readonly compraForm = this.fb.nonNullable.group({
-    monto: [null as number | null, [Validators.required, Validators.min(1)]],
+    monto: [null as number | null, [Validators.required, Validators.min(1), Validators.max(this.MONTO_MAXIMO)]],
   });
 
   readonly cuponForm = this.fb.nonNullable.group({
@@ -265,6 +280,21 @@ export class OperacionesComponent implements OnDestroy {
 
   montoIngresado(): number {
     return Number(this.compraForm.getRawValue().monto ?? 0);
+  }
+
+  /**
+   * Bloquea el campo en $9.999.999 (7 cifras) apenas se pasa de ahí, en vez de solo avisar
+   * después de tocarlo: un input type="number" no tiene forma nativa de limitar cuántos
+   * dígitos se pueden escribir (a diferencia de un maxlength en uno de texto), así que sin
+   * esto se podía tipear cualquier cantidad de cifras y recién enterarse del error al
+   * mandar el formulario.
+   */
+  limitarMonto(evento: Event): void {
+    const input = evento.target as HTMLInputElement;
+    if (Number(input.value) > this.MONTO_MAXIMO) {
+      input.value = String(this.MONTO_MAXIMO);
+      this.compraForm.controls.monto.setValue(this.MONTO_MAXIMO);
+    }
   }
 
   puntosPreview(): number {

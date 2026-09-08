@@ -150,6 +150,49 @@ describe('OperacionesComponent', () => {
       expect(component.puntosPreview()).toBe(500);
     });
 
+    // A pedido: un monto de 8 cifras o más no se puede cargar. Antes de esto, un typo con
+    // un cero de más quedaba silenciosamente sin ningún tope claro para el operador.
+    describe('tope de $9.999.999 por compra', () => {
+      it('MONTO_MAXIMO es 9.999.999', () => {
+        expect(component.MONTO_MAXIMO).toBe(9_999_999);
+      });
+
+      it('un monto de 7 cifras (el máximo) es válido', () => {
+        component.compraForm.controls.monto.setValue(9_999_999);
+        expect(component.compraForm.controls.monto.hasError('max')).toBe(false);
+        expect(component.compraForm.valid).toBe(true);
+      });
+
+      it('un monto de 8 cifras marca error "max" e invalida el formulario', () => {
+        component.compraForm.controls.monto.setValue(10_000_000);
+        expect(component.compraForm.controls.monto.hasError('max')).toBe(true);
+        expect(component.compraForm.valid).toBe(false);
+      });
+
+      it('limitarMonto recorta el valor tipeado al tope, en el input y en el form', () => {
+        const input = document.createElement('input');
+        input.value = '123456789'; // 9 cifras
+        const evento = { target: input } as unknown as Event;
+
+        component.limitarMonto(evento);
+
+        expect(input.value).toBe('9999999');
+        expect(component.compraForm.controls.monto.value).toBe(9_999_999);
+      });
+
+      it('limitarMonto no toca un valor que ya está dentro del tope', () => {
+        component.compraForm.controls.monto.setValue(500_000);
+        const input = document.createElement('input');
+        input.value = '500000';
+        const evento = { target: input } as unknown as Event;
+
+        component.limitarMonto(evento);
+
+        expect(input.value).toBe('500000');
+        expect(component.compraForm.controls.monto.value).toBe(500_000);
+      });
+    });
+
     it('tierNombre y descuento usan la definición de club-rules', () => {
       const socio = socioBase({ tier: 'gold' });
       expect(component.tierNombre(socio)).toBe('Gold');
