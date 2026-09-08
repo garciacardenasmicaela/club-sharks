@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { addDoc, doc, Firestore, getDocs, orderBy, updateDoc } from '@angular/fire/firestore';
-import { deleteObject, getDownloadURL, Storage, uploadBytes } from '@angular/fire/storage';
+import { addDoc, Firestore, getDocs, orderBy } from '@angular/fire/firestore';
+import { Functions, httpsCallable } from '@angular/fire/functions';
 import { Reward } from '../models/reward.model';
 import { RewardService } from './reward.service';
 
@@ -17,24 +17,15 @@ vi.mock('@angular/fire/firestore', () => ({
   deleteDoc: vi.fn(),
 }));
 
-// La foto vive en Storage, no en Firestore: se mockea aparte para no depender de un
-// bucket real en los tests, igual que ya se hace con Firestore acá arriba.
-vi.mock('@angular/fire/storage', () => ({
-  Storage: class {},
-  ref: vi.fn((_storage, path) => ({ path })),
-  uploadBytes: vi.fn(),
-  getDownloadURL: vi.fn(),
-  deleteObject: vi.fn(),
-}));
+// La foto se sube/borra en una Cloud Function, no directo a Storage desde acá (ver el
+// comentario largo en storage.rules sobre por qué) — se mockea igual que cualquier otra
+// Cloud Function llamada desde un servicio (ver coupon.service.spec.ts).
+vi.mock('@angular/fire/functions', () => ({ Functions: class {}, httpsCallable: vi.fn() }));
 
 const getDocsMock = vi.mocked(getDocs);
 const addDocMock = vi.mocked(addDoc);
 const orderByMock = vi.mocked(orderBy);
-const updateDocMock = vi.mocked(updateDoc);
-const docMock = vi.mocked(doc);
-const uploadBytesMock = vi.mocked(uploadBytes);
-const getDownloadURLMock = vi.mocked(getDownloadURL);
-const deleteObjectMock = vi.mocked(deleteObject);
+const httpsCallableMock = vi.mocked(httpsCallable);
 
 function premio(id: string, overrides: Partial<Reward> = {}): Reward {
   return {
@@ -61,7 +52,7 @@ describe('RewardService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     TestBed.configureTestingModule({
-      providers: [RewardService, { provide: Firestore, useValue: {} }, { provide: Storage, useValue: {} }],
+      providers: [RewardService, { provide: Firestore, useValue: {} }, { provide: Functions, useValue: {} }],
     });
     service = TestBed.inject(RewardService);
   });
@@ -118,63 +109,54 @@ describe('RewardService', () => {
   });
 
   describe('subirFoto', () => {
-    it('sube el archivo al path del premio y guarda la URL en el documento', async () => {
-      uploadBytesMock.mockResolvedValue(undefined as never);
-      getDownloadURLMock.mockResolvedValue('https://ejemplo.com/foto.jpg');
-      updateDocMock.mockResolvedValue(undefined);
+    it('manda el archivo en base64 a la Cloud Function "subirFoto" y devuelve la URL', async () => {
+      const fn = vi.fn().mockResolvedValue({ data: { fotoUrl: 'https://ejemplo.com/foto.jpg' } });
+      httpsCallableMock.mockReturnValue(fn as never);
       const archivo = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' });
 
       const url = await service.subirFoto('1', archivo);
 
-      expect(uploadBytesMock).toHaveBeenCalledWith(
-        expect.objectContaining({ path: 'premios/1' }),
-        archivo,
-        { contentType: 'image/jpeg' },
-      );
-      expect(docMock).toHaveBeenCalledWith(expect.anything(), 'rewards', '1');
-      expect(updateDocMock).toHaveBeenCalledWith(expect.anything(), { fotoUrl: 'https://ejemplo.com/foto.jpg' });
+      expect(fn).toHaveBeenCalledWith({
+        coleccion: 'premios',
+        id: '1',
+        contenidoBase64: expect.any(String),
+        contentType: 'image/jpeg',
+      });
       expect(url).toBe('https://ejemplo.com/foto.jpg');
     });
   });
 
   describe('borrarFoto', () => {
-    it('borra el archivo y limpia el campo en el documento', async () => {
-      deleteObjectMock.mockResolvedValue(undefined);
-      updateDocMock.mockResolvedValue(undefined);
+    it('llama a la Cloud Function "borrarFoto" con la colección y el id del premio', async () => {
+      const fn = vi.fn().mockResolvedValue({ data: { ok: true } });
+      httpsCallableMock.mockReturnValue(fn as never);
 
       await service.borrarFoto('1');
 
-      expect(deleteObjectMock).toHaveBeenCalledWith(expect.objectContaining({ path: 'premios/1' }));
-      expect(updateDocMock).toHaveBeenCalledWith(expect.anything(), { fotoUrl: null });
+      expect(fn).toHaveBeenCalledWith({ coleccion: 'premios', id: '1' });
     });
 
-    it('si el premio nunca tuvo foto, igual limpia el campo sin romperse', async () => {
-      deleteObjectMock.mockRejectedValue({ code: 'storage/object-not-found' });
-      updateDocMock.mockResolvedValue(undefined);
+    it('un error de la función se propaga tal cual', async () => {
+      const fn = vi.fn().mockRejectedValue({ code: 'permission-denied' });
+      httpsCallableMock.mockReturnValue(fn as never);
 
-      await expect(service.borrarFoto('1')).resolves.toBeUndefined();
-      expect(updateDocMock).toHaveBeenCalledWith(expect.anything(), { fotoUrl: null });
-    });
-
-    it('un error real de Storage se propaga, en vez de tratarse como "no había foto"', async () => {
-      deleteObjectMock.mockRejectedValue({ code: 'storage/unauthorized' });
-
-      await expect(service.borrarFoto('1')).rejects.toEqual({ code: 'storage/unauthorized' });
-      expect(updateDocMock).not.toHaveBeenCalled();
+      await expect(service.borrarFoto('1')).rejects.toEqual({ code: 'permission-denied' });
     });
   });
 
   describe('eliminar', () => {
-    it('borra el documento y, en lo posible, la foto en Storage', async () => {
-      deleteObjectMock.mockResolvedValue(undefined);
+    it('borra el documento y, en lo posible, la foto (vía la Cloud Function "borrarFoto")', async () => {
+      const fn = vi.fn().mockResolvedValue({ data: { ok: true } });
+      httpsCallableMock.mockReturnValue(fn as never);
 
       await service.eliminar('1');
 
-      expect(deleteObjectMock).toHaveBeenCalledWith(expect.objectContaining({ path: 'premios/1' }));
+      expect(fn).toHaveBeenCalledWith({ coleccion: 'premios', id: '1' });
     });
 
     it('si la limpieza de la foto falla, el premio ya borrado no vuelve a fallar por eso', async () => {
-      deleteObjectMock.mockRejectedValue(new Error('lo que sea'));
+      const fn = vi.fn().mockRejectedValue(new Error('lo que sea'));
+      httpsCallableMock.mockReturnValue(fn as never);
 
       await expect(service.eliminar('1')).resolves.toBeUndefined();
     });

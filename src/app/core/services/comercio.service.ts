@@ -10,22 +10,18 @@ import {
   query,
   updateDoc,
 } from '@angular/fire/firestore';
-import { Storage, deleteObject, getDownloadURL, ref, uploadBytes } from '@angular/fire/storage';
+import { Functions, httpsCallable } from '@angular/fire/functions';
+import { archivoABase64 } from '../utils/file-base64';
 import { Comercio } from '../models/comercio.model';
 
 /** Comercios afiliados al club: gimnasios, nutrición, preparadores físicos, gastronomía. */
 @Injectable({ providedIn: 'root' })
 export class ComercioService {
   private readonly firestore = inject(Firestore);
-  private readonly storage = inject(Storage);
+  private readonly functions = inject(Functions);
 
   private col() {
     return collection(this.firestore, 'comercios');
-  }
-
-  /** Un solo archivo por comercio: subir uno nuevo pisa el anterior en el mismo path. */
-  private fotoRef(id: string) {
-    return ref(this.storage, `comercios/${id}`);
   }
 
   /** Orden alfabético: no hay un número a mano que mantener. */
@@ -46,31 +42,34 @@ export class ComercioService {
 
   async eliminar(id: string): Promise<void> {
     await deleteDoc(doc(this.firestore, 'comercios', id));
-    // Best-effort: si el comercio nunca tuvo foto, esto tira storage/object-not-found y no
-    // importa — lo que sí importaría es dejar el archivo huérfano en Storage.
+    // Best-effort: si el comercio nunca tuvo foto, la función igual no rompe nada — lo que
+    // sí importaría es dejar el archivo huérfano en Storage.
     try {
-      await deleteObject(this.fotoRef(id));
+      const fn = httpsCallable<{ coleccion: 'comercios'; id: string }, { ok: true }>(this.functions, 'borrarFoto');
+      await fn({ coleccion: 'comercios', id });
     } catch {
       // El comercio ya se borró; no hay nada más que hacer si la limpieza de la foto falla.
     }
   }
 
-  /** Sube (o reemplaza) la foto del comercio y guarda su URL en el documento. */
+  /**
+   * Sube (o reemplaza) la foto del comercio y guarda su URL en el documento. Corre en una
+   * Cloud Function, no directo a Storage desde acá — ver el comentario largo en
+   * storage.rules sobre por qué.
+   */
   async subirFoto(id: string, archivo: File): Promise<string> {
-    const fotoRef = this.fotoRef(id);
-    await uploadBytes(fotoRef, archivo, { contentType: archivo.type });
-    const fotoUrl = await getDownloadURL(fotoRef);
-    await this.actualizar(id, { fotoUrl });
-    return fotoUrl;
+    const contenidoBase64 = await archivoABase64(archivo);
+    const fn = httpsCallable<
+      { coleccion: 'comercios'; id: string; contenidoBase64: string; contentType: string },
+      { fotoUrl: string }
+    >(this.functions, 'subirFoto');
+    const { data } = await fn({ coleccion: 'comercios', id, contenidoBase64, contentType: archivo.type });
+    return data.fotoUrl;
   }
 
   /** Borra la foto del comercio (si tenía) y limpia el campo en el documento. */
   async borrarFoto(id: string): Promise<void> {
-    try {
-      await deleteObject(this.fotoRef(id));
-    } catch (error) {
-      if ((error as { code?: string }).code !== 'storage/object-not-found') throw error;
-    }
-    await this.actualizar(id, { fotoUrl: null });
+    const fn = httpsCallable<{ coleccion: 'comercios'; id: string }, { ok: true }>(this.functions, 'borrarFoto');
+    await fn({ coleccion: 'comercios', id });
   }
 }

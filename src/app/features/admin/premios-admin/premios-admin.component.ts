@@ -9,6 +9,9 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 import * as icons from '../../../shared/components/icon/lucide-icons';
 
+/** Mismo tope que valida la Cloud Function "subirFoto" (functions/src/fotos.ts). */
+const MAX_BYTES_FOTO = 5 * 1024 * 1024;
+
 /**
  * Catálogo de premios.
  *
@@ -53,7 +56,7 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
                 </div>
               }
               <input #fotoInput id="foto" type="file" accept="image/*" (change)="onFotoElegida($event)" />
-              <span class="ayuda-campo">Una sola foto por premio (JPG o PNG, hasta 8MB). Subir una nueva reemplaza la anterior.</span>
+              <span class="ayuda-campo">Una sola foto por premio (JPG o PNG, hasta 5MB). Subir una nueva reemplaza la anterior.</span>
             </div>
 
             <div class="field">
@@ -243,6 +246,14 @@ export class PremiosAdminComponent {
     const archivo = (evento.target as HTMLInputElement).files?.[0] ?? null;
     this.limpiarSeleccionDeFoto();
     if (!archivo) return;
+
+    // Mismo tope que valida la Cloud Function "subirFoto" (functions/src/fotos.ts):
+    // avisar acá evita mandar un archivo grande entero para que lo rechacen del otro lado.
+    if (archivo.size > MAX_BYTES_FOTO) {
+      this.alerts.error('La imagen no puede pesar más de 5MB.');
+      this.limpiarInputNativo();
+      return;
+    }
 
     this.fotoSeleccionada = archivo;
     this.fotoPreviewUrl.set(URL.createObjectURL(archivo));

@@ -9,3 +9,4 @@ export { cerrarAnio, recalcularHistorial, sembrarHistorialEjemplo } from './hist
 export { enviarSoporte } from './soporte.js';
 export { enviarRecuperacionPassword } from './recuperacion.js';
 export { registrarSesion, cerrarSesionDispositivo } from './sesiones.js';
+export { subirFoto, borrarFoto } from './fotos.js';

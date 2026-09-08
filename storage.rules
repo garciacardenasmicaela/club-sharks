@@ -1,33 +1,29 @@
 rules_version = '2';
 
 // Fotos de premios y de comercios afiliados: catálogo público (se muestran en la landing y
-// en el portal del socio, con o sin sesión), pero solo un admin puede subir/borrar — mismo
-// criterio que ya usan estas dos colecciones en firestore.rules (rewards/comercios:
-// "allow read: if logueado(); allow create/update/delete: if esAdmin()"). Acá la lectura es
-// pública de verdad (no solo logueado) porque una URL de imagen sin sesión detrás no tiene
-// forma de mandar el token de Firebase Auth — un <img src> normal no lo hace.
+// en el portal del socio, con o sin sesión) — lectura pública de verdad (no solo logueado)
+// porque una URL de imagen sin sesión detrás no tiene forma de mandar el token de Firebase
+// Auth: un <img src> normal no lo hace.
+//
+// La escritura NO se hace desde acá (a propósito, ver funciones "subirFoto"/"borrarFoto" en
+// functions/src/fotos.ts): estas rules no pueden chequear "es admin" leyendo Firestore
+// (firestore.get() cross-service) porque el bucket de este proyecto quedó en la región
+// "us-east1" y Firestore está en la multi-región "nam5" — esa combinación no soporta el
+// chequeo cruzado y toda subida fallaba con "storage/unauthorized" aunque el que llamara sí
+// fuera admin (bug real, encontrado probando esto en vivo). La región del bucket no se
+// puede cambiar después de creado, así que en vez de pelear con esa limitación, subir y
+// borrar corre del lado del servidor con el Admin SDK (que no pasa por estas rules en
+// absoluto) — acá solo queda la lectura pública.
 service firebase.storage {
   match /b/{bucket}/o {
-    function esAdmin() {
-      return request.auth != null
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    // Menos de 8MB y algo que de verdad sea una imagen: no filtra nada crítico (subir ya
-    // requiere ser admin), pero evita un archivo gigante o de otro tipo por error.
-    function esImagenValida() {
-      return request.resource.size < 8 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-    }
-
     match /premios/{id} {
       allow read: if true;
-      allow write: if esAdmin() && esImagenValida();
+      allow write: if false;
     }
 
     match /comercios/{id} {
       allow read: if true;
-      allow write: if esAdmin() && esImagenValida();
+      allow write: if false;
     }
   }
 }
