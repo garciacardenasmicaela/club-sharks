@@ -31,15 +31,6 @@
   justify-content: flex-end;
 }
 
-/* Columna angosta a propósito (solo el ícono): el resto de las columnas ya usan todo el
-   ancho disponible, esta solo necesita lugar para la flecha de desplegar. */
-.table-wrap.acotado table th:first-child,
-.table-wrap.acotado table td:first-child {
-  padding-left: 0.6rem;
-  padding-right: 0.3rem;
-  width: 2.2rem;
-}
-
 .btn-expandir {
   align-items: center;
   background: none;
@@ -63,13 +54,20 @@
     background: var(--surface);
   }
 
+  // display: flex (no inline-flex, a diferencia de la base) a propósito: dentro de la
+  // celda "Socio" de la tabla de escritorio, este botón viene después de texto en línea
+  // (nombre, correo) — con inline-flex quedaba pegado al ladito de ese texto si alcanzaba
+  // el ancho, en vez de arrancar su propia línea siempre, prolijo, como ya pasa solo en la
+  // tarjeta de mobile (ahí es el único hijo de ese bloque, así que nunca se notaba).
   &.con-texto {
-    align-self: flex-start;
     background: var(--surface);
+    display: flex;
     font-size: 0.8rem;
     font-weight: 600;
     gap: 0.4rem;
+    margin-top: 0.5rem;
     padding: 0.4rem 0.7rem;
+    width: fit-content;
   }
 }
 

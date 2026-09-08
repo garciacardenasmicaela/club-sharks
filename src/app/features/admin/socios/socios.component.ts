@@ -73,7 +73,6 @@ function esDniOEmailCompleto(texto: string): boolean {
           <table>
             <thead>
               <tr>
-                <th></th>
                 <th>Socio</th>
                 <th>Rol</th>
                 <th>DNI</th>
@@ -89,20 +88,18 @@ function esDniOEmailCompleto(texto: string): boolean {
               @for (socio of filtrados(); track socio.uid) {
                 <tr>
                   <td>
+                    <strong>{{ nombre(socio) }}</strong>
+                    <br /><span class="muted correo">{{ socio.email }} · {{ socio.telefono || 'sin teléfono' }}</span>
                     <button
-                      class="btn-expandir"
+                      class="btn-expandir con-texto"
                       type="button"
                       [class.abierto]="expandidos().has(socio.uid)"
                       (click)="alternarExpandido(socio)"
                       [attr.aria-expanded]="expandidos().has(socio.uid)"
-                      [attr.aria-label]="'Ver últimas compras de ' + nombre(socio)"
                     >
                       <app-icon [node]="icons.chevronDown" [size]="16" />
+                      {{ expandidos().has(socio.uid) ? 'Ocultar últimas compras' : 'Ver últimas compras' }}
                     </button>
-                  </td>
-                  <td>
-                    <strong>{{ nombre(socio) }}</strong>
-                    <br /><span class="muted correo">{{ socio.email }} · {{ socio.telefono || 'sin teléfono' }}</span>
                   </td>
                   <td>
                     <span class="badge" [class.ok]="socio.role === 'admin'">
@@ -127,7 +124,7 @@ function esDniOEmailCompleto(texto: string): boolean {
                 </tr>
                 @if (expandidos().has(socio.uid)) {
                   <tr class="fila-expandida">
-                    <td [attr.colspan]="10">
+                    <td [attr.colspan]="9">
                       <ng-container *ngTemplateOutlet="ultimasCompras; context: { socio }" />
                     </td>
                   </tr>
