@@ -65,8 +65,9 @@ export const enviarCampana = onCall<EnviarCampanaData>(
     // Si ya se había mandado esta misma campaña (el navegador reintentó sobre el mismo
     // campanaId, por ejemplo después de un error de red al recibir la respuesta aunque el
     // envío sí hubiera terminado bien del lado del servidor), no se manda dos veces.
+    let existente: FirebaseFirestore.DocumentSnapshot | null = null;
     if (campanaId) {
-      const existente = await db.collection('campaigns').doc(campanaId).get();
+      existente = await db.collection('campaigns').doc(campanaId).get();
       if (existente.exists && (existente.data() as Campaign).estado === 'enviada') {
         const campana = existente.data() as Campaign;
         return { campanaId, destinatarios: campana.destinatarios };
@@ -98,7 +99,16 @@ export const enviarCampana = onCall<EnviarCampanaData>(
 
     let idFinal = campanaId;
     if (campanaId) {
-      await db.collection('campaigns').doc(campanaId).update(patch);
+      // Bug real, encontrado en producción: `.update()` en vez de `.set(..., { merge:
+      // true })` — un envío directo (sin pasar antes por "Guardar borrador") llega acá con
+      // un campanaId que el cliente generó pero NUNCA escribió en Firestore, así que el
+      // documento no existe todavía. `.update()` sobre un documento inexistente tira
+      // "NOT_FOUND": los correos ya se habían mandado (Resend no se deshace), pero la
+      // campaña nunca quedaba guardada en el historial y la admin veía un error como si
+      // el envío hubiera fallado entero. `.set(..., { merge: true })` funciona tanto si el
+      // documento ya existía (un borrador guardado antes, o un reintento) como si no.
+      const creadaEn = existente?.exists ? (existente.data() as Campaign).creadaEn : enviadaEn;
+      await db.collection('campaigns').doc(campanaId).set({ ...patch, creadaEn }, { merge: true });
     } else {
       const ref = await db.collection('campaigns').add({
         ...patch,
