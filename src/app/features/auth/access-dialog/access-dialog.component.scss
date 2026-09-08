@@ -222,9 +222,9 @@ app-selector-fecha {
   border-color:var(--sk-silver);
   box-shadow:0 0 0 3px #aeb9c41a}
 .field input[aria-invalid=true] {
-  border-color:var(--sk-accent)}
+  border-color:var(--sk-danger)}
 .field-error {
-  color:#9ab8ff;
+  color:var(--sk-danger);
   min-height:1em;
   font-size:.64rem}
 .field-help {
