@@ -8,6 +8,16 @@ describe('mensajeDeError', () => {
     expect(mensajeDeError({ code: 'auth/wrong-password' })).toBe('La contraseña no es correcta.');
   });
 
+  // Bug real que este test evita reintroducir: sin este código mapeado, cambiar el correo
+  // en Mi perfil con una sesión no reciente mostraba el texto crudo de Firebase en inglés
+  // ("This operation is sensitive and requires recent authentication...") sin ninguna pista
+  // de qué hacer al respecto.
+  it('traduce auth/requires-recent-login (cambiar de correo con sesión vieja)', () => {
+    expect(mensajeDeError({ code: 'auth/requires-recent-login' })).toBe(
+      'Por seguridad, cerrá sesión y volvé a entrar antes de cambiar tu correo.',
+    );
+  });
+
   it('usa el mensaje del error de las Cloud Functions (HttpsError) cuando el código no está mapeado', () => {
     // Los errores reales del SDK de Functions son instancias de Error con .code y .message.
     const error = Object.assign(new Error('Código incorrecto.'), {

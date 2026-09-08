@@ -11,6 +11,10 @@ const MENSAJES: Record<string, string> = {
   'auth/too-many-requests': 'Demasiados intentos. Esperá unos minutos y probá de nuevo.',
   'auth/network-request-failed': 'No pudimos conectarnos. Revisá tu conexión.',
   'auth/user-disabled': 'Esta cuenta está deshabilitada. Escribinos a soporte.',
+  // Cambiar el correo (verifyBeforeUpdateEmail, en Mi perfil) es una operación "sensible":
+  // Firebase la rechaza si el inicio de sesión no fue reciente. Sin este mensaje, se veía
+  // el texto crudo de Firebase, en inglés, sin ninguna pista de qué hacer al respecto.
+  'auth/requires-recent-login': 'Por seguridad, cerrá sesión y volvé a entrar antes de cambiar tu correo.',
   'permission-denied': 'No tenés permisos para hacer esta operación.',
   unavailable: 'No pudimos conectarnos con el servidor. Probá de nuevo.',
 };
