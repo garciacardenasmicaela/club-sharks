@@ -63,79 +63,11 @@ function esDniOEmailCompleto(texto: string): boolean {
           <p class="empty">No hay socios que coincidan con el filtro.</p>
         }
       } @else {
-        <!-- Tabla completa: de escritorio en adelante. Con 9 columnas + 4 botones de acción
-             por fila, forzarla a caber en un teléfono (ocultando columnas, achicando los
-             botones) terminaba en filas altísimas y vacías: cada <td> de una fila mide lo
-             que pida su celda más alta, así que 4 botones apilados en la columna de
-             acciones estiraba TODA la fila aunque el resto del contenido fuera de una sola
-             línea. Por eso en mobile se cambia de estructura en vez de comprimir esta. -->
-        <div class="table-wrap acotado card solo-escritorio">
-          <table>
-            <thead>
-              <tr>
-                <th>Socio</th>
-                <th>Rol</th>
-                <th>DNI</th>
-                <th>Nivel</th>
-                <th class="derecha">Disponibles</th>
-                <th class="derecha">Vigentes</th>
-                <th>Última compra</th>
-                <th>Estado</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (socio of filtrados(); track socio.uid) {
-                <tr>
-                  <td>
-                    <strong>{{ nombre(socio) }}</strong>
-                    <br /><span class="muted correo">{{ socio.email }} · {{ socio.telefono || 'sin teléfono' }}</span>
-                    <button
-                      class="btn-expandir con-texto"
-                      type="button"
-                      [class.abierto]="expandidos().has(socio.uid)"
-                      (click)="alternarExpandido(socio)"
-                      [attr.aria-expanded]="expandidos().has(socio.uid)"
-                    >
-                      <app-icon [node]="icons.chevronDown" [size]="16" />
-                      {{ expandidos().has(socio.uid) ? 'Ocultar últimas compras' : 'Ver últimas compras' }}
-                    </button>
-                  </td>
-                  <td>
-                    <span class="badge" [class.ok]="socio.role === 'admin'">
-                      {{ socio.role === 'admin' ? 'Admin' : 'Socio' }}
-                    </span>
-                  </td>
-                  <td class="mono">{{ socio.dni }}</td>
-                  <td><span class="badge" [class]="socio.tier">{{ nombreTier(socio.tier) }}</span></td>
-                  <td class="derecha">{{ socio.puntosDisponibles | number: '1.0-0' }}</td>
-                  <td class="derecha">{{ socio.puntosVigentes | number: '1.0-0' }}</td>
-                  <td>
-                    {{ socio.ultimaCompra ? (socio.ultimaCompra | date: 'dd/MM/yyyy') : '—' }}
-                  </td>
-                  <td>
-                    <ng-container *ngTemplateOutlet="estadoBadge; context: { socio }" />
-                  </td>
-                  <td>
-                    <div class="acciones">
-                      <ng-container *ngTemplateOutlet="acciones; context: { socio }" />
-                    </div>
-                  </td>
-                </tr>
-                @if (expandidos().has(socio.uid)) {
-                  <tr class="fila-expandida">
-                    <td [attr.colspan]="9">
-                      <ng-container *ngTemplateOutlet="ultimasCompras; context: { socio }" />
-                    </td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Lista de tarjetas: solo mobile/tablet angosto (ver .solo-mobile en el scss). -->
-        <div class="socios-cards solo-mobile">
+        <!-- Un solo diseño de tarjetas para cualquier ancho de pantalla — antes había una
+             tabla aparte para escritorio, pero pedido explícito del cliente: le gustó más
+             el diseño de tarjetas que ya se usaba en mobile/tablet y prefirió unificar todo
+             a eso en vez de mantener la tabla en escritorio. -->
+        <div class="socios-cards">
           @for (socio of filtrados(); track socio.uid) {
             <article class="card socio-card">
               <div class="socio-card-top">
@@ -151,8 +83,12 @@ function esDniOEmailCompleto(texto: string): boolean {
                 <span class="badge" [class.ok]="socio.role === 'admin'">
                   {{ socio.role === 'admin' ? 'Admin' : 'Socio' }}
                 </span>
-                <span>{{ socio.puntosDisponibles | number: '1.0-0' }} disponibles</span>
-                <span class="muted">{{ socio.puntosVigentes | number: '1.0-0' }} vigentes</span>
+                <!-- "créditos"/"puntos", no "disponibles"/"vigentes" a secas: mismo pedido
+                     explícito que ya rige en el resto de la app (ver dashboard-view,
+                     premios, etc.) — puntosDisponibles siempre se llama "créditos" de cara
+                     al socio/operador, puntosVigentes es "puntos". -->
+                <span>{{ socio.puntosDisponibles | number: '1.0-0' }} créditos disponibles</span>
+                <span class="muted">{{ socio.puntosVigentes | number: '1.0-0' }} puntos vigentes</span>
               </div>
 
               <button
@@ -188,10 +124,9 @@ function esDniOEmailCompleto(texto: string): boolean {
         </ul>
       </div>
 
-      <!-- Compartido entre la fila de la tabla de escritorio y la tarjeta de mobile: las
-           últimas 3 compras del socio (fecha + monto), pedidas recién al abrir por primera
-           vez y cacheadas después — no hace falta un pedido nuevo cada vez que se pliega y
-           despliega la misma fila. -->
+      <!-- Compartido por todas las tarjetas: las últimas 3 compras del socio (fecha +
+           monto), pedidas recién al abrir por primera vez y cacheadas después — no hace
+           falta un pedido nuevo cada vez que se pliega y despliega la misma tarjeta. -->
       <ng-template #ultimasCompras let-socio="socio">
         <div class="ultimas-compras">
           @if (cargandoCompras().has(socio.uid)) {
