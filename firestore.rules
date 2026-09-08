@@ -130,6 +130,17 @@ service cloud.firestore {
       allow read, write: if esAdmin();
     }
 
+    // Sesiones activas por dispositivo, para el límite de 2 simultáneas. Solo las tocan
+    // registrarSesion/cerrarSesionDispositivo (SDK de admin, ignora estas reglas); el
+    // socio puede ver las suyas (a futuro, una pantalla de "dispositivos con sesión"),
+    // nunca escribirlas — si el cliente pudiera crear o borrar acá directo, cualquiera
+    // podría inventarse una sesión propia sin pasar por el límite, o borrarle la sesión a
+    // otro dispositivo.
+    match /sessions/{id} {
+      allow read: if esAdmin() || (logueado() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

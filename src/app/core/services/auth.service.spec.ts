@@ -5,11 +5,14 @@ import {
   createUserWithEmailAndPassword,
   deleteUser,
   getAuth,
+  onAuthStateChanged,
   sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signOut,
 } from '@angular/fire/auth';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { AppUser, RegistroData } from '../models/user.model';
+import { AlertService } from './alert.service';
 import { AltaEnCajaData, UserService } from './user.service';
 import { AuthService } from './auth.service';
 
@@ -49,6 +52,8 @@ vi.mock('@angular/fire/functions', () => ({ Functions: class {}, httpsCallable: 
 const createUserMock = vi.mocked(createUserWithEmailAndPassword);
 const deleteUserMock = vi.mocked(deleteUser);
 const getAuthMock = vi.mocked(getAuth);
+const onAuthStateChangedMock = vi.mocked(onAuthStateChanged);
+const signInMock = vi.mocked(signInWithEmailAndPassword);
 const signOutMock = vi.mocked(signOut);
 const sendPasswordResetEmailMock = vi.mocked(sendPasswordResetEmail);
 const httpsCallableMock = vi.mocked(httpsCallable);
@@ -246,10 +251,103 @@ describe('AuthService', () => {
     });
   });
 
+  describe('ingresar', () => {
+    it('inicia sesión, registra este dispositivo y deja la ficha', async () => {
+      signInMock.mockResolvedValue({ user: { uid: 'socio-1' } } as never);
+      const ficha = fichaBase();
+      obtenerMock.mockResolvedValue(ficha);
+
+      const resultado = await service.ingresar('  Ana@Test.com  ', 'clave123');
+
+      expect(signInMock).toHaveBeenCalledWith(expect.anything(), 'ana@test.com', 'clave123');
+      expect(httpsCallableMock).toHaveBeenCalledWith(expect.anything(), 'registrarSesion');
+      expect(resultado).toBe(ficha);
+      expect(service.appUser()).toBe(ficha);
+    });
+
+    // Bug real que este test evita reintroducir: el límite de 2 dispositivos lo hace
+    // `registrarSesion` en el servidor, pero `signInWithEmailAndPassword` YA autenticó en
+    // Firebase Auth antes de llegar ahí. Si `ingresar` se limitara a propagar el error sin
+    // deshacer eso, el socio quedaría con una sesión de Firebase válida (sobrevive a un
+    // F5) aunque el ingreso, desde su perspectiva, haya fallado.
+    it('si el servidor rechaza por el límite de 2 dispositivos, deshace el inicio de sesión (signOut) y no deja ficha', async () => {
+      signInMock.mockResolvedValue({ user: { uid: 'socio-1' } } as never);
+      const error = Object.assign(new Error('Ya tenés sesión iniciada en 2 dispositivos.'), {
+        code: 'functions/resource-exhausted',
+      });
+      httpsCallableMock.mockReturnValue(vi.fn().mockRejectedValue(error) as never);
+
+      await expect(service.ingresar('ana@test.com', 'clave123')).rejects.toThrow(
+        'Ya tenés sesión iniciada en 2 dispositivos.',
+      );
+
+      expect(signOutMock).toHaveBeenCalled();
+      expect(obtenerMock).not.toHaveBeenCalled();
+      expect(service.appUser()).toBeNull();
+    });
+  });
+
+  describe('restauración de sesión (onAuthStateChanged)', () => {
+    function callbackRegistrado() {
+      return onAuthStateChangedMock.mock.calls[0][1] as (fbUser: unknown) => Promise<void>;
+    }
+
+    // Bug que este test evita reintroducir: `registrarSesionActual()` en el reload es
+    // fire-and-forget (no bloquea la app mientras Firebase confirma), así que un rechazo
+    // ahí solo se ve si su propio .catch() actúa — si esa rama se limitara a tragarse el
+    // error (como al toque de un simple "no romper por esto sin conexión"), un dispositivo
+    // que YA NO es uno de los 2 activos podría seguir usando la app para siempre con solo
+    // mantener la pestaña abierta, esquivando el límite por completo.
+    it('si este dispositivo ya no es uno de los 2 activos, cierra esta sesión restaurada y avisa', async () => {
+      const ficha = fichaBase();
+      obtenerMock.mockResolvedValue(ficha);
+      const error = Object.assign(new Error('Ya tenés sesión iniciada en 2 dispositivos.'), {
+        code: 'functions/resource-exhausted',
+      });
+      httpsCallableMock.mockReturnValue(vi.fn().mockRejectedValue(error) as never);
+      signOutMock.mockResolvedValue(undefined);
+      const alertaError = vi.spyOn(TestBed.inject(AlertService), 'error');
+
+      await callbackRegistrado()({ uid: 'socio-1' });
+      await new Promise((r) => setTimeout(r, 0)); // deja correr el .catch() fire-and-forget
+
+      expect(signOutMock).toHaveBeenCalled();
+      expect(service.appUser()).toBeNull();
+      expect(alertaError).toHaveBeenCalled();
+    });
+
+    it('un error que no sea el límite de dispositivos (ej. sin conexión al recargar) no cierra la sesión', async () => {
+      const ficha = fichaBase();
+      obtenerMock.mockResolvedValue(ficha);
+      httpsCallableMock.mockReturnValue(vi.fn().mockRejectedValue(new Error('offline')) as never);
+
+      await callbackRegistrado()({ uid: 'socio-1' });
+      await new Promise((r) => setTimeout(r, 0));
+
+      expect(signOutMock).not.toHaveBeenCalled();
+      expect(service.appUser()).toBe(ficha);
+    });
+  });
+
   describe('salir', () => {
     it('cierra la sesión y limpia la ficha', async () => {
       signOutMock.mockResolvedValue(undefined);
       await service.salir();
+      expect(signOutMock).toHaveBeenCalled();
+      expect(service.appUser()).toBeNull();
+    });
+
+    it('libera el lugar de este dispositivo (cerrarSesionDispositivo) antes de cerrar sesión', async () => {
+      signOutMock.mockResolvedValue(undefined);
+      await service.salir();
+      expect(httpsCallableMock).toHaveBeenCalledWith(expect.anything(), 'cerrarSesionDispositivo');
+    });
+
+    it('si falla liberar el dispositivo (sin conexión, etc.), el "Salir" igual se completa', async () => {
+      httpsCallableMock.mockReturnValue(vi.fn().mockRejectedValue(new Error('offline')) as never);
+      signOutMock.mockResolvedValue(undefined);
+
+      await expect(service.salir()).resolves.toBeUndefined();
       expect(signOutMock).toHaveBeenCalled();
       expect(service.appUser()).toBeNull();
     });

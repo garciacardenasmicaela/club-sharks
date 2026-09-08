@@ -12,6 +12,8 @@ import {
 } from '@angular/fire/auth';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { AppUser, RegistroData } from '../models/user.model';
+import { obtenerDeviceId } from '../utils/device-id';
+import { AlertService } from './alert.service';
 import { AltaEnCajaData, UserService } from './user.service';
 
 /**
@@ -26,6 +28,7 @@ export class AuthService {
   private readonly auth = inject(Auth);
   private readonly users = inject(UserService);
   private readonly functions = inject(Functions);
+  private readonly alerts = inject(AlertService);
 
   // `equal: () => false` porque `fbUser.reload()` muta el mismo objeto `User` en vez de
   // devolver uno nuevo: sin esto, la comparación por referencia de la señal descarta el
@@ -51,6 +54,28 @@ export class AuthService {
       this._firebaseUser.set(fbUser);
       this._appUser.set(fbUser ? await this.users.obtener(fbUser.uid) : null);
       this._cargando.set(false);
+
+      // Refresca la última actividad de ESTE dispositivo (si ya estaba registrado, nunca
+      // rechaza — solo evita que quede marcado "inactivo" y se libere solo mientras el
+      // socio lo sigue usando). Pero si ESTE dispositivo NO está entre los activos (se
+      // liberó su lugar por inactividad y mientras tanto se ocuparon los 2 cupos, o
+      // directamente nunca pasó por `ingresar()`, ej. un perfil de navegador copiado a
+      // otra máquina), el rechazo acá es real: hay que cerrar esta sesión restaurada
+      // también, no solo la de un `ingresar()` nuevo — si no, el límite de 2 dispositivos
+      // se podría esquivar sin más que mantener la pestaña abierta en vez de volver a
+      // loguearse. `resource-exhausted` es justo eso; cualquier otro código (sin conexión
+      // al recargar, por ejemplo) no tiene que desloguear a nadie.
+      if (fbUser) {
+        this.registrarSesionActual().catch(async (error) => {
+          if ((error as { code?: string })?.code !== 'functions/resource-exhausted') return;
+          await signOut(this.auth);
+          this._appUser.set(null);
+          this.alerts.error(
+            'Cerramos esta sesión porque tu cuenta ya estaba abierta en 2 dispositivos.',
+            'Iniciá sesión de nuevo si querés seguir usando este dispositivo.',
+          );
+        });
+      }
     });
   }
 
@@ -80,20 +105,56 @@ export class AuthService {
     // caído, red del socio), no hay que tirar abajo el registro entero. La pantalla de
     // verificación tiene su propio botón de "reenviar" para intentarlo de nuevo.
     await this.enviarCodigoVerificacion().catch(() => undefined);
+    // Este dispositivo es, por definición, el primero de una cuenta recién creada — nunca
+    // puede chocar contra el límite de 2. Best-effort igual: un fallo acá no tiene que
+    // impedir terminar de registrarse.
+    await this.registrarSesionActual().catch(() => undefined);
     this._appUser.set(ficha);
     return ficha;
   }
 
+  /**
+   * Límite de 2 dispositivos con sesión simultánea (a pedido explícito: bloquear el
+   * ingreso de un 3ro, no desloguear el más viejo). `signInWithEmailAndPassword` ya deja
+   * autenticado en Firebase Auth ANTES de este chequeo — si `registrarSesion` rechaza acá,
+   * hay que deshacer eso con `signOut` para no dejar al socio "medio logueado" (con sesión
+   * de Firebase pero sin haber pasado el límite).
+   */
   async ingresar(email: string, password: string): Promise<AppUser | null> {
     const cred = await signInWithEmailAndPassword(this.auth, email.trim().toLowerCase(), password);
+
+    try {
+      await this.registrarSesionActual();
+    } catch (error) {
+      await signOut(this.auth);
+      throw error;
+    }
+
     const ficha = await this.users.obtener(cred.user.uid);
     this._appUser.set(ficha);
     return ficha;
   }
 
   async salir(): Promise<void> {
+    // Libera el lugar de este dispositivo ANTES de cerrar sesión: la función necesita la
+    // sesión de Firebase Auth todavía activa para saber de quién es. Best-effort — sin
+    // conexión, el "Salir" tiene que funcionar igual (ver salir() en portal-shell); el
+    // lugar queda ocupado hasta que la limpieza por inactividad lo libere sola.
+    await this.cerrarSesionDispositivoActual().catch(() => undefined);
     await signOut(this.auth);
     this._appUser.set(null);
+  }
+
+  /** Registra o refresca este navegador como una de las sesiones activas de la cuenta. */
+  private async registrarSesionActual(): Promise<void> {
+    const fn = httpsCallable<{ deviceId: string }, { ok: true }>(this.functions, 'registrarSesion');
+    await fn({ deviceId: obtenerDeviceId() });
+  }
+
+  /** Libera el lugar de este navegador entre las sesiones activas de la cuenta. */
+  private async cerrarSesionDispositivoActual(): Promise<void> {
+    const fn = httpsCallable<{ deviceId: string }, { ok: true }>(this.functions, 'cerrarSesionDispositivo');
+    await fn({ deviceId: obtenerDeviceId() });
   }
 
   /** Pide un nuevo código de 6 dígitos por correo, para el propio socio logueado. */
