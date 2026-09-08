@@ -9,12 +9,16 @@
   // entera (ver también .table-wrap.acotado acá abajo).
   grid-template-columns: minmax(18rem, 1fr) minmax(0, 2fr);
 
-  // 47.5rem (760px), no 55rem: el resto del admin (Operaciones, Comunicación, Métricas)
-  // colapsa su propio layout de dos columnas justo en el breakpoint mobile estándar de
-  // todo el sitio (760px) — con 880px, Premios/Comercios seguían en dos columnas en ese
-  // mismo rango mientras las demás pantallas ya habían pasado a una, comportamiento
-  // distinto para el mismo patrón visual en el mismo ancho.
-  @media (max-width: 47.5rem) {
+  // 64rem (1024px), no el breakpoint mobile estándar del sitio (47.5rem/760px) que usan
+  // las demás pantallas del admin: bug real reportado en vivo — en un ancho de tablet
+  // (~768-820px de un iPad/Android en vertical), esta pantalla SEGUÍA en dos columnas
+  // porque 760px quedaba por debajo de ese rango, y a la columna de la tabla no le
+  // quedaba ancho ni para sus 5 columnas ni para los botones de "Editar"/"Borrar" (la
+  // última) — quedaban fuera de la vista, atrás de un scroll lateral adentro de la card,
+  // en vez de vistos de entrada. Con 1024px, cualquier tablet en vertical (y la mayoría
+  // en horizontal) ya cae en una sola columna, con el catálogo a lo ancho completo de la
+  // pantalla — de sobra para la tabla entera sin scroll lateral.
+  @media (max-width: 64rem) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
