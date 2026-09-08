@@ -114,23 +114,24 @@ function plantillaCumpleanos(nombre: string, cupon: Coupon, puntos: number): str
  * Corrida de cumpleaños para una fecha dada: acredita los puntos de regalo y emite un
  * cupón de 20% de descuento (válido ese día y dos más) a quienes cumplen ese día.
  *
- * Es idempotente por fecha (guarda `birthdayRuns/{fecha}`) — la usan tanto el scheduler
- * diario como el botón manual del panel de Comunicación, así ninguno de los dos regala
- * puntos ni cupones dos veces, y el botón manual queda con el mismo efecto que la corrida
- * automática (antes solo acreditaba puntos, sin cupón ni correo).
+ * Bug real de producción que este diseño corrige: antes la idempotencia era POR FECHA
+ * entera (`birthdayRuns/{fecha}` reservado con `ref.create()` antes de acreditar a
+ * nadie) — una vez que la corrida de la mañana corría y no encontraba a nadie, ese día
+ * quedaba cerrado para siempre. Un socio que se registra el mismo día de su cumpleaños,
+ * DESPUÉS de esa corrida, nunca recibía nada — ni la corrida automática de mañana (ya es
+ * otro día) ni "forzar la corrida" desde el panel (la reserva del día ya existía, así que
+ * ni siquiera volvía a mirar la lista de cumpleañeros).
  *
- * La reserva de `birthdayRuns/{fecha}` se hace con `ref.create()` ANTES de acreditar nada,
- * no con un `get()` al principio y un `set()` al final: entre esas dos puntas pasa todo el
- * trabajo real (un `await` por socio), así que si el scheduler y el botón manual —o dos
- * clicks del botón— entraban casi al mismo tiempo, los dos podían pasar el chequeo del
- * `get()` antes de que cualquiera hubiera llegado a escribir el `set()`, y cada cumpleañero
- * terminaba acreditado el doble. `create()` falla si el documento ya existe, así que solo
- * uno de los dos gana la carrera (mismo patrón que ya usa `emitirCuponCumpleanos` acá abajo
- * para los códigos de cupón).
+ * Ahora la reserva es POR SOCIO Y FECHA (`birthdayCredits/{fecha}_{uid}`, con el mismo
+ * patrón de `ref.create()` — falla si ya existe, así que dos corridas que se pisen en el
+ * tiempo nunca acreditan dos veces a la misma persona), no por el día entero. Eso permite
+ * que la corrida se dispare más de una vez por día (ver `cumpleanosDiario`/
+ * `cumpleanosDiarioTarde` más abajo) sin ningún riesgo de doble acreditación: cada
+ * corrida simplemente vuelve a mirar quién cumple años hoy y salta a quien ya haya sido
+ * acreditado en una corrida anterior del mismo día.
  */
-async function correrCumpleanos(ahora: Date): Promise<BirthdayRun> {
+export async function correrCumpleanos(ahora: Date): Promise<BirthdayRun> {
   const clave = claveFecha(ahora);
-  const ref = db.collection('birthdayRuns').doc(clave);
 
   const settingsSnap = await db.collection('settings').doc('general').get();
   const puntosPorSocio = settingsSnap.exists
@@ -138,23 +139,16 @@ async function correrCumpleanos(ahora: Date): Promise<BirthdayRun> {
     : SETTINGS_POR_DEFECTO.puntosCumpleanos;
 
   const cumpleaneros = await cumpleanosDe(ahora);
-
-  const corridaReservada: BirthdayRun = {
-    fecha: clave,
-    socios: cumpleaneros.map((s) => s.uid),
-    puntosPorSocio,
-    ejecutadaEn: new Date().toISOString(),
-  };
-
-  try {
-    await ref.create(corridaReservada);
-  } catch {
-    logger.info(`correrCumpleanos: ${clave} ya se había corrido.`);
-    const yaCorrida = await ref.get();
-    return yaCorrida.data() as BirthdayRun;
-  }
+  const acreditadosAhora: string[] = [];
 
   for (const socio of cumpleaneros) {
+    const creditoRef = db.collection('birthdayCredits').doc(`${clave}_${socio.uid}`);
+    try {
+      await creditoRef.create({ fecha: clave, uid: socio.uid, acreditadoEn: new Date().toISOString() });
+    } catch {
+      continue; // ya se le había acreditado hoy, en esta corrida o en una anterior
+    }
+
     await ajustarPuntos(
       socio.uid,
       puntosPorSocio,
@@ -174,49 +168,80 @@ async function correrCumpleanos(ahora: Date): Promise<BirthdayRun> {
     } catch (error) {
       logger.error(`correrCumpleanos: no se pudo mandar el correo a ${socio.uid}`, error);
     }
+
+    acreditadosAhora.push(socio.uid);
   }
 
-  logger.info(`correrCumpleanos: ${cumpleaneros.length} socios acreditados para ${clave}.`);
-  return corridaReservada;
+  // `birthdayRuns/{fecha}` queda como un resumen informativo (para mirar en la consola qué
+  // pasó un día puntual), acumulando entre corridas del mismo día — ya NO es lo que decide
+  // si se acredita o no (eso lo hace `birthdayCredits` de acá arriba). Transacción para que
+  // dos corridas que terminen casi al mismo tiempo no se pisen la lista una a la otra.
+  const corrida = await db.runTransaction(async (tx) => {
+    const ref = db.collection('birthdayRuns').doc(clave);
+    const actual = await tx.get(ref);
+    const previos = actual.exists ? (actual.data() as BirthdayRun).socios : [];
+    const socios = [...new Set([...previos, ...acreditadosAhora])];
+    const nueva: BirthdayRun = { fecha: clave, socios, puntosPorSocio, ejecutadaEn: new Date().toISOString() };
+    tx.set(ref, nueva);
+    return nueva;
+  });
+
+  logger.info(`correrCumpleanos: ${acreditadosAhora.length} socios acreditados en esta corrida (${clave}).`);
+  return corrida;
+}
+
+// Función en vez de una constante `as const`: un objeto compartido con `as const` congela
+// `secrets` como tupla de solo lectura, un tipo que `onSchedule`/`onCall` no aceptan (piden
+// un array mutable) — cada llamado arma su propio objeto nuevo, evitando el choque de tipos
+// sin perder el punto de tener esto escrito una sola vez.
+function opcionesCumpleanos() {
+  return { secrets: [RESEND_API_KEY], memory: '512MiB' as const, timeoutSeconds: 300 };
 }
 
 /**
- * Corrida diaria automática.
+ * Corridas diarias automáticas — dos por día, no una sola: la de la mañana cubre a
+ * prácticamente todo el mundo, y la de la noche agarra a quien se haya registrado ese
+ * mismo día DESPUÉS de la corrida de la mañana, justo el día de su cumpleaños (ver el
+ * comentario de `correrCumpleanos`, más arriba, sobre por qué antes esos casos se
+ * perdían para siempre). Ambas comparten toda la lógica, incluida la idempotencia por
+ * socio: no hay ningún riesgo de que la de la noche vuelva a acreditar a quien ya cobró
+ * a la mañana.
  *
  * `timeoutSeconds`/`memory` explícitos (el default de una función programada es 60s): por
  * cada cumpleañero del día hace un ajuste de puntos, emite un cupón y manda un correo —
  * con el club chico entra de sobra en el default, pero si crece la base de socios (más
  * gente cumpliendo años el mismo día) 60s se queda corto y la corrida se corta a mitad de
- * camino, dejando a algunos sin sus puntos/cupón/correo hasta que alguien lo note. Mismo
+ * camino, dejando a algunos sin sus puntos/cupón/correo hasta la corrida siguiente. Mismo
  * criterio que ya usa `cerrarAnio` en historial.ts.
  */
 export const cumpleanosDiario = onSchedule(
-  {
-    schedule: '0 9 * * *',
-    timeZone: 'America/Argentina/Buenos_Aires',
-    secrets: [RESEND_API_KEY],
-    memory: '512MiB',
-    timeoutSeconds: 300,
+  { schedule: '0 9 * * *', timeZone: 'America/Argentina/Buenos_Aires', ...opcionesCumpleanos() },
+  async () => {
+    await correrCumpleanos(new Date());
   },
+);
+
+export const cumpleanosDiarioTarde = onSchedule(
+  { schedule: '0 21 * * *', timeZone: 'America/Argentina/Buenos_Aires', ...opcionesCumpleanos() },
   async () => {
     await correrCumpleanos(new Date());
   },
 );
 
 /**
- * Disparo manual desde el panel de Comunicación, para forzar la corrida de hoy. Comparte
- * toda la lógica (y el chequeo de idempotencia, y el mismo motivo para el timeout más
- * largo) con `cumpleanosDiario`.
+ * Sigue existiendo como válvula de emergencia invocable a mano (ej. desde un script, si
+ * hiciera falta reprocesar el día por algo puntual) — sin botón en el panel de
+ * Comunicación, que ahora solo deja ajustar los puntos. Ya no hace falta un botón manual
+ * para "adelantar" la corrida: con la idempotencia por socio, correrla de más no tiene
+ * ningún riesgo, así que forzarla a mano ya no cumple ninguna función que las dos corridas
+ * automáticas del día no cubran solas.
  */
-export const correrCumpleanosManual = onCall(
-  { secrets: [RESEND_API_KEY], memory: '512MiB', timeoutSeconds: 300 },
-  async (request) => {
-    const uid = request.auth?.uid;
-    if (!uid) throw new HttpsError('unauthenticated', 'Necesitás iniciar sesión.');
-    if (!(await esAdmin(uid))) {
-      throw new HttpsError('permission-denied', 'Solo un administrador puede hacer esto.');
-    }
+export const correrCumpleanosManual = onCall(opcionesCumpleanos(), async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Necesitás iniciar sesión.');
+  if (!(await esAdmin(uid))) {
+    throw new HttpsError('permission-denied', 'Solo un administrador puede hacer esto.');
+  }
 
-    return correrCumpleanos(new Date());
-  },
-);
+  return correrCumpleanos(new Date());
+});

@@ -38,7 +38,6 @@ describe('ComunicacionComponent', () => {
   let eliminarCampanasMock: ReturnType<typeof vi.fn>;
   let enviarMock: ReturnType<typeof vi.fn>;
   let guardarBorradorMock: ReturnType<typeof vi.fn>;
-  let correrCumpleanosMock: ReturnType<typeof vi.fn>;
   let nuevoIdCampanaMock: ReturnType<typeof vi.fn>;
   let alerts: AlertService;
 
@@ -56,7 +55,6 @@ describe('ComunicacionComponent', () => {
     eliminarCampanasMock = vi.fn().mockResolvedValue(undefined);
     enviarMock = vi.fn();
     guardarBorradorMock = vi.fn();
-    correrCumpleanosMock = vi.fn();
     let contadorId = 0;
     nuevoIdCampanaMock = vi.fn(() => `id-generado-${++contadorId}`);
 
@@ -70,7 +68,6 @@ describe('ComunicacionComponent', () => {
             eliminarCampanas: eliminarCampanasMock,
             enviar: enviarMock,
             guardarBorrador: guardarBorradorMock,
-            correrCumpleanos: correrCumpleanosMock,
             nuevoIdCampana: nuevoIdCampanaMock,
           },
         },
@@ -432,44 +429,4 @@ describe('ComunicacionComponent', () => {
     });
   });
 
-  describe('correrCumples', () => {
-    beforeEach(() => crearComponente());
-
-    it('sin socios que cumplan años, avisa que no hubo nadie', async () => {
-      correrCumpleanosMock.mockResolvedValue({
-        fecha: '2026-09-01',
-        socios: [],
-        puntosPorSocio: 1000,
-        ejecutadaEn: '2026-09-01T12:00:00.000Z',
-      });
-
-      await component.correrCumples();
-
-      expect(alerts.pedido()?.tipo).toBe('ok');
-      expect(alerts.pedido()?.mensaje).toBe('Hoy no cumple años ningún socio.');
-    });
-
-    it('con socios que cumplen años, informa cuántos y cuántos puntos recibieron', async () => {
-      correrCumpleanosMock.mockResolvedValue({
-        fecha: '2026-09-01',
-        socios: ['socio-1', 'socio-2', 'socio-3'],
-        puntosPorSocio: 1000,
-        ejecutadaEn: '2026-09-01T12:00:00.000Z',
-      });
-
-      await component.correrCumples();
-
-      expect(alerts.pedido()?.mensaje).toBe('3 socios recibieron 1000 puntos de regalo.');
-    });
-
-    it('si falla, avisa por AlertService', async () => {
-      correrCumpleanosMock.mockRejectedValue({ code: 'unavailable' });
-
-      await component.correrCumples();
-
-      expect(alerts.pedido()?.tipo).toBe('error');
-      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
-      expect(component.corriendoCumples()).toBe(false);
-    });
-  });
 });

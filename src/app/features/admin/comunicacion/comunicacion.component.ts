@@ -20,10 +20,7 @@ import { InlineAlertComponent } from '../../../shared/components/inline-alert/in
       <h1>Comunicación</h1>
       <p class="lead">Lema del club, envíos masivos y saludos de cumpleaños.</p>
 
-      <app-inline-alert tipo="info">
-        Los cumpleaños se acreditan solos todos los días. El botón de abajo sirve para forzar la
-        corrida del día si hace falta.
-      </app-inline-alert>
+      <app-inline-alert tipo="info"> Los cumpleaños se acreditan solos todos los días. </app-inline-alert>
 
       @if (error()) {
         <app-inline-alert>{{ error() }}</app-inline-alert>
@@ -57,8 +54,7 @@ import { InlineAlertComponent } from '../../../shared/components/inline-alert/in
         <article class="card">
           <h2>Cumpleaños</h2>
           <p class="muted descripcion-card">
-            Los puntos de regalo se acreditan solos todos los días. Ajustá acá cuántos son, o
-            forzá la corrida de hoy si hace falta.
+            Los puntos de regalo se acreditan solos todos los días. Ajustá acá cuántos son.
           </p>
 
           <form [formGroup]="cumpleanosForm" (ngSubmit)="guardarPuntosCumpleanos()">
@@ -80,18 +76,6 @@ import { InlineAlertComponent } from '../../../shared/components/inline-alert/in
               {{ guardandoPuntosCumpleanos() ? 'Guardando…' : 'Guardar puntos' }}
             </button>
           </form>
-
-          <button
-            class="btn corrida"
-            type="button"
-            [disabled]="corriendoCumples()"
-            (click)="correrCumples()"
-          >
-            @if (corriendoCumples()) {
-              <span class="spinner" aria-hidden="true"></span>
-            }
-            {{ corriendoCumples() ? 'Procesando…' : 'Ejecutar corrida de hoy' }}
-          </button>
         </article>
 
         <article class="card ancha">
@@ -220,7 +204,7 @@ import { InlineAlertComponent } from '../../../shared/components/inline-alert/in
         <strong>Cómo funciona</strong>
         <ul>
           <li>El lema aparece en el panel de todos los socios; vacío, se muestra uno por defecto.</li>
-          <li>Los puntos de cumpleaños se acreditan solos todos los días; "Ejecutar corrida de hoy" lo fuerza a mano.</li>
+          <li>Los puntos de cumpleaños se acreditan solos todos los días, sin que haga falta hacer nada.</li>
           <li>El envío masivo manda un correo a los socios verificados, o solo a los niveles que marques.</li>
           <li>"Guardar borrador" deja la campaña lista sin enviarla todavía.</li>
         </ul>
@@ -241,7 +225,6 @@ export class ComunicacionComponent {
   readonly guardandoPuntosCumpleanos = signal(false);
   readonly enviando = signal(false);
   readonly guardandoBorrador = signal(false);
-  readonly corriendoCumples = signal(false);
   readonly campanas = signal<Campaign[]>([]);
   readonly destinos = signal<TierId[]>([]);
   readonly seleccionadas = signal<Set<string>>(new Set());
@@ -417,23 +400,6 @@ export class ComunicacionComponent {
       this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar.');
     } finally {
       this.guardandoBorrador.set(false);
-    }
-  }
-
-  async correrCumples(): Promise<void> {
-    this.corriendoCumples.set(true);
-
-    try {
-      const corrida = await this.notifications.correrCumpleanos();
-      this.alerts.ok(
-        corrida.socios.length === 0
-          ? 'Hoy no cumple años ningún socio.'
-          : `${corrida.socios.length} socios recibieron ${corrida.puntosPorSocio} puntos de regalo.`,
-      );
-    } catch (error) {
-      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar la corrida.');
-    } finally {
-      this.corriendoCumples.set(false);
     }
   }
 }

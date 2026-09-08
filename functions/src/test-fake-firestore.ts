@@ -65,7 +65,16 @@ export function crearFirestoreFalso() {
       async get() {
         return snapDoc(docId, mapaDe(nombre).get(docId));
       },
-      async set(data: Doc) {
+      async set(data: Doc, _opciones?: { merge?: boolean }) {
+        mapaDe(nombre).set(docId, { ...data });
+      },
+      // Igual que la real: falla si el documento YA existe. Lo usan los patrones de
+      // "reservar antes de hacer el trabajo" (códigos de cupón únicos, idempotencia por
+      // socio+fecha en cumpleanos.ts) fuera de una transacción — sin esto, un `.create()`
+      // sobre un doc ref plano no existía en el fake y tiraba "is not a function", que un
+      // `try { ... } catch { continue }` alrededor confundía con "ya existía" en silencio.
+      async create(data: Doc) {
+        if (mapaDe(nombre).has(docId)) throw new Error(`create sobre doc ya existente: ${nombre}/${docId}`);
         mapaDe(nombre).set(docId, { ...data });
       },
       async update(patch: Doc) {

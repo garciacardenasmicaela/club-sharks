@@ -11,15 +11,16 @@ import {
   writeBatch,
 } from '@angular/fire/firestore';
 import { Functions, httpsCallable } from '@angular/fire/functions';
-import { BirthdayRun, Campaign } from '../models/notification.model';
+import { Campaign } from '../models/notification.model';
 
 /**
  * Envíos masivos y felicitación de cumpleaños.
  *
  * El envío real de correo corre en la Cloud Function `enviarCampana` (Resend), que resuelve
  * la audiencia del lado del servidor — el cliente no calcula ni previsualiza destinatarios.
- * La corrida de cumpleaños ahora también corre sola todos los días vía `cumpleanosDiario`;
- * el botón manual de acá queda como respaldo para forzarla en el momento.
+ * La corrida de cumpleaños corre sola dos veces por día (`cumpleanosDiario`,
+ * `cumpleanosDiarioTarde`, del lado del servidor): no hay ningún botón manual en el panel
+ * para forzarla — solo se puede ajustar cuántos puntos regala.
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
@@ -91,18 +92,6 @@ export class NotificationService {
     );
 
     const resultado = await enviarCampana({ ...datos, campanaId });
-    return resultado.data;
-  }
-
-  /**
-   * Fuerza la corrida de cumpleaños de hoy desde el panel. Corre en la Cloud Function
-   * `correrCumpleanosManual`, que comparte toda la lógica (puntos, cupón de 20% y correo)
-   * con la corrida automática diaria — así el botón manual tiene exactamente el mismo
-   * efecto que esperar a que corra sola, en vez de una versión vieja e incompleta.
-   */
-  async correrCumpleanos(): Promise<BirthdayRun> {
-    const fn = httpsCallable<void, BirthdayRun>(this.functions, 'correrCumpleanosManual');
-    const resultado = await fn();
     return resultado.data;
   }
 }
