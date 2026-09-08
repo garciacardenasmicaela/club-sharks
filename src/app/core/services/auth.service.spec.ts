@@ -6,7 +6,6 @@ import {
   deleteUser,
   getAuth,
   onAuthStateChanged,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
 } from '@angular/fire/auth';
@@ -35,7 +34,6 @@ vi.mock('@angular/fire/auth', () => ({
   getAuth: vi.fn(),
   signInWithEmailAndPassword: vi.fn(),
   signOut: vi.fn(),
-  sendPasswordResetEmail: vi.fn(),
   verifyBeforeUpdateEmail: vi.fn(),
 }));
 
@@ -55,7 +53,6 @@ const getAuthMock = vi.mocked(getAuth);
 const onAuthStateChangedMock = vi.mocked(onAuthStateChanged);
 const signInMock = vi.mocked(signInWithEmailAndPassword);
 const signOutMock = vi.mocked(signOut);
-const sendPasswordResetEmailMock = vi.mocked(sendPasswordResetEmail);
 const httpsCallableMock = vi.mocked(httpsCallable);
 const initializeAppMock = vi.mocked(initializeApp);
 const deleteAppMock = vi.mocked(deleteApp);
@@ -125,7 +122,6 @@ describe('AuthService', () => {
     initializeAppMock.mockReturnValue({ name: 'alta-caja' } as never);
     deleteAppMock.mockResolvedValue(undefined);
     getAuthMock.mockReturnValue({} as never);
-    sendPasswordResetEmailMock.mockResolvedValue(undefined);
     signOutMock.mockResolvedValue(undefined);
 
     crearFichaMock = vi.fn();
@@ -210,7 +206,7 @@ describe('AuthService', () => {
       });
       expect(signOutMock).toHaveBeenCalled();
       expect(httpsCallableMock).toHaveBeenCalledWith(expect.anything(), 'enviarCodigoVerificacion');
-      expect(sendPasswordResetEmailMock).toHaveBeenCalledWith(expect.anything(), 'nueva@test.com');
+      expect(httpsCallableMock).toHaveBeenCalledWith(expect.anything(), 'enviarRecuperacionPassword');
       expect(deleteAppMock).toHaveBeenCalled();
       expect(resultado).toBe(ficha);
     });
@@ -245,9 +241,31 @@ describe('AuthService', () => {
       const ficha = fichaBase({ uid: 'socio-nuevo', altaEnCaja: true });
       crearFichaMock.mockResolvedValue(ficha);
       httpsCallableMock.mockReturnValue(vi.fn().mockRejectedValue(new Error('Resend caído')) as never);
-      sendPasswordResetEmailMock.mockRejectedValue(new Error('Resend caído'));
 
       await expect(service.altaEnCaja(datosAltaEnCaja())).resolves.toBe(ficha);
+    });
+  });
+
+  describe('recuperarPassword', () => {
+    it('pide el correo de recuperación por la Cloud Function enviarRecuperacionPassword, en minúsculas', async () => {
+      const fn = vi.fn().mockResolvedValue({ data: { ok: true } });
+      httpsCallableMock.mockReturnValue(fn as never);
+
+      await service.recuperarPassword('  Ana@Test.com  ');
+
+      expect(httpsCallableMock).toHaveBeenCalledWith(expect.anything(), 'enviarRecuperacionPassword');
+      expect(fn).toHaveBeenCalledWith({ email: 'ana@test.com' });
+    });
+
+    it('propaga el error si la Cloud Function falla (ej. no existe esa cuenta)', async () => {
+      const error = Object.assign(new Error('No encontramos una cuenta con ese correo.'), {
+        code: 'functions/not-found',
+      });
+      httpsCallableMock.mockReturnValue(vi.fn().mockRejectedValue(error) as never);
+
+      await expect(service.recuperarPassword('nadie@test.com')).rejects.toThrow(
+        'No encontramos una cuenta con ese correo.',
+      );
     });
   });
 

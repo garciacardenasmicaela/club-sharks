@@ -7,4 +7,5 @@ export { enviarCampana } from './campanas.js';
 export { eliminarSocio } from './socios.js';
 export { cerrarAnio, recalcularHistorial, sembrarHistorialEjemplo } from './historial.js';
 export { enviarSoporte } from './soporte.js';
+export { enviarRecuperacionPassword } from './recuperacion.js';
 export { registrarSesion, cerrarSesionDispositivo } from './sesiones.js';

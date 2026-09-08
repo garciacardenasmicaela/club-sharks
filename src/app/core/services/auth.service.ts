@@ -5,7 +5,6 @@ import {
   createUserWithEmailAndPassword,
   deleteUser,
   onAuthStateChanged,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
   verifyBeforeUpdateEmail,
@@ -187,8 +186,17 @@ export class AuthService {
     await this.recargarFicha();
   }
 
+  /**
+   * Manda el correo de "olvidé mi contraseña" por la Cloud Function
+   * `enviarRecuperacionPassword` (plantilla propia por Resend), no por
+   * `sendPasswordResetEmail`: el correo que arma Firebase Auth por default no envuelve el
+   * enlace en un `<a href>` de verdad, así que en varios clientes de correo aparecía como
+   * texto plano, sin poder tocarlo. El enlace en sí sigue siendo 100% de Firebase — mismo
+   * mecanismo, mismo lugar para elegir la contraseña nueva; solo cambia cómo llega.
+   */
   async recuperarPassword(email: string): Promise<void> {
-    await sendPasswordResetEmail(this.auth, email.trim().toLowerCase());
+    const fn = httpsCallable<{ email: string }, { ok: true }>(this.functions, 'enviarRecuperacionPassword');
+    await fn({ email: email.trim().toLowerCase() });
   }
 
   /**
@@ -228,7 +236,8 @@ export class AuthService {
     // mayúscula, CADA alta en caja fallaba con "auth/password-does-not-meet-requirements"
     // sin excepción. El prefijo fijo garantiza mayúscula+minúscula+dígito sin restarle
     // seguridad real: esta contraseña nunca la ve ni la usa nadie (se pisa enseguida con
-    // sendPasswordResetEmail más abajo), toda la entropía real sigue viniendo del UUID.
+    // el correo de "elegir contraseña" de más abajo), toda la entropía real sigue viniendo
+    // del UUID.
     const passwordProvisoria = `Aa1${crypto.randomUUID()}`;
     const appSecundaria = initializeApp(getApp().options, `alta-caja-${Date.now()}`);
 
@@ -260,8 +269,11 @@ export class AuthService {
       );
       await enviarCodigo({ uid: cred.user.uid }).catch(() => undefined);
 
-      // Sobre la instancia principal, así el enlace vuelve al mismo origen.
-      await sendPasswordResetEmail(this.auth, email).catch(() => undefined);
+      const enviarRecuperacion = httpsCallable<{ email: string }, { ok: true }>(
+        this.functions,
+        'enviarRecuperacionPassword',
+      );
+      await enviarRecuperacion({ email }).catch(() => undefined);
       return ficha;
     } finally {
       await deleteApp(appSecundaria);
