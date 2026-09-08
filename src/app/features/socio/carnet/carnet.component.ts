@@ -39,7 +39,7 @@ export const PREFIJO_QR_CARNET = 'SHARKS:';
             <span>Carnet digital</span>
           </div>
           <div class="pass-body">
-            <span class="pass-level">Nivel {{ nivel(s.tier) }}</span>
+            <span class="pass-level" [class]="'badge-' + s.tier">Nivel {{ nivel(s.tier) }}</span>
             <h2>{{ s.nombre }} {{ s.apellido }}</h2>
             <dl>
               <div><dt>DNI</dt><dd>{{ dniEnmascarado() }}</dd></div>

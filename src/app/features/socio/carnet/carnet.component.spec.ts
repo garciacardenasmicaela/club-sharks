@@ -90,6 +90,18 @@ describe('CarnetComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Socio inactivo');
   });
 
+  // Bug real reportado en vivo: la etiqueta "Nivel X" del carnet decía el nombre correcto
+  // pero SIEMPRE se veía con los colores de Cobre — nunca tuvo clase de nivel puesta, así
+  // que el CSS de color por nivel (agregado junto con este fix) no tenía nada a lo que
+  // engancharse. Mismo bug hermano que la medalla del panel (".member-badge.badge-X").
+  it('la etiqueta de nivel lleva la clase "badge-<tier>" para el color correcto', () => {
+    appUserSignal.set(socioBase({ tier: 'elite' }));
+    crear();
+    const etiqueta = fixture.nativeElement.querySelector('.pass-level');
+    expect(etiqueta.classList.contains('badge-elite')).toBe(true);
+    expect(etiqueta.textContent.trim()).toBe('Nivel Elite');
+  });
+
   // Bug real: sin manejo de error, un fallo de QRCode.toCanvas() quedaba como una promesa
   // rechazada sin capturar — el socio veía el recuadro vacío sin ningún indicio de qué
   // pasó, justo en la única pantalla pensada para mostrar en caja.

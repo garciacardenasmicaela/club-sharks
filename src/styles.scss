@@ -154,11 +154,21 @@ body.tema-portal {
 
 /* Variantes de color de la insignia de nivel: el prototipo solo definió la de Cobre (el
    socio de ejemplo del handoff), estas tres siguen la misma paleta que ya usa la landing
-   para Silver/Gold/Elite. */
-.badge-cobre { background: linear-gradient(145deg, #eeaa77, #8b451f); }
-.badge-silver { background: linear-gradient(145deg, #e3e8ec, #8a97a3); }
-.badge-gold { background: linear-gradient(145deg, #f3dfa0, #a3801f); }
-.badge-elite { background: linear-gradient(145deg, var(--sk-elite-light), var(--sk-elite-deep)); }
+   para Silver/Gold/Elite.
+
+   Bug real reportado en vivo: Silver/Gold/Elite mostraban igual el degradé cobre. Estas
+   reglas y ".member-badge" (más abajo) tienen la MISMA especificidad (una sola clase cada
+   una) — como ".member-badge" está declarada después en este archivo, su "background"
+   (el degradé cobre del handoff, puesto ahí como valor por defecto) le ganaba a estas
+   tres por orden de aparición, sin importar qué clase de nivel tuviera el socio en el
+   HTML. Cobre "andaba bien" de pura casualidad: su propio degradé ya coincidía con ese
+   valor por defecto. Selector compuesto (".member-badge.badge-X", dos clases) en vez de
+   solo ".badge-X": sube la especificidad por encima de la de ".member-badge" sola, así
+   esto no puede volver a romperse si el orden de las reglas cambia más adelante. */
+.member-badge.badge-cobre { background: linear-gradient(145deg, #eeaa77, #8b451f); }
+.member-badge.badge-silver { background: linear-gradient(145deg, #e3e8ec, #8a97a3); }
+.member-badge.badge-gold { background: linear-gradient(145deg, #f3dfa0, #a3801f); }
+.member-badge.badge-elite { background: linear-gradient(145deg, var(--sk-elite-light), var(--sk-elite-deep)); }
 * { box-sizing: border-box; } body { margin:0; min-width:320px; } button,input,select,textarea { font:inherit; } a { color:inherit; } :focus-visible { outline:3px solid var(--aqua); outline-offset:3px; }
 
 /* Utilidades compartidas por las pantallas. Provisorias: cuando llegue el diseño de
@@ -1008,11 +1018,8 @@ p {
 .pass-body {
   margin-top:31px}
 .pass-level {
-  color:#efb68c;
   letter-spacing:.08em;
   text-transform:uppercase;
-  background:#b6744529;
-  border:1px solid #eeaa7770;
   border-radius:999px;
   align-items:center;
   min-height:30px;
@@ -1020,6 +1027,14 @@ p {
   font-size:.6rem;
   font-weight:850;
   display:inline-flex}
+/* Colores por nivel, mismo recorte de reporte real que ".member-badge": esta etiqueta
+   nunca tuvo variantes por nivel (siempre mostraba estos mismos colores cobre, aunque el
+   texto sí dijera "Nivel Elite" correctamente) — ver el comentario largo de
+   ".member-badge.badge-cobre" más arriba sobre el bug hermano de la medalla del panel. */
+.pass-level.badge-cobre { color:#efb68c; background:#b6744529; border:1px solid #eeaa7770; }
+.pass-level.badge-silver { color:#e3e8ec; background:#4a586429; border:1px solid #e3e8ec70; }
+.pass-level.badge-gold { color:#f3dfa0; background:#7a5b1229; border:1px solid #f3dfa070; }
+.pass-level.badge-elite { color:var(--sk-elite-light); background:#315ea329; border:1px solid #bfceeb70; }
 .pass-body h2 {
   font-family:var(--sk-font-display);
   letter-spacing:-.06em;
