@@ -401,4 +401,35 @@ describe('AccessDialogComponent', () => {
       expect(component.passwordInvalida()).toBe(false);
     });
   });
+
+  // Bug real reportado: el campo "Repetir contraseña" no mostraba ningún aviso cuando no
+  // coincidía con "Contraseña" — el botón ya quedaba deshabilitado (todo el signupForm
+  // queda inválido), pero nada en pantalla explicaba por qué.
+  describe('passwordsNoCoinciden (repetir contraseña)', () => {
+    it('false con los dos campos vacíos', () => {
+      expect(component.passwordsNoCoinciden()).toBe(false);
+    });
+
+    it('false mientras solo se cargó uno de los dos campos', () => {
+      component.signupForm.controls.password.setValue('Clave123');
+      expect(component.passwordsNoCoinciden()).toBe(false);
+    });
+
+    // Sin gate de "touched": tiene que reaccionar apenas difieren, no recién al perder el
+    // foco — a diferencia de passwordInvalida/dniInvalido/emailInvalido de más arriba.
+    it('true apenas difieren, sin hacer falta tocar/perder el foco del campo', () => {
+      component.signupForm.controls.password.setValue('Clave123');
+      component.signupForm.controls.repetirPassword.setValue('Otra456');
+      expect(component.passwordsNoCoinciden()).toBe(true);
+    });
+
+    it('false en cuanto vuelven a coincidir', () => {
+      component.signupForm.controls.password.setValue('Clave123');
+      component.signupForm.controls.repetirPassword.setValue('Otra456');
+      expect(component.passwordsNoCoinciden()).toBe(true);
+
+      component.signupForm.controls.repetirPassword.setValue('Clave123');
+      expect(component.passwordsNoCoinciden()).toBe(false);
+    });
+  });
 });

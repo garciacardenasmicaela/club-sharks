@@ -219,7 +219,18 @@ function emailDisponibleValidator(users: UserService): AsyncValidatorFn {
                     </div>
                     <div class="field">
                       <label for="signup-repetir">Repetir contraseña</label>
-                      <input id="signup-repetir" type="password" formControlName="repetirPassword" autocomplete="new-password" placeholder="Repetí tu contraseña" />
+                      <input
+                        id="signup-repetir"
+                        type="password"
+                        formControlName="repetirPassword"
+                        autocomplete="new-password"
+                        placeholder="Repetí tu contraseña"
+                        [attr.aria-invalid]="passwordsNoCoinciden()"
+                        aria-describedby="signup-repetir-error"
+                      />
+                      @if (passwordsNoCoinciden()) {
+                        <span id="signup-repetir-error" class="field-error">Las contraseñas no coinciden.</span>
+                      }
                     </div>
                     <button class="button button-primary button-full submit-button" [class.is-loading]="enviando()" type="submit" [disabled]="signupForm.invalid || signupForm.pending || enviando()">
                       <span>{{ enviando() ? 'Creando cuenta…' : 'Crear mi cuenta' }}</span><i aria-hidden="true">↗</i>
@@ -317,6 +328,18 @@ export class AccessDialogComponent {
 
   passwordInvalida(): boolean {
     return this.signupForm.controls.password.invalid && this.signupForm.controls.password.touched;
+  }
+
+  /**
+   * Sin gate de "touched" a propósito, a diferencia de dniInvalido/emailInvalido/
+   * passwordInvalida: `passwordsCoinciden` (el validador a nivel del grupo, más arriba) ya
+   * solo se activa cuando AMBOS campos tienen algo cargado y no coinciden — no hay forma de
+   * que esto se dispare con el campo todavía vacío, así que no hace falta esperar a que
+   * pierda el foco para avisar. El botón de "Crear mi cuenta" ya queda deshabilitado solo
+   * (todo el `signupForm` queda inválido mientras este error esté puesto).
+   */
+  passwordsNoCoinciden(): boolean {
+    return this.signupForm.hasError('noCoinciden');
   }
 
   /** Abre el modal en la pestaña indicada, guardando el foco actual para devolverlo al cerrar. */
