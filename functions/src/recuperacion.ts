@@ -32,6 +32,9 @@ export function plantillaRecuperacion(link: string, bienvenida = false): string 
     <div style="font-family: system-ui, sans-serif; max-width: 420px; margin: 0 auto;">
       <h1 style="font-size: 20px;">${bienvenida ? '¡Bienvenido a Club Sharks!' : 'Recuperar tu contraseña'} 🦈</h1>
       ${intro}
+      <p style="font-size: 0.85em; color: #555;">
+        Al menos 6 caracteres, con 1 mayúscula y 1 número.
+      </p>
       <p style="text-align: center; margin: 24px 0 8px;">
         <a
           href="${link}"

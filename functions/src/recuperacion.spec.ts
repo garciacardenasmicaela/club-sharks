@@ -72,6 +72,14 @@ describe('plantillaRecuperacion', () => {
       expect(html).toContain(`href="${link}"`);
     });
   });
+
+  // A pedido: sin esto, quien elegía una contraseña que no cumplía la regla (misma que
+  // exige el registro: al menos 6 caracteres, 1 mayúscula, 1 número) recién se enteraba al
+  // toparse con el error de la página de Firebase, sin ninguna pista previa de qué esperaba.
+  it('en ambos casos (con y sin bienvenida) aclara cómo tiene que ser la contraseña', () => {
+    expect(plantillaRecuperacion(link)).toContain('Al menos 6 caracteres, con 1 mayúscula y 1 número');
+    expect(plantillaRecuperacion(link, true)).toContain('Al menos 6 caracteres, con 1 mayúscula y 1 número');
+  });
 });
 
 describe('enviarRecuperacionPassword', () => {
