@@ -31,6 +31,78 @@
   justify-content: flex-end;
 }
 
+/* Columna angosta a propósito (solo el ícono): el resto de las columnas ya usan todo el
+   ancho disponible, esta solo necesita lugar para la flecha de desplegar. */
+.table-wrap.acotado table th:first-child,
+.table-wrap.acotado table td:first-child {
+  padding-left: 0.6rem;
+  padding-right: 0.3rem;
+  width: 2.2rem;
+}
+
+.btn-expandir {
+  align-items: center;
+  background: none;
+  border: none;
+  border-radius: 0.4rem;
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+  justify-content: center;
+  padding: 0.3rem;
+
+  app-icon {
+    transition: transform 0.15s ease;
+  }
+
+  &.abierto app-icon {
+    transform: rotate(180deg);
+  }
+
+  &:hover {
+    background: var(--surface);
+  }
+
+  &.con-texto {
+    align-self: flex-start;
+    background: var(--surface);
+    font-size: 0.8rem;
+    font-weight: 600;
+    gap: 0.4rem;
+    padding: 0.4rem 0.7rem;
+  }
+}
+
+.fila-expandida > td {
+  background: var(--surface);
+  padding-top: 0.25rem !important;
+}
+
+.ultimas-compras {
+  font-size: 0.85rem;
+  padding: 0.4rem 0.2rem 0.6rem;
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  li {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+    max-width: 16rem;
+  }
+
+  .monto {
+    font-weight: 600;
+  }
+}
+
 /* Botón de solo ícono (borrar): mismo alto que los botones de texto de al lado, pero
    cuadrado y con el ícono centrado en vez del padding horizontal pensado para una palabra. */
 .btn-icon {

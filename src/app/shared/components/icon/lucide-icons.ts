@@ -9,6 +9,7 @@ export {
   BadgeCheck as badgeCheck,
   BadgePercent as badgePercent,
   ChartNoAxesCombined as chartNoAxesCombined,
+  ChevronDown as chevronDown,
   CreditCard as creditCard,
   Gift as gift,
   History as history,

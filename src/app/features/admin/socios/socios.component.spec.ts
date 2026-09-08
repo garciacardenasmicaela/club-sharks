@@ -1,10 +1,25 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Transaction } from '../../../core/models/transaction.model';
 import { AppUser } from '../../../core/models/user.model';
 import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PointsService } from '../../../core/services/points.service';
 import { UserService } from '../../../core/services/user.service';
 import { SociosComponent } from './socios.component';
+
+function movimiento(overrides: Partial<Transaction> = {}): Transaction {
+  return {
+    id: 'tx-' + Math.random(),
+    uid: 'socio-1',
+    tipo: 'compra',
+    monto: 1000,
+    puntos: 100,
+    descripcion: 'Compra',
+    operadorUid: 'admin-1',
+    fecha: '2026-06-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
 
 function socio(overrides: Partial<AppUser> = {}): AppUser {
   return {
@@ -38,6 +53,7 @@ describe('SociosComponent', () => {
   let eliminarUsuarioMock: ReturnType<typeof vi.fn>;
   let recalcularVigenciaMock: ReturnType<typeof vi.fn>;
   let ajustarMock: ReturnType<typeof vi.fn>;
+  let historialMock: ReturnType<typeof vi.fn>;
   let promptSpy: ReturnType<typeof vi.spyOn>;
   let alerts: AlertService;
   const operador = socio({ uid: 'admin-1', role: 'admin' });
@@ -56,6 +72,7 @@ describe('SociosComponent', () => {
     eliminarUsuarioMock = vi.fn().mockResolvedValue(undefined);
     recalcularVigenciaMock = vi.fn().mockResolvedValue('silver');
     ajustarMock = vi.fn().mockResolvedValue(undefined);
+    historialMock = vi.fn().mockResolvedValue([]);
     promptSpy = vi.spyOn(window, 'prompt');
 
     TestBed.configureTestingModule({
@@ -64,7 +81,10 @@ describe('SociosComponent', () => {
           provide: UserService,
           useValue: { listar: listarMock, buscar: buscarMock, actualizar: actualizarMock, eliminar: eliminarUsuarioMock },
         },
-        { provide: PointsService, useValue: { recalcularVigencia: recalcularVigenciaMock, ajustar: ajustarMock } },
+        {
+          provide: PointsService,
+          useValue: { recalcularVigencia: recalcularVigenciaMock, ajustar: ajustarMock, historial: historialMock },
+        },
         { provide: AuthService, useValue: { appUser: () => operador } },
       ],
     });
@@ -79,6 +99,17 @@ describe('SociosComponent', () => {
     expect(listarMock).toHaveBeenCalledWith({ max: 5000 });
     expect(component.cargando()).toBe(false);
     expect(component.socios()).toEqual([socio()]);
+  });
+
+  it('muestra el teléfono al lado del correo, en la fila de la tabla', async () => {
+    listarMock.mockResolvedValue([socio({ email: 'ana@test.com', telefono: '3815551234' })]);
+    crearComponente();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const fila = fixture.nativeElement.textContent;
+    expect(fila).toContain('ana@test.com');
+    expect(fila).toContain('3815551234');
   });
 
   it('si falla la carga inicial, muestra el error', async () => {
@@ -415,6 +446,62 @@ describe('SociosComponent', () => {
       component.eliminar(socio({ uid: 'otro' }));
       expect(eliminarUsuarioMock).toHaveBeenCalledTimes(1);
       void promesa;
+    });
+  });
+
+  describe('alternarExpandido', () => {
+    beforeEach(async () => {
+      listarMock.mockResolvedValue([socio()]);
+      crearComponente();
+      await fixture.whenStable();
+    });
+
+    it('al desplegar por primera vez, pide el historial y se queda con las últimas 3 compras (no otros tipos)', async () => {
+      historialMock.mockResolvedValue([
+        movimiento({ id: 'tx-1', tipo: 'compra', fecha: '2026-06-10T00:00:00.000Z' }),
+        movimiento({ id: 'tx-2', tipo: 'canje', fecha: '2026-06-09T00:00:00.000Z' }),
+        movimiento({ id: 'tx-3', tipo: 'compra', fecha: '2026-06-08T00:00:00.000Z' }),
+        movimiento({ id: 'tx-4', tipo: 'compra', fecha: '2026-06-07T00:00:00.000Z' }),
+        movimiento({ id: 'tx-5', tipo: 'compra', fecha: '2026-06-06T00:00:00.000Z' }), // 4ta compra: no entra
+      ]);
+
+      await component.alternarExpandido(socio());
+
+      expect(historialMock).toHaveBeenCalledWith('socio-1', 30);
+      expect(component.expandidos().has('socio-1')).toBe(true);
+      expect(component.comprasPorSocio()['socio-1'].map((c) => c.id)).toEqual(['tx-1', 'tx-3', 'tx-4']);
+    });
+
+    it('plegar y volver a desplegar no vuelve a pedir el historial (usa la caché)', async () => {
+      historialMock.mockResolvedValue([movimiento({ id: 'tx-1' })]);
+
+      await component.alternarExpandido(socio()); // despliega, pide
+      await component.alternarExpandido(socio()); // pliega
+      expect(component.expandidos().has('socio-1')).toBe(false);
+
+      await component.alternarExpandido(socio()); // despliega de nuevo
+
+      expect(historialMock).toHaveBeenCalledTimes(1);
+      expect(component.expandidos().has('socio-1')).toBe(true);
+    });
+
+    it('sin compras, la caché queda en una lista vacía (no en falso/undefined)', async () => {
+      historialMock.mockResolvedValue([movimiento({ tipo: 'ajuste' }), movimiento({ tipo: 'cumpleanos' })]);
+
+      await component.alternarExpandido(socio());
+
+      expect(component.comprasPorSocio()['socio-1']).toEqual([]);
+    });
+
+    it('si falla el pedido, avisa por AlertService y no deja "cargando" trabado', async () => {
+      historialMock.mockRejectedValue({ code: 'unavailable' });
+
+      await component.alternarExpandido(socio());
+
+      expect(alerts.pedido()?.tipo).toBe('error');
+      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
+      expect(component.cargandoCompras().has('socio-1')).toBe(false);
+      expect(component.expandidos().has('socio-1')).toBe(true); // la fila queda abierta, mostrando el error
     });
   });
 });

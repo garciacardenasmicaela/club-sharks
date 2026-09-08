@@ -2,6 +2,7 @@ import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TIERS, tierDef } from '../../../core/config/club-rules';
+import { Transaction } from '../../../core/models/transaction.model';
 import { AppUser, TierId, nombreCompleto } from '../../../core/models/user.model';
 import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -72,6 +73,7 @@ function esDniOEmailCompleto(texto: string): boolean {
           <table>
             <thead>
               <tr>
+                <th></th>
                 <th>Socio</th>
                 <th>Rol</th>
                 <th>DNI</th>
@@ -87,8 +89,20 @@ function esDniOEmailCompleto(texto: string): boolean {
               @for (socio of filtrados(); track socio.uid) {
                 <tr>
                   <td>
+                    <button
+                      class="btn-expandir"
+                      type="button"
+                      [class.abierto]="expandidos().has(socio.uid)"
+                      (click)="alternarExpandido(socio)"
+                      [attr.aria-expanded]="expandidos().has(socio.uid)"
+                      [attr.aria-label]="'Ver últimas compras de ' + nombre(socio)"
+                    >
+                      <app-icon [node]="icons.chevronDown" [size]="16" />
+                    </button>
+                  </td>
+                  <td>
                     <strong>{{ nombre(socio) }}</strong>
-                    <br /><span class="muted correo">{{ socio.email }}</span>
+                    <br /><span class="muted correo">{{ socio.email }} · {{ socio.telefono || 'sin teléfono' }}</span>
                   </td>
                   <td>
                     <span class="badge" [class.ok]="socio.role === 'admin'">
@@ -109,6 +123,13 @@ function esDniOEmailCompleto(texto: string): boolean {
                     <ng-container *ngTemplateOutlet="acciones; context: { socio }" />
                   </td>
                 </tr>
+                @if (expandidos().has(socio.uid)) {
+                  <tr class="fila-expandida">
+                    <td [attr.colspan]="10">
+                      <ng-container *ngTemplateOutlet="ultimasCompras; context: { socio }" />
+                    </td>
+                  </tr>
+                }
               }
             </tbody>
           </table>
@@ -121,7 +142,7 @@ function esDniOEmailCompleto(texto: string): boolean {
               <div class="socio-card-top">
                 <div>
                   <strong>{{ nombre(socio) }}</strong>
-                  <br /><span class="muted correo">{{ socio.email }}</span>
+                  <br /><span class="muted correo">{{ socio.email }} · {{ socio.telefono || 'sin teléfono' }}</span>
                 </div>
                 <ng-container *ngTemplateOutlet="estadoBadge; context: { socio }" />
               </div>
@@ -134,6 +155,21 @@ function esDniOEmailCompleto(texto: string): boolean {
                 <span>{{ socio.puntosDisponibles | number: '1.0-0' }} disponibles</span>
                 <span class="muted">{{ socio.puntosVigentes | number: '1.0-0' }} vigentes</span>
               </div>
+
+              <button
+                class="btn-expandir con-texto"
+                type="button"
+                [class.abierto]="expandidos().has(socio.uid)"
+                (click)="alternarExpandido(socio)"
+                [attr.aria-expanded]="expandidos().has(socio.uid)"
+              >
+                <app-icon [node]="icons.chevronDown" [size]="16" />
+                {{ expandidos().has(socio.uid) ? 'Ocultar últimas compras' : 'Ver últimas compras' }}
+              </button>
+              @if (expandidos().has(socio.uid)) {
+                <ng-container *ngTemplateOutlet="ultimasCompras; context: { socio }" />
+              }
+
               <div class="acciones">
                 <ng-container *ngTemplateOutlet="acciones; context: { socio }" />
               </div>
@@ -146,11 +182,38 @@ function esDniOEmailCompleto(texto: string): boolean {
         <strong>Cómo funciona</strong>
         <ul>
           <li>Buscá por nombre, DNI o correo, o filtrá por nivel.</li>
+          <li>La flecha de cada socio despliega sus últimas 3 compras, con fecha y monto.</li>
           <li>"Recalcular" reaplica la regla de los 6 meses y reacomoda el nivel del socio.</li>
           <li>"Ajustar puntos" suma o resta puntos a mano, por ejemplo para corregir un error.</li>
           <li>"Desactivar" bloquea al socio sin borrar su historial; 🗑 lo elimina para siempre.</li>
         </ul>
       </div>
+
+      <!-- Compartido entre la fila de la tabla de escritorio y la tarjeta de mobile: las
+           últimas 3 compras del socio (fecha + monto), pedidas recién al abrir por primera
+           vez y cacheadas después — no hace falta un pedido nuevo cada vez que se pliega y
+           despliega la misma fila. -->
+      <ng-template #ultimasCompras let-socio="socio">
+        <div class="ultimas-compras">
+          @if (cargandoCompras().has(socio.uid)) {
+            <p class="muted"><span class="spinner" aria-hidden="true"></span> Buscando sus últimas compras…</p>
+          } @else {
+            @let compras = comprasPorSocio()[socio.uid] ?? [];
+            @if (compras.length === 0) {
+              <p class="muted">Todavía no tiene compras registradas.</p>
+            } @else {
+              <ul>
+                @for (compra of compras; track compra.id) {
+                  <li>
+                    <span>{{ compra.fecha | date: 'dd/MM/yyyy' }}</span>
+                    <span class="monto">\${{ compra.monto | number: '1.0-0' }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          }
+        </div>
+      </ng-template>
 
       <ng-template #estadoBadge let-socio="socio">
         @if (!socio.activo) {
@@ -255,6 +318,13 @@ export class SociosComponent {
   private readonly yaBuscados = new Set<string>();
   readonly buscandoExacto = signal(false);
 
+  /** uids de los socios con la fila/tarjeta desplegada, mostrando sus últimas compras. */
+  readonly expandidos = signal<Set<string>>(new Set());
+  /** uids con el pedido de últimas compras en curso, para el spinner de esa fila puntual. */
+  readonly cargandoCompras = signal<Set<string>>(new Set());
+  /** Cache por uid, así plegar y volver a desplegar la misma fila no vuelve a pedir nada. */
+  readonly comprasPorSocio = signal<Record<string, Transaction[]>>({});
+
   constructor() {
     this.cargar();
 
@@ -308,6 +378,42 @@ export class SociosComponent {
       // mostrar un error por una búsqueda de respaldo que ni el operador pidió a propósito.
     } finally {
       this.buscandoExacto.set(false);
+    }
+  }
+
+  /**
+   * Pliega/despliega las últimas compras de un socio. La primera vez que se despliega pide
+   * su historial reciente (`PointsService.historial`, el mismo que usa el socio para ver
+   * sus propios movimientos) y se queda con las últimas 3 de tipo "compra" — el historial
+   * puede traer canjes/ajustes/puntos de cumpleaños mezclados en el medio, así que no
+   * alcanza con quedarse con los primeros 3 resultados tal cual vienen.
+   */
+  async alternarExpandido(socio: AppUser): Promise<void> {
+    const abiertos = new Set(this.expandidos());
+    if (abiertos.has(socio.uid)) {
+      abiertos.delete(socio.uid);
+      this.expandidos.set(abiertos);
+      return;
+    }
+    abiertos.add(socio.uid);
+    this.expandidos.set(abiertos);
+
+    if (this.comprasPorSocio()[socio.uid]) return; // ya en caché de una vez anterior
+
+    const cargando = new Set(this.cargandoCompras());
+    cargando.add(socio.uid);
+    this.cargandoCompras.set(cargando);
+
+    try {
+      const movimientos = await this.points.historial(socio.uid, 30);
+      const compras = movimientos.filter((m) => m.tipo === 'compra').slice(0, 3);
+      this.comprasPorSocio.set({ ...this.comprasPorSocio(), [socio.uid]: compras });
+    } catch (error) {
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar.');
+    } finally {
+      const actualizado = new Set(this.cargandoCompras());
+      actualizado.delete(socio.uid);
+      this.cargandoCompras.set(actualizado);
     }
   }
 
