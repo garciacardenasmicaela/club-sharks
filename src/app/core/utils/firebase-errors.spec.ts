@@ -18,6 +18,15 @@ describe('mensajeDeError', () => {
     );
   });
 
+  // A pedido: un socio que un admin desactivó no tiene que poder iniciar sesión —
+  // Firebase Auth rechaza el intento con este código (ver alternarActivoSocio, del lado
+  // del servidor), y acá se traduce al cartel que tiene que ver.
+  it('traduce auth/user-disabled (socio desactivado)', () => {
+    expect(mensajeDeError({ code: 'auth/user-disabled' })).toBe(
+      'Tu cuenta está temporalmente desactivada. Por favor, comunicate con Club Sharks o con soporte. Muchas gracias.',
+    );
+  });
+
   it('usa el mensaje del error de las Cloud Functions (HttpsError) cuando el código no está mapeado', () => {
     // Los errores reales del SDK de Functions son instancias de Error con .code y .message.
     const error = Object.assign(new Error('Código incorrecto.'), {

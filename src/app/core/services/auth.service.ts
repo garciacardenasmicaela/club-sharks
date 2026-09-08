@@ -118,9 +118,25 @@ export class AuthService {
    * autenticado en Firebase Auth ANTES de este chequeo — si `registrarSesion` rechaza acá,
    * hay que deshacer eso con `signOut` para no dejar al socio "medio logueado" (con sesión
    * de Firebase pero sin haber pasado el límite).
+   *
+   * El chequeo de `ficha.activo` de acá abajo es una red de seguridad, no la barrera
+   * principal: `alternarActivoSocio` (del lado del servidor) ya deja la cuenta
+   * deshabilitada en Firebase Auth, así que `signInWithEmailAndPassword` la rechaza sola
+   * con `auth/user-disabled` antes de llegar siquiera a esta línea. Esto cubre el caso de
+   * un socio que ya había quedado con `activo: false` en su ficha ANTES de ese cambio (con
+   * el método viejo, que no tocaba Auth) — sin este chequeo, esas cuentas puntuales
+   * seguirían pudiendo entrar como si nada.
    */
   async ingresar(email: string, password: string): Promise<AppUser | null> {
     const cred = await signInWithEmailAndPassword(this.auth, email.trim().toLowerCase(), password);
+
+    const ficha = await this.users.obtener(cred.user.uid);
+    if (ficha && !ficha.activo) {
+      await signOut(this.auth);
+      throw new Error(
+        'Tu cuenta está temporalmente desactivada. Por favor, comunicate con Club Sharks o con soporte. Muchas gracias.',
+      );
+    }
 
     try {
       await this.registrarSesionActual();
@@ -129,7 +145,6 @@ export class AuthService {
       throw error;
     }
 
-    const ficha = await this.users.obtener(cred.user.uid);
     this._appUser.set(ficha);
     return ficha;
   }

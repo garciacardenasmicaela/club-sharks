@@ -322,6 +322,7 @@ describe('AuthService', () => {
     // F5) aunque el ingreso, desde su perspectiva, haya fallado.
     it('si el servidor rechaza por el límite de 2 dispositivos, deshace el inicio de sesión (signOut) y no deja ficha', async () => {
       signInMock.mockResolvedValue({ user: { uid: 'socio-1' } } as never);
+      obtenerMock.mockResolvedValue(fichaBase()); // activo:true (ver fichaBase): pasa el chequeo de activo
       const error = Object.assign(new Error('Ya tenés sesión iniciada en 2 dispositivos.'), {
         code: 'functions/resource-exhausted',
       });
@@ -332,8 +333,38 @@ describe('AuthService', () => {
       );
 
       expect(signOutMock).toHaveBeenCalled();
-      expect(obtenerMock).not.toHaveBeenCalled();
       expect(service.appUser()).toBeNull();
+    });
+
+    // A pedido: un socio que un admin desactivó no tiene que poder entrar. La barrera
+    // principal es del lado del servidor (alternarActivoSocio deja la cuenta deshabilitada
+    // en Firebase Auth, así que signInWithEmailAndPassword ya la rechaza con
+    // auth/user-disabled) — esto es la red de seguridad para una ficha que haya quedado en
+    // activo:false por el método viejo, antes de que existiera esa barrera.
+    describe('socio desactivado (ficha.activo === false)', () => {
+      it('deshace el inicio de sesión y tira un error con el cartel que tiene que ver, sin registrar el dispositivo', async () => {
+        signInMock.mockResolvedValue({ user: { uid: 'socio-1' } } as never);
+        obtenerMock.mockResolvedValue(fichaBase({ activo: false }));
+
+        await expect(service.ingresar('ana@test.com', 'clave123')).rejects.toThrow(
+          'Tu cuenta está temporalmente desactivada. Por favor, comunicate con Club Sharks o con soporte. Muchas gracias.',
+        );
+
+        expect(signOutMock).toHaveBeenCalled();
+        expect(service.appUser()).toBeNull();
+        // No llega a intentar ocupar un lugar de los 2 dispositivos: ni vale la pena para
+        // una cuenta que de entrada no puede usarse.
+        expect(httpsCallableMock).not.toHaveBeenCalledWith(expect.anything(), 'registrarSesion');
+      });
+
+      it('un socio activo (el caso normal) sí puede entrar', async () => {
+        signInMock.mockResolvedValue({ user: { uid: 'socio-1' } } as never);
+        const ficha = fichaBase({ activo: true });
+        obtenerMock.mockResolvedValue(ficha);
+
+        await expect(service.ingresar('ana@test.com', 'clave123')).resolves.toBe(ficha);
+        expect(signOutMock).not.toHaveBeenCalled();
+      });
     });
   });
 

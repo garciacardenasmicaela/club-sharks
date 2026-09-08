@@ -49,7 +49,7 @@ describe('SociosComponent', () => {
   let component: SociosComponent;
   let listarMock: ReturnType<typeof vi.fn>;
   let buscarMock: ReturnType<typeof vi.fn>;
-  let actualizarMock: ReturnType<typeof vi.fn>;
+  let alternarActivoMock: ReturnType<typeof vi.fn>;
   let eliminarUsuarioMock: ReturnType<typeof vi.fn>;
   let recalcularVigenciaMock: ReturnType<typeof vi.fn>;
   let ajustarMock: ReturnType<typeof vi.fn>;
@@ -68,7 +68,7 @@ describe('SociosComponent', () => {
   beforeEach(() => {
     listarMock = vi.fn().mockResolvedValue([]);
     buscarMock = vi.fn().mockResolvedValue([]);
-    actualizarMock = vi.fn().mockResolvedValue(undefined);
+    alternarActivoMock = vi.fn().mockResolvedValue(undefined);
     eliminarUsuarioMock = vi.fn().mockResolvedValue(undefined);
     recalcularVigenciaMock = vi.fn().mockResolvedValue('silver');
     ajustarMock = vi.fn().mockResolvedValue(undefined);
@@ -79,7 +79,12 @@ describe('SociosComponent', () => {
       providers: [
         {
           provide: UserService,
-          useValue: { listar: listarMock, buscar: buscarMock, actualizar: actualizarMock, eliminar: eliminarUsuarioMock },
+          useValue: {
+            listar: listarMock,
+            buscar: buscarMock,
+            alternarActivo: alternarActivoMock,
+            eliminar: eliminarUsuarioMock,
+          },
         },
         {
           provide: PointsService,
@@ -366,14 +371,14 @@ describe('SociosComponent', () => {
 
     it('desactiva a un socio activo', async () => {
       await component.alternarActivo(socio({ activo: true }));
-      expect(actualizarMock).toHaveBeenCalledWith('socio-1', { activo: false });
+      expect(alternarActivoMock).toHaveBeenCalledWith('socio-1', false);
       expect(alerts.pedido()?.tipo).toBe('ok');
       expect(alerts.pedido()?.mensaje).toContain('desactivado');
     });
 
     it('reactiva a un socio inactivo', async () => {
       await component.alternarActivo(socio({ activo: false }));
-      expect(actualizarMock).toHaveBeenCalledWith('socio-1', { activo: true });
+      expect(alternarActivoMock).toHaveBeenCalledWith('socio-1', true);
       expect(alerts.pedido()?.tipo).toBe('ok');
       expect(alerts.pedido()?.mensaje).toContain('reactivado');
     });

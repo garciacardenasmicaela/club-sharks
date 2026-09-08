@@ -489,7 +489,7 @@ export class SociosComponent {
     this.error.set('');
 
     try {
-      await this.users.actualizar(socio.uid, { activo: !socio.activo });
+      await this.users.alternarActivo(socio.uid, !socio.activo);
       this.alerts.ok(`${nombreCompleto(socio)} quedó ${socio.activo ? 'desactivado' : 'reactivado'}.`);
       await this.cargar();
     } catch (error) {

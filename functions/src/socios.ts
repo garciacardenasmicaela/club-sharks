@@ -72,3 +72,45 @@ export const eliminarSocio = onCall<{ uid: string }>(async (request) => {
 
   return { ok: true, transacciones, cupones, tickets };
 });
+
+/**
+ * Activa/desactiva a un socio. Antes esto era un simple `update({ activo: false })` desde
+ * el cliente: la ficha quedaba marcada, pero la cuenta de Firebase Auth seguía intacta —
+ * un socio "desactivado" podía iniciar sesión y usar el club exactamente igual que
+ * cualquier otro, así que en la práctica "Desactivar" no desactivaba nada de verdad.
+ *
+ * Ahora, además de la ficha, esto deshabilita la cuenta en Firebase Auth
+ * (`disabled: true`): `signInWithEmailAndPassword` la rechaza directo con
+ * `auth/user-disabled` (traducido en el cliente al cartel de "cuenta desactivada"), antes
+ * de que el socio llegue a ver nada del club. `AuthService.ingresar()` del lado del
+ * cliente además vuelve a chequear `activo` en la ficha como red de seguridad — cubre, sin
+ * hacer falta ningún backfill, a los socios que ya habían quedado desactivados con el
+ * método viejo (ficha en false, pero Auth todavía sin el `disabled` puesto).
+ */
+export const alternarActivoSocio = onCall<{ uid: string; activo: boolean }>(async (request) => {
+  const llamadorUid = request.auth?.uid;
+  if (!llamadorUid) throw new HttpsError('unauthenticated', 'Necesitás iniciar sesión.');
+  if (!(await esAdmin(llamadorUid))) {
+    throw new HttpsError('permission-denied', 'Solo un administrador puede hacer esto.');
+  }
+
+  const { uid, activo } = request.data ?? ({} as { uid?: string; activo?: boolean });
+  if (!uid || typeof uid !== 'string' || typeof activo !== 'boolean') {
+    throw new HttpsError('invalid-argument', 'Faltan datos del socio.');
+  }
+  if (uid === llamadorUid && !activo) {
+    throw new HttpsError('failed-precondition', 'No podés desactivar tu propia cuenta desde acá.');
+  }
+
+  const userRef = db.collection('users').doc(uid);
+  if (!(await userRef.get()).exists) throw new HttpsError('not-found', 'No se encontró la ficha del socio.');
+
+  await auth.updateUser(uid, { disabled: !activo }).catch((error) => {
+    // Si la cuenta de Auth ya no existe (alta que nunca se completó, por ejemplo), la
+    // ficha igual se puede marcar — no hay nada más que deshabilitar del otro lado.
+    if (error?.code !== 'auth/user-not-found') throw error;
+  });
+  await userRef.update({ activo });
+
+  return { ok: true };
+});

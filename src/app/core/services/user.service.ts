@@ -159,6 +159,21 @@ export class UserService {
     await fn({ uid });
   }
 
+  /**
+   * Activa/desactiva a un socio. Corre en la Cloud Function `alternarActivoSocio` (no un
+   * `actualizar()` directo a la ficha) porque, además de marcar la ficha, deshabilita la
+   * cuenta en Firebase Auth — eso necesita el SDK de admin, no lo puede hacer el cliente.
+   * Sin esto, "Desactivar" solo marcaba un campo: el socio podía seguir iniciando sesión y
+   * usando el club exactamente igual que cualquier otro.
+   */
+  async alternarActivo(uid: string, activo: boolean): Promise<void> {
+    const fn = httpsCallable<{ uid: string; activo: boolean }, { ok: true }>(
+      this.functions,
+      'alternarActivoSocio',
+    );
+    await fn({ uid, activo });
+  }
+
   async listar(opciones: { tier?: TierId; max?: number } = {}): Promise<AppUser[]> {
     const restricciones = [];
     if (opciones.tier) restricciones.push(where('tier', '==', opciones.tier));

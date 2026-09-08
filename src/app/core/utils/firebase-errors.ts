@@ -10,7 +10,8 @@ const MENSAJES: Record<string, string> = {
   'auth/invalid-credential': 'El correo o la contraseña no son correctos.',
   'auth/too-many-requests': 'Demasiados intentos. Esperá unos minutos y probá de nuevo.',
   'auth/network-request-failed': 'No pudimos conectarnos. Revisá tu conexión.',
-  'auth/user-disabled': 'Esta cuenta está deshabilitada. Escribinos a soporte.',
+  'auth/user-disabled':
+    'Tu cuenta está temporalmente desactivada. Por favor, comunicate con Club Sharks o con soporte. Muchas gracias.',
   // Cambiar el correo (verifyBeforeUpdateEmail, en Mi perfil) es una operación "sensible":
   // Firebase la rechaza si el inicio de sesión no fue reciente. Sin este mensaje, se veía
   // el texto crudo de Firebase, en inglés, sin ninguna pista de qué hacer al respecto.
