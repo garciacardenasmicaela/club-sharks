@@ -18,15 +18,24 @@ function generarCodigo(): string {
  * con el otro correo que le mandamos aparte) — sin la aclaración y el link, tardaba el
  * triple en darse cuenta de qué hacer con el código. A quien se registró solo no hace
  * falta: ya está en /verificar esperándolo en la misma pestaña donde se registró.
+ *
+ * El botón apunta directo a /verificar, no a la portada: esa ruta pide sesión iniciada
+ * (authGuard), así que sin sesión todavía abre el modal de acceso y, apenas inicia sesión
+ * con la contraseña que ya eligió, lo manda derecho de vuelta a /verificar — nunca pasa por
+ * la portada ni por el formulario de registro. Antes el botón mandaba a la portada pelada:
+ * desde ahí no había ninguna pista de qué tocar, y quien no encontraba "Ingresar" corría el
+ * riesgo real de tocar "Registrarme" y reintentar TODO el alta que el administrador ya
+ * había cargado (con los mismos DNI/correo, así que fallaba con "ya está registrado").
  */
 export function plantillaCodigo(nombre: string, codigo: string, altaEnCaja: boolean): string {
   const aviso = altaEnCaja
     ? `
       <p>
-        Te dimos de alta como socio en el local. Junto con este te mandamos otro correo
-        para que elijas tu contraseña — usalo primero si todavía no la elegiste.
+        Te dimos de alta como socio en el local, con todos tus datos ya cargados — no hace
+        falta que te registres de nuevo. Junto con este te mandamos otro correo para que
+        elijas tu contraseña; usalo primero si todavía no la elegiste.
       </p>
-      <p>Después entrá a Club Sharks, iniciá sesión y cargá este código para terminar de verificar tu cuenta:</p>
+      <p>Después iniciá sesión con ese correo y esa contraseña, y cargá este código para terminar de verificar tu cuenta:</p>
     `
     : `<p>Tu código para verificar tu cuenta en Club Sharks es:</p>`;
 
@@ -34,10 +43,10 @@ export function plantillaCodigo(nombre: string, codigo: string, altaEnCaja: bool
     ? `
       <p style="text-align: center; margin: 24px 0 8px;">
         <a
-          href="https://clubsharks.com.ar"
+          href="https://clubsharks.com.ar/verificar"
           style="display: inline-block; background: #1d4ed8; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: bold;"
         >
-          Ir a Club Sharks
+          Iniciar sesión y cargar el código
         </a>
       </p>
     `

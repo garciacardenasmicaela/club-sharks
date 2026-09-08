@@ -23,7 +23,16 @@ describe('plantillaCodigo', () => {
   it('para alta en caja, aclara lo de la contraseña y agrega el link al sitio', () => {
     const html = plantillaCodigo('Ana', '123456', true);
     expect(html).toContain('elijas tu contraseña');
-    expect(html).toContain('https://clubsharks.com.ar');
-    expect(html).toContain('Ir a Club Sharks');
+    expect(html).toContain('https://clubsharks.com.ar/verificar');
+    expect(html).toContain('Iniciar sesión y cargar el código');
+  });
+
+  // Bug real reportado: el botón mandaba a la portada pelada en vez de a /verificar — desde
+  // ahí no había ninguna pista de qué tocar, y quien no encontraba "Ingresar" corría el
+  // riesgo real de tocar "Registrarme" y reintentar TODO el alta que el administrador ya
+  // había cargado (mismo DNI/correo, así que fallaba con "ya está registrado").
+  it('el botón de alta en caja apunta a /verificar, no a la portada pelada', () => {
+    const html = plantillaCodigo('Ana', '123456', true);
+    expect(html).not.toContain('href="https://clubsharks.com.ar"');
   });
 });
