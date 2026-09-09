@@ -166,6 +166,22 @@ describe('DashboardViewComponent', () => {
     });
   });
 
+  // Bug real reportado en vivo: en "Tu nivel actual" solo se veían los créditos
+  // disponibles — nada indicaba cuántos PUNTOS tenía el socio (los que definen el nivel),
+  // y eso confundía "cuánto me falta para subir de nivel" con "cuánto tengo para gastar".
+  describe('puntos vigentes y créditos disponibles, juntos en "Tu nivel actual"', () => {
+    it('muestra los puntos vigentes (definen el nivel) y los créditos disponibles (para canjear)', () => {
+      crear(socioBase({ puntosVigentes: 5000, puntosDisponibles: 1200 }));
+      const puntos: HTMLElement = fixture.nativeElement.querySelector('.level-points strong');
+      const creditos: HTMLElement = fixture.nativeElement.querySelector('.points-balance strong');
+
+      expect(puntos.textContent?.trim()).toBe('5,000');
+      expect(creditos.textContent?.trim()).toBe('1,200');
+      expect(fixture.nativeElement.textContent).toContain('puntos vigentes');
+      expect(fixture.nativeElement.textContent).toContain('créditos disponibles');
+    });
+  });
+
   describe('datos enmascarados', () => {
     it('dniEnmascarado/emailEnmascarado usan las utilidades de mask.ts', () => {
       crear(socioBase({ dni: '30111222', email: 'ana@test.com' }));

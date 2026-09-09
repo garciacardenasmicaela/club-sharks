@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { Component, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import * as QRCode from 'qrcode';
 import { tierDef } from '../../../core/config/club-rules';
@@ -12,7 +13,7 @@ export const PREFIJO_QR_CARNET = 'SHARKS:';
 
 @Component({
   selector: 'app-carnet',
-  imports: [IconComponent, InlineAlertComponent],
+  imports: [DecimalPipe, IconComponent, InlineAlertComponent],
   template: `
     <div class="member-heading panel-heading">
       <div>
@@ -41,8 +42,14 @@ export const PREFIJO_QR_CARNET = 'SHARKS:';
           <div class="pass-body">
             <span class="pass-level" [class]="'badge-' + s.tier">Nivel {{ nivel(s.tier) }}</span>
             <h2>{{ s.nombre }} {{ s.apellido }}</h2>
+            <!-- Puntos (define el nivel) y créditos (lo que se puede canjear) por
+                 separado, a pedido explícito: sin esto, el carnet no aclaraba ninguno de
+                 los dos y se prestaba a confundir "cuánto me falta para el próximo nivel"
+                 con "cuánto tengo para gastar ya". -->
             <dl>
               <div><dt>DNI</dt><dd>{{ dniEnmascarado() }}</dd></div>
+              <div><dt>Puntos vigentes</dt><dd>{{ s.puntosVigentes | number: '1.0-0' }}</dd></div>
+              <div><dt>Créditos disponibles</dt><dd>{{ s.puntosDisponibles | number: '1.0-0' }}</dd></div>
               <div><dt>Socio desde</dt><dd>{{ desde(s.creadoEn) }}</dd></div>
             </dl>
           </div>

@@ -58,6 +58,13 @@ import * as icons from '../icon/lucide-icons';
             <i aria-hidden="true"></i>
           </div>
         </div>
+        <!-- Puntos primero, créditos abajo (pedido explícito): "puntos" define el nivel y
+             lo que falta para el próximo, "créditos" es lo que ya se puede gastar — dos
+             cosas distintas que antes se confundían al no verse las dos juntas acá. -->
+        <div class="level-points">
+          <strong>{{ socio().puntosVigentes | number: '1.0-0' }}</strong>
+          <span>puntos vigentes<br />definen tu nivel</span>
+        </div>
         <div class="points-balance">
           <strong>{{ socio().puntosDisponibles | number: '1.0-0' }}</strong>
           <span>créditos disponibles<br />para canjear</span>

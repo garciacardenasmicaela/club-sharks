@@ -72,6 +72,18 @@ describe('CarnetComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Nivel Silver');
   });
 
+  // Bug real reportado en vivo: el carnet no mostraba ni los puntos (definen el nivel) ni
+  // los créditos (lo que se puede canjear) — nada distinguía uno del otro acá tampoco.
+  it('muestra los puntos vigentes y los créditos disponibles, por separado', () => {
+    appUserSignal.set(socioBase({ puntosVigentes: 25_000, puntosDisponibles: 1200 }));
+    crear();
+    const texto = fixture.nativeElement.textContent;
+    expect(texto).toContain('Puntos vigentes');
+    expect(texto).toContain('25,000');
+    expect(texto).toContain('Créditos disponibles');
+    expect(texto).toContain('1,200');
+  });
+
   it('dibuja el QR con el uid prefijado y las opciones esperadas', async () => {
     appUserSignal.set(socioBase({ uid: 'socio-42' }));
     crear();

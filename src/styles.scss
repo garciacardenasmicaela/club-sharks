@@ -604,6 +604,33 @@ p {
   padding-bottom:1px;
   font-size:.7rem;
   line-height:1.45}
+/* Puntos vigentes (definen el nivel), arriba de los créditos (lo que se puede gastar) —
+   a pedido explícito: sin esto, en "Tu nivel actual" solo se veían los créditos, y
+   confundía a los socios sobre cuántos PUNTOS tenían para el próximo nivel vs. cuántos
+   CRÉDITOS podían canjear ya. Mismo patrón visual que ".points-balance", pero más chico:
+   el número grande de la tarjeta sigue siendo los créditos (la acción principal acá es
+   canjear, no el progreso de nivel — eso ya tiene su propia tarjeta "Próximo nivel"). */
+.level-points {
+  z-index:1;
+  align-items:flex-end;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:18px;
+  display:flex;
+  position:relative}
+.level-points strong {
+  font-family:var(--sk-font-display);
+  letter-spacing:-.03em;
+  font-size:1.7rem;
+  font-weight:700;
+  line-height:.9;
+  min-width:0;
+  overflow-wrap:anywhere}
+.level-points span {
+  color:#a7b5c1;
+  padding-bottom:1px;
+  font-size:.68rem;
+  line-height:1.4}
 .inline-action {
   z-index:1;
   background:0 0;
@@ -1652,6 +1679,8 @@ p {
   width:66px}
 .points-balance strong {
   font-size:4rem}
+.level-points strong {
+  font-size:1.4rem}
 .panel-heading {
   margin-bottom:27px}
 .empty-state {
@@ -1673,7 +1702,11 @@ p {
   align-items:flex-start;
   padding:32px 0}
 .digital-pass {
-  min-height:480px;
+  /* +100px sobre el valor original (480px): la lista de abajo (dl) pasó a una sola
+     columna con 4 filas (antes 2), y el QR está con position:absolute anclado al pie de
+     esta tarjeta — sin agrandarla, las dos filas nuevas (puntos vigentes/créditos
+     disponibles) quedaban tapadas detrás del QR. */
+  min-height:580px;
   padding:25px}
 .pass-top picture {
   width:110px}
@@ -1763,7 +1796,7 @@ p {
 .activity-list dd,.credential-data dd {
   text-align:left}
 .digital-pass {
-  min-height:500px}
+  min-height:630px}
 .pass-qr {
   left:25px;
   right:auto}
