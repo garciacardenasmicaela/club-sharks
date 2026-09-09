@@ -47,6 +47,7 @@ export function plantillaRecuperacion(link: string, bienvenida = false): string 
         Si el botón no funciona, copiá y pegá este enlace en el navegador:<br />
         <a href="${link}">${link}</a>
       </p>
+      ${bienvenida ? '<p style="font-size: 0.85em; color: #555;">Este enlace vence en 1 hora.</p>' : ''}
       ${bienvenida ? '' : '<p>Si vos no lo pediste, ignorá este correo: tu contraseña actual sigue funcionando igual.</p>'}
     </div>
   `;

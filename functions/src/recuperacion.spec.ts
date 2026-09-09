@@ -71,6 +71,21 @@ describe('plantillaRecuperacion', () => {
       const html = plantillaRecuperacion(link, true);
       expect(html).toContain(`href="${link}"`);
     });
+
+    // A pedido explícito: el enlace de "elegir contraseña" del alta en caja usa
+    // generatePasswordResetLink (Firebase), que vence a la hora siempre — un valor fijo de
+    // Firebase, no configurable desde acá. El código de 6 dígitos del autorregistro (ver
+    // verificacion.ts) ya aclaraba su propio vencimiento en el texto ("Vence en 15
+    // minutos"); esto le da la misma claridad al correo de alta en caja, sin tocar el otro.
+    it('con bienvenida, aclara que el enlace vence en 1 hora', () => {
+      const html = plantillaRecuperacion(link, true);
+      expect(html).toContain('vence en 1 hora');
+    });
+
+    it('sin bienvenida (olvidé mi contraseña de siempre), no agrega esa aclaración', () => {
+      const html = plantillaRecuperacion(link);
+      expect(html).not.toContain('vence en 1 hora');
+    });
   });
 
   // A pedido: sin esto, quien elegía una contraseña que no cumplía la regla (misma que
