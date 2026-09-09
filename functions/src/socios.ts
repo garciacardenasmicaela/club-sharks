@@ -1,10 +1,32 @@
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { auth, db } from './admin.js';
+import { registrarMovimientoAdmin } from './historial-admin.js';
 import { AppUser } from './types.js';
 
 async function esAdmin(uid: string): Promise<boolean> {
   const snap = await db.collection('users').doc(uid).get();
   return snap.exists && (snap.data() as AppUser).role === 'admin';
+}
+
+function nombreCompleto(user: Pick<AppUser, 'nombre' | 'apellido'>): string {
+  return `${user.nombre} ${user.apellido}`.trim();
+}
+
+/**
+ * El registro de auditoría es best-effort a propósito: para cuando esto corre, borrar o
+ * activar/desactivar al socio ya se hizo y ya está confirmado — un problema puntual acá
+ * (poco probable: el SDK de admin no pasa por Storage/Firestore Rules) no tiene que
+ * devolverle un error al admin por una acción que en los hechos ya se completó. Queda en
+ * los logs de Cloud Functions si hiciera falta investigar.
+ */
+async function registrarMovimientoBestEffort(
+  ...args: Parameters<typeof registrarMovimientoAdmin>
+): Promise<void> {
+  try {
+    await registrarMovimientoAdmin(...args);
+  } catch (error) {
+    console.error('No se pudo registrar el movimiento en el historial de auditoría', error);
+  }
 }
 
 /**
@@ -70,6 +92,17 @@ export const eliminarSocio = onCall<{ uid: string }>(async (request) => {
   batch.delete(db.collection('dniIndex').doc(socio.dni));
   await batch.commit();
 
+  await registrarMovimientoBestEffort({
+    adminUid: llamadorUid,
+    tipo: 'eliminarSocio',
+    socioUid: uid,
+    socioNombre: nombreCompleto(socio),
+    detalle: `Borró la cuenta de ${nombreCompleto(socio)}.`,
+    monto: null,
+    puntos: null,
+    fecha: new Date().toISOString(),
+  });
+
   return { ok: true, transacciones, cupones, tickets };
 });
 
@@ -103,7 +136,9 @@ export const alternarActivoSocio = onCall<{ uid: string; activo: boolean }>(asyn
   }
 
   const userRef = db.collection('users').doc(uid);
-  if (!(await userRef.get()).exists) throw new HttpsError('not-found', 'No se encontró la ficha del socio.');
+  const snap = await userRef.get();
+  if (!snap.exists) throw new HttpsError('not-found', 'No se encontró la ficha del socio.');
+  const socio = snap.data() as AppUser;
 
   await auth.updateUser(uid, { disabled: !activo }).catch((error) => {
     // Si la cuenta de Auth ya no existe (alta que nunca se completó, por ejemplo), la
@@ -111,6 +146,19 @@ export const alternarActivoSocio = onCall<{ uid: string; activo: boolean }>(asyn
     if (error?.code !== 'auth/user-not-found') throw error;
   });
   await userRef.update({ activo });
+
+  await registrarMovimientoBestEffort({
+    adminUid: llamadorUid,
+    tipo: activo ? 'activarSocio' : 'desactivarSocio',
+    socioUid: uid,
+    socioNombre: nombreCompleto(socio),
+    detalle: activo
+      ? `Reactivó la cuenta de ${nombreCompleto(socio)}.`
+      : `Desactivó la cuenta de ${nombreCompleto(socio)}.`,
+    monto: null,
+    puntos: null,
+    fecha: new Date().toISOString(),
+  });
 
   return { ok: true };
 });

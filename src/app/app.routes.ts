@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
+import { superAdminGuard } from './core/guards/super-admin.guard';
 import { authGuard } from './core/guards/auth.guard';
 import { HomeComponent } from './features/home/home.component';
 import { AdminShellComponent } from './features/admin/admin-shell/admin-shell.component';
@@ -143,6 +144,14 @@ export const routes: Routes = [
         path: 'metricas',
         loadComponent: () =>
           import('./features/admin/metricas/metricas.component').then((m) => m.MetricasComponent),
+      },
+      {
+        // Solo el admin de admins: historial de auditoría de cada admin (compras cargadas,
+        // ajustes de puntos, altas/bajas y borrados), y desde ahí asignar/desasignar el rol.
+        path: 'admins',
+        canActivate: [superAdminGuard],
+        loadComponent: () =>
+          import('./features/admin/admins/admins.component').then((m) => m.AdminsComponent),
       },
       {
         path: 'historial',

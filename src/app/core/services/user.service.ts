@@ -183,4 +183,24 @@ export class UserService {
     const snap = await getDocs(query(this.col(), ...restricciones));
     return snap.docs.map((d) => d.data() as AppUser);
   }
+
+  /** Todos los admins del club (para la sección Admin, visible solo para el admin de admins). */
+  async listarAdmins(): Promise<AppUser[]> {
+    const snap = await getDocs(query(this.col(), where('role', '==', 'admin')));
+    return snap.docs.map((d) => d.data() as AppUser);
+  }
+
+  /**
+   * Asigna o saca el rol de admin a un socio. Corre en la Cloud Function `alternarRolAdmin`
+   * (no un `actualizar()` directo) porque firestore.rules ya no deja tocar `role` en un
+   * update normal — solo el admin de admins puede pedir este cambio, y del lado del
+   * servidor, para que ningún admin común pueda promoverse a sí mismo ni a un cómplice.
+   */
+  async alternarRolAdmin(uid: string, esAdmin: boolean): Promise<void> {
+    const fn = httpsCallable<{ uid: string; esAdmin: boolean }, { ok: true }>(
+      this.functions,
+      'alternarRolAdmin',
+    );
+    await fn({ uid, esAdmin });
+  }
 }

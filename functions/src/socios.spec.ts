@@ -6,10 +6,15 @@ const firestoreFalso = crearFirestoreFalso();
 const updateUserMock = vi.fn().mockResolvedValue(undefined);
 vi.mock('./admin.js', () => ({
   db: firestoreFalso,
-  auth: { updateUser: updateUserMock, deleteUser: vi.fn() },
+  auth: { updateUser: updateUserMock, deleteUser: vi.fn().mockResolvedValue(undefined) },
 }));
 
-const { alternarActivoSocio } = await import('./socios.js');
+const { alternarActivoSocio, eliminarSocio } = await import('./socios.js');
+
+async function movimientosDe(socioUid: string) {
+  const snap = await firestoreFalso.collection('historialAdmin').get();
+  return snap.docs.map((d) => d.data()).filter((m) => m?.['socioUid'] === socioUid);
+}
 
 function pedido(uid: string | undefined, data: Record<string, unknown>): CallableRequest {
   return { auth: uid ? { uid, token: {} as never } : undefined, data } as CallableRequest;
@@ -91,5 +96,63 @@ describe('alternarActivoSocio', () => {
     expect(resultado).toEqual({ ok: true });
     const ficha = await firestoreFalso.collection('users').doc('socio-6').get();
     expect(ficha.data()?.['activo']).toBe(false);
+  });
+
+  // Historial de auditoría de admins (Admin > movimientos): desactivar/reactivar tiene que
+  // quedar registrado con quién lo hizo y a quién, para que un admin de local no pueda
+  // decir "no fui yo".
+  it('deja un movimiento de auditoría al desactivar, y otro distinto al reactivar', async () => {
+    await crearUsuario('admin-7', { role: 'admin', nombre: 'Daniela', apellido: 'Gómez' });
+    await crearUsuario('socio-7', { role: 'socio', activo: true, nombre: 'Juan', apellido: 'Pérez' });
+
+    await alternarActivoSocio.run(pedido('admin-7', { uid: 'socio-7', activo: false }));
+    let movimientos = await movimientosDe('socio-7');
+    expect(movimientos).toHaveLength(1);
+    expect(movimientos[0]).toMatchObject({ adminUid: 'admin-7', adminNombre: 'Daniela Gómez', tipo: 'desactivarSocio' });
+
+    await alternarActivoSocio.run(pedido('admin-7', { uid: 'socio-7', activo: true }));
+    movimientos = await movimientosDe('socio-7');
+    expect(movimientos).toHaveLength(2);
+    expect(movimientos[1]).toMatchObject({ tipo: 'activarSocio' });
+  });
+});
+
+describe('eliminarSocio', () => {
+  it('exige sesión iniciada', async () => {
+    await expect(eliminarSocio.run(pedido(undefined, { uid: 'x' }))).rejects.toThrow('Necesitás iniciar sesión.');
+  });
+
+  it('exige que el llamador sea admin', async () => {
+    await crearUsuario('socio-e1', { role: 'socio' });
+    await expect(eliminarSocio.run(pedido('socio-e1', { uid: 'otro' }))).rejects.toThrow(
+      'Solo un administrador puede borrar socios.',
+    );
+  });
+
+  it('no permite borrar la propia cuenta', async () => {
+    await crearUsuario('admin-e1', { role: 'admin' });
+    await expect(eliminarSocio.run(pedido('admin-e1', { uid: 'admin-e1' }))).rejects.toThrow(
+      'No podés borrar tu propia cuenta desde acá.',
+    );
+  });
+
+  it('borra la ficha y deja un movimiento de auditoría con el nombre del socio borrado', async () => {
+    await crearUsuario('admin-e2', { role: 'admin', nombre: 'Daniela', apellido: 'Gómez' });
+    await crearUsuario('socio-e2', { role: 'socio', nombre: 'Juan', apellido: 'Pérez', dni: '11111111' });
+
+    const resultado = await eliminarSocio.run(pedido('admin-e2', { uid: 'socio-e2' }));
+
+    expect(resultado).toMatchObject({ ok: true });
+    const ficha = await firestoreFalso.collection('users').doc('socio-e2').get();
+    expect(ficha.exists).toBe(false);
+
+    const movimientos = await movimientosDe('socio-e2');
+    expect(movimientos).toHaveLength(1);
+    expect(movimientos[0]).toMatchObject({
+      adminUid: 'admin-e2',
+      adminNombre: 'Daniela Gómez',
+      tipo: 'eliminarSocio',
+      socioNombre: 'Juan Pérez',
+    });
   });
 });

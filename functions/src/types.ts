@@ -20,6 +20,8 @@ export interface AppUser {
   creadoEn: string;
   altaEnCaja: boolean;
   activo: boolean;
+  /** "Admin de admins": ver el comentario largo en el modelo del cliente (user.model.ts). */
+  superAdmin?: boolean;
 }
 
 export interface Reward {
@@ -77,6 +79,31 @@ export interface Campaign {
   destinatarios: number;
   creadaEn: string;
   enviadaEn: string | null;
+}
+
+export type TipoMovimientoAdmin =
+  | 'compra'
+  | 'ajustePuntos'
+  | 'activarSocio'
+  | 'desactivarSocio'
+  | 'eliminarSocio';
+
+/**
+ * Un movimiento de auditoría de un admin. Vive en `historialAdmin`, aparte de
+ * `transactions` — ver el comentario largo en el modelo del cliente
+ * (movimiento-admin.model.ts) sobre por qué tiene que sobrevivir al borrado del socio.
+ */
+export interface MovimientoAdmin {
+  id: string;
+  adminUid: string;
+  adminNombre: string;
+  tipo: TipoMovimientoAdmin;
+  socioUid: string;
+  socioNombre: string;
+  detalle: string;
+  monto: number | null;
+  puntos: number | null;
+  fecha: string;
 }
 
 export interface BirthdayRun {

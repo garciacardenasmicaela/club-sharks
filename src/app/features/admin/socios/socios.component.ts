@@ -194,6 +194,20 @@ function esDniOEmailCompleto(texto: string): boolean {
           }
           {{ socio.activo ? 'Desactivar' : 'Reactivar' }}
         </button>
+        @if (puedeAsignarRolAdmin(socio)) {
+          <button
+            class="btn ghost sm"
+            type="button"
+            [disabled]="ocupado() === socio.uid"
+            (click)="alternarRolAdmin(socio)"
+            title="Solo vos, admin de admins, ves este botón"
+          >
+            @if (accion() === 'rolAdmin' && ocupado() === socio.uid) {
+              <span class="spinner" aria-hidden="true"></span>
+            }
+            {{ socio.role === 'admin' ? 'Sacar admin' : 'Hacer admin' }}
+          </button>
+        }
         <button
           class="btn danger sm btn-icon"
           type="button"
@@ -227,7 +241,7 @@ export class SociosComponent {
   /** uid del socio sobre el que hay una operación en curso. */
   readonly ocupado = signal<string | null>(null);
   /** Cuál de las acciones de fila está en curso, para mostrar el spinner correcto. */
-  readonly accion = signal<'recalcular' | 'ajustar' | 'activar' | 'eliminar' | null>(null);
+  readonly accion = signal<'recalcular' | 'ajustar' | 'activar' | 'eliminar' | 'rolAdmin' | null>(null);
 
   readonly filtro = signal('');
   readonly tierFiltro = signal<TierId | ''>('');
@@ -279,6 +293,15 @@ export class SociosComponent {
 
   nombreTier(tier: TierId): string {
     return tierDef(tier).nombre;
+  }
+
+  /**
+   * El botón de asignar/desasignar admin es solo para el admin de admins — un admin común
+   * ni lo ve. Tampoco se muestra sobre uno mismo (no tiene sentido cambiarse el rol propio
+   * desde acá) ni sobre otro admin de admins (ese rol no se toca desde este botón).
+   */
+  puedeAsignarRolAdmin(socio: AppUser): boolean {
+    return this.auth.esSuperAdmin() && socio.uid !== this.auth.appUser()?.uid && !socio.superAdmin;
   }
 
   private async cargar(): Promise<void> {
@@ -423,6 +446,42 @@ export class SociosComponent {
     try {
       await this.users.alternarActivo(socio.uid, !socio.activo);
       this.alerts.ok(`${nombreCompleto(socio)} quedó ${socio.activo ? 'desactivado' : 'reactivado'}.`);
+      await this.cargar();
+    } catch (error) {
+      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar.');
+    } finally {
+      this.ocupado.set(null);
+      this.accion.set(null);
+    }
+  }
+
+  /** Asigna o saca el rol de admin. Solo lo ve/puede hacer el admin de admins. */
+  async alternarRolAdmin(socio: AppUser): Promise<void> {
+    if (this.ocupado()) return;
+    const nuevoEsAdmin = socio.role !== 'admin';
+
+    const confirmado = await this.alerts.confirmar(
+      nuevoEsAdmin
+        ? `¿Hacer admin a ${nombreCompleto(socio)}?`
+        : `¿Sacarle el rol de admin a ${nombreCompleto(socio)}?`,
+      {
+        sugerencia: nuevoEsAdmin
+          ? 'Va a poder cargar compras, ajustar puntos y administrar el catálogo.'
+          : 'Vuelve a ser un socio común; deja de poder entrar al panel de administración.',
+        textoConfirmar: nuevoEsAdmin ? 'Hacer admin' : 'Sacar admin',
+      },
+    );
+    if (!confirmado) return;
+
+    this.ocupado.set(socio.uid);
+    this.accion.set('rolAdmin');
+    this.error.set('');
+
+    try {
+      await this.users.alternarRolAdmin(socio.uid, nuevoEsAdmin);
+      this.alerts.ok(
+        nuevoEsAdmin ? `${nombreCompleto(socio)} ahora es admin.` : `${nombreCompleto(socio)} ya no es admin.`,
+      );
       await this.cargar();
     } catch (error) {
       this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar.');

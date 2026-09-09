@@ -12,6 +12,15 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // "Admin de admins": ve la sección Admin (historial de auditoría de cada admin) y es el
+    // único que puede asignar/desasignar el rol de admin (ver más abajo, en el `update` de
+    // `users`, y la Cloud Function `alternarRolAdmin`). Se activa a mano en Firestore, nunca
+    // desde acá — no hay ninguna regla que permita escribir este campo desde el cliente.
+    function esSuperAdmin() {
+      return logueado()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.superAdmin == true;
+    }
+
     function esDueno(uid) {
       return logueado() && request.auth.uid == uid;
     }
@@ -33,7 +42,17 @@ service cloud.firestore {
       // Cloud Functions con el SDK de admin, que no pasa por estas reglas. Del lado del
       // cliente, el único campo propio que el socio puede tocar es Mi perfil — nombre,
       // apellido y teléfono, nada más: ni puntos, ni nivel, ni DNI, ni email, ni rol.
-      allow update: if esAdmin() || (
+      //
+      // "role"/"superAdmin" quedan afuera del update de un admin a propósito: antes
+      // cualquier admin podía escribirlos igual que cualquier otro campo (nada se lo
+      // impedía, aunque no hubiera ningún botón en la UI para hacerlo) — un admin de local
+      // podía, en teoría, promoverse a sí mismo o a un cómplice desde la consola del
+      // navegador. Ahora ese cambio pasa siempre por `alternarRolAdmin` (Cloud Function,
+      // solo para el admin de admins).
+      allow update: if (
+        esAdmin() &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'superAdmin'])
+      ) || (
         esDueno(uid) &&
         request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['nombre', 'apellido', 'telefono'])
@@ -138,6 +157,14 @@ service cloud.firestore {
     // otro dispositivo.
     match /sessions/{id} {
       allow read: if esAdmin() || (logueado() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    // Auditoría de acciones de cada admin (compras cargadas, ajustes de puntos, altas/bajas
+    // y borrados) — la escriben las Cloud Functions con el SDK de admin (registrarMovimientoAdmin
+    // en historial-admin.ts); del cliente nadie escribe, y solo el admin de admins la lee.
+    match /historialAdmin/{id} {
+      allow read: if esSuperAdmin();
       allow write: if false;
     }
 

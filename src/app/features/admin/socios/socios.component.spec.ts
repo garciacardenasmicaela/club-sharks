@@ -54,8 +54,10 @@ describe('SociosComponent', () => {
   let recalcularVigenciaMock: ReturnType<typeof vi.fn>;
   let ajustarMock: ReturnType<typeof vi.fn>;
   let historialMock: ReturnType<typeof vi.fn>;
+  let alternarRolAdminMock: ReturnType<typeof vi.fn>;
   let promptSpy: ReturnType<typeof vi.spyOn>;
   let alerts: AlertService;
+  let esSuperAdmin: boolean;
   const operador = socio({ uid: 'admin-1', role: 'admin' });
 
   function crearComponente(): void {
@@ -73,7 +75,9 @@ describe('SociosComponent', () => {
     recalcularVigenciaMock = vi.fn().mockResolvedValue('silver');
     ajustarMock = vi.fn().mockResolvedValue(undefined);
     historialMock = vi.fn().mockResolvedValue([]);
+    alternarRolAdminMock = vi.fn().mockResolvedValue(undefined);
     promptSpy = vi.spyOn(window, 'prompt');
+    esSuperAdmin = false;
 
     TestBed.configureTestingModule({
       providers: [
@@ -84,13 +88,14 @@ describe('SociosComponent', () => {
             buscar: buscarMock,
             alternarActivo: alternarActivoMock,
             eliminar: eliminarUsuarioMock,
+            alternarRolAdmin: alternarRolAdminMock,
           },
         },
         {
           provide: PointsService,
           useValue: { recalcularVigencia: recalcularVigenciaMock, ajustar: ajustarMock, historial: historialMock },
         },
-        { provide: AuthService, useValue: { appUser: () => operador } },
+        { provide: AuthService, useValue: { appUser: () => operador, esSuperAdmin: () => esSuperAdmin } },
       ],
     });
   });
@@ -381,6 +386,80 @@ describe('SociosComponent', () => {
       expect(alternarActivoMock).toHaveBeenCalledWith('socio-1', true);
       expect(alerts.pedido()?.tipo).toBe('ok');
       expect(alerts.pedido()?.mensaje).toContain('reactivado');
+    });
+  });
+
+  describe('puedeAsignarRolAdmin', () => {
+    beforeEach(async () => {
+      listarMock.mockResolvedValue([socio()]);
+      crearComponente();
+      await fixture.whenStable();
+    });
+
+    it('false si el que mira no es el admin de admins', () => {
+      esSuperAdmin = false;
+      expect(component.puedeAsignarRolAdmin(socio())).toBe(false);
+    });
+
+    it('true para un socio común, siendo el admin de admins', () => {
+      esSuperAdmin = true;
+      expect(component.puedeAsignarRolAdmin(socio())).toBe(true);
+    });
+
+    it('false sobre la propia cuenta del admin de admins', () => {
+      esSuperAdmin = true;
+      expect(component.puedeAsignarRolAdmin(socio({ uid: 'admin-1' }))).toBe(false);
+    });
+
+    it('false sobre otro admin de admins', () => {
+      esSuperAdmin = true;
+      expect(component.puedeAsignarRolAdmin(socio({ uid: 'otro-super', superAdmin: true }))).toBe(false);
+    });
+  });
+
+  describe('alternarRolAdmin', () => {
+    beforeEach(async () => {
+      listarMock.mockResolvedValue([socio()]);
+      crearComponente();
+      await fixture.whenStable();
+    });
+
+    function confirmado(s: AppUser): Promise<void> {
+      const promesa = component.alternarRolAdmin(s);
+      alerts.confirmarSi();
+      return promesa;
+    }
+
+    it('antes de asignar, pide confirmación con AlertService', () => {
+      component.alternarRolAdmin(socio());
+      expect(alerts.pedido()?.tipo).toBe('confirmar');
+      expect(alerts.pedido()?.mensaje).toContain('Ana Test');
+    });
+
+    it('si no se confirma, no llama al servicio', async () => {
+      const promesa = component.alternarRolAdmin(socio());
+      alerts.cerrar();
+      await promesa;
+      expect(alternarRolAdminMock).not.toHaveBeenCalled();
+    });
+
+    it('confirmando, hace admin a un socio común', async () => {
+      await confirmado(socio({ role: 'socio' }));
+      expect(alternarRolAdminMock).toHaveBeenCalledWith('socio-1', true);
+      expect(alerts.pedido()?.tipo).toBe('ok');
+      expect(alerts.pedido()?.mensaje).toContain('ahora es admin');
+    });
+
+    it('confirmando, le saca el rol a un admin', async () => {
+      await confirmado(socio({ role: 'admin' }));
+      expect(alternarRolAdminMock).toHaveBeenCalledWith('socio-1', false);
+      expect(alerts.pedido()?.mensaje).toContain('ya no es admin');
+    });
+
+    it('si falla, avisa por AlertService', async () => {
+      alternarRolAdminMock.mockRejectedValue({ code: 'permission-denied' });
+      await confirmado(socio());
+      expect(alerts.pedido()?.tipo).toBe('error');
     });
   });
 

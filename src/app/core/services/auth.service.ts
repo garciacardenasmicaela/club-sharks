@@ -43,6 +43,8 @@ export class AuthService {
   readonly cargando = this._cargando.asReadonly();
   readonly estaLogueado = computed(() => this._appUser() !== null);
   readonly esAdmin = computed(() => this._appUser()?.role === 'admin');
+  /** "Admin de admins": ver el comentario largo en AppUser.superAdmin. */
+  readonly esSuperAdmin = computed(() => this._appUser()?.superAdmin === true);
   /** El código de 6 dígitos ya fue confirmado. */
   readonly estaVerificado = computed(() => this._firebaseUser()?.emailVerified === true);
 

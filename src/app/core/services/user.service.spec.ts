@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Firestore, doc, getDoc, getDocs, runTransaction, updateDoc } from '@angular/fire/firestore';
-import { Functions } from '@angular/fire/functions';
+import { Functions, httpsCallable } from '@angular/fire/functions';
 import { AppUser, RegistroData } from '../models/user.model';
 import { UserService } from './user.service';
 
@@ -22,11 +22,14 @@ vi.mock('@angular/fire/firestore', () => ({
   where: vi.fn(),
 }));
 
+vi.mock('@angular/fire/functions', () => ({ Functions: class {}, httpsCallable: vi.fn() }));
+
 const docMock = vi.mocked(doc);
 const getDocMock = vi.mocked(getDoc);
 const getDocsMock = vi.mocked(getDocs);
 const runTransactionMock = vi.mocked(runTransaction);
 const updateDocMock = vi.mocked(updateDoc);
+const httpsCallableMock = vi.mocked(httpsCallable);
 
 function datosRegistro(overrides: Partial<RegistroData> = {}): RegistroData {
   return {
@@ -154,6 +157,35 @@ describe('UserService', () => {
 
       expect(resultado).toBe(true);
       expect(docMock).toHaveBeenCalledWith(expect.anything(), 'dniIndex', '30111222');
+    });
+  });
+
+  describe('listarAdmins', () => {
+    it('trae solo los usuarios con role admin', async () => {
+      const unAdmin = { uid: 'admin-1', role: 'admin' } as AppUser;
+      getDocsMock.mockResolvedValue({ docs: [{ data: () => unAdmin }] } as never);
+
+      const resultado = await service.listarAdmins();
+
+      expect(resultado).toEqual([unAdmin]);
+    });
+  });
+
+  describe('alternarRolAdmin', () => {
+    it('llama a la Cloud Function "alternarRolAdmin" con el uid y el rol pedido', async () => {
+      const fn = vi.fn().mockResolvedValue({ data: { ok: true } });
+      httpsCallableMock.mockReturnValue(fn as never);
+
+      await service.alternarRolAdmin('socio-1', true);
+
+      expect(fn).toHaveBeenCalledWith({ uid: 'socio-1', esAdmin: true });
+    });
+
+    it('propaga el error de la función tal cual (ej. si no es el admin de admins)', async () => {
+      const fn = vi.fn().mockRejectedValue({ code: 'permission-denied' });
+      httpsCallableMock.mockReturnValue(fn as never);
+
+      await expect(service.alternarRolAdmin('socio-1', false)).rejects.toEqual({ code: 'permission-denied' });
     });
   });
 });

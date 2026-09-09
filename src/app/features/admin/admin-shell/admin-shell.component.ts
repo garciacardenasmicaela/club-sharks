@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import type { IconNode } from 'lucide';
 import { AlertService } from '../../../core/services/alert.service';
@@ -51,7 +51,7 @@ interface TabAdmin {
 
     <nav class="member-nav" aria-label="Secciones de administración">
       <div class="member-shell member-tabs" role="tablist" aria-label="Panel de administración">
-        @for (tab of tabs; track tab.path) {
+        @for (tab of tabs(); track tab.path) {
           <a
             role="tab"
             [routerLink]="tab.path"
@@ -78,16 +78,27 @@ export class AdminShellComponent implements OnInit, OnDestroy {
   protected readonly icons = icons;
   readonly usuario = this.auth.appUser;
 
-  readonly tabs: TabAdmin[] = [
-    { path: '/admin/operaciones', label: 'Operaciones', icon: icons.creditCard },
-    { path: '/admin/socios', label: 'Socios', icon: icons.users },
-    { path: '/admin/premios', label: 'Premios', icon: icons.gift },
-    { path: '/admin/comercios', label: 'Comercios', icon: icons.store },
-    { path: '/admin/comunicacion', label: 'Comunicación', icon: icons.megaphone },
-    { path: '/admin/dashboard', label: 'Dashboard', icon: icons.layoutDashboard },
-    { path: '/admin/metricas', label: 'Métricas', icon: icons.trendingUp },
-    { path: '/admin/soporte', label: 'Soporte', icon: icons.lifeBuoy },
-  ];
+  /**
+   * El tab "Admin" (historial de auditoría de cada admin) solo existe para el admin de
+   * admins — un admin común ni lo ve en el menú ni lo puede tipear en la URL (superAdminGuard
+   * lo manda de vuelta a Operaciones igual).
+   */
+  readonly tabs = computed<TabAdmin[]>(() => {
+    const tabs: TabAdmin[] = [
+      { path: '/admin/operaciones', label: 'Operaciones', icon: icons.creditCard },
+      { path: '/admin/socios', label: 'Socios', icon: icons.users },
+      { path: '/admin/premios', label: 'Premios', icon: icons.gift },
+      { path: '/admin/comercios', label: 'Comercios', icon: icons.store },
+      { path: '/admin/comunicacion', label: 'Comunicación', icon: icons.megaphone },
+      { path: '/admin/dashboard', label: 'Dashboard', icon: icons.layoutDashboard },
+      { path: '/admin/metricas', label: 'Métricas', icon: icons.trendingUp },
+    ];
+    if (this.usuario()?.superAdmin) {
+      tabs.push({ path: '/admin/admins', label: 'Admin', icon: icons.shieldCheck });
+    }
+    tabs.push({ path: '/admin/soporte', label: 'Soporte', icon: icons.lifeBuoy });
+    return tabs;
+  });
 
   ngOnInit(): void {
     document.body.classList.add('tema-admin');

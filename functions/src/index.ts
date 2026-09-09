@@ -10,3 +10,5 @@ export { enviarSoporte } from './soporte.js';
 export { enviarRecuperacionPassword } from './recuperacion.js';
 export { registrarSesion, cerrarSesionDispositivo } from './sesiones.js';
 export { subirFoto, borrarFoto } from './fotos.js';
+export { alternarRolAdmin } from './admins.js';
+export { registrarMovimientoDeTransaccion } from './historial-admin.js';

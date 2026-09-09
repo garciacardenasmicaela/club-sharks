@@ -33,6 +33,14 @@ export interface AppUser {
   /** Alta hecha por caja en vez de auto-registro web. */
   altaEnCaja: boolean;
   activo: boolean;
+  /**
+   * "Admin de admins": puede asignar/desasignar el rol de admin a otros socios y ve el
+   * historial de auditoría de cada admin (Admin > compras cargadas, ajustes de puntos,
+   * altas/bajas y borrados). Opcional porque las fichas ya existentes no lo tienen —
+   * ausente equivale a `false`. Se activa a mano en Firestore, nunca desde la UI: no hay
+   * forma de auto-promoverse ni de promover a otro admin de admins.
+   */
+  superAdmin?: boolean;
 }
 
 /** Datos que carga el socio en el registro web. */

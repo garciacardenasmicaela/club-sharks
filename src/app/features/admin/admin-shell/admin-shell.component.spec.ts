@@ -97,7 +97,7 @@ describe('AdminShellComponent', () => {
   it('incluye un tab de Soporte, mismo canal que usa el socio', () => {
     crear();
     fixture.detectChanges();
-    expect(component.tabs.map((t) => t.path)).toContain('/admin/soporte');
+    expect(component.tabs().map((t) => t.path)).toContain('/admin/soporte');
     expect(fixture.nativeElement.textContent).toContain('Soporte');
   });
 
@@ -107,10 +107,29 @@ describe('AdminShellComponent', () => {
     const links: NodeListOf<HTMLAnchorElement> = fixture.nativeElement.querySelectorAll(
       '.member-tabs a',
     );
-    expect(links.length).toBe(component.tabs.length);
+    expect(links.length).toBe(component.tabs().length);
     expect([...links].map((l) => l.getAttribute('href'))).toEqual(
-      component.tabs.map((t) => t.path),
+      component.tabs().map((t) => t.path),
     );
+  });
+
+  it('sin ser admin de admins, no muestra el tab "Admin"', () => {
+    crear();
+    fixture.detectChanges();
+    expect(component.tabs().map((t) => t.path)).not.toContain('/admin/admins');
+    const links: HTMLAnchorElement[] = [...fixture.nativeElement.querySelectorAll('.member-tabs a')];
+    expect(links.some((l) => l.getAttribute('href') === '/admin/admins')).toBe(false);
+  });
+
+  it('siendo admin de admins, agrega el tab "Admin" entre Métricas y Soporte', () => {
+    usuarioSignal.set(adminFicha({ superAdmin: true }));
+    crear();
+    fixture.detectChanges();
+
+    const paths = component.tabs().map((t) => t.path);
+    expect(paths).toContain('/admin/admins');
+    expect(paths.indexOf('/admin/admins')).toBeGreaterThan(paths.indexOf('/admin/metricas'));
+    expect(paths.indexOf('/admin/admins')).toBeLessThan(paths.indexOf('/admin/soporte'));
   });
 
   it('marca como activo solo el tab que corresponde a la ruta actual', async () => {
