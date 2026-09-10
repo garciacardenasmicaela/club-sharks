@@ -5,8 +5,8 @@ export type TipoAlerta = 'ok' | 'error' | 'confirmar';
 export interface PedidoAlerta {
   tipo: TipoAlerta;
   mensaje: string;
-  /** En 'error': qué hacer mientras tanto (ej. ajustar puntos a mano desde Socios) además
-   *  de escribirle a soporte. En 'ok': una aclaración secundaria opcional (ej. dónde
+  /** En 'error': qué hacer mientras tanto (ej. reintentar más tarde) además de avisarle a
+   *  soporte. En 'ok': una aclaración secundaria opcional (ej. dónde
    *  volver a ver el código de un cupón ya canjeado). En 'confirmar': por qué conviene
    *  pensarlo dos veces (ej. "esto no se puede deshacer"). */
   sugerencia?: string;

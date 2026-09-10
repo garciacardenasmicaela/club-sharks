@@ -17,7 +17,7 @@ import {
   puntosPorCompra,
   tierPorPuntos,
 } from '../config/club-rules';
-import { Transaction, TransactionType } from '../models/transaction.model';
+import { Transaction } from '../models/transaction.model';
 import { AppUser, TierId } from '../models/user.model';
 
 export interface ResultadoCompra {
@@ -97,53 +97,6 @@ export class PointsService {
         tierNuevo,
         subioDeNivel: tierNuevo !== socio.tier,
       } satisfies ResultadoCompra;
-    });
-  }
-
-  /** Ajuste manual de puntos desde el panel, positivo o negativo. */
-  async ajustar(
-    uid: string,
-    puntos: number,
-    descripcion: string,
-    operadorUid: string,
-    tipo: TransactionType = 'ajuste',
-  ): Promise<void> {
-    if (!Number.isInteger(puntos) || puntos === 0) {
-      throw new Error('El ajuste debe ser un número entero distinto de cero.');
-    }
-
-    const tierActual = await this.tierActual(uid);
-    const vigentesPrevios = await this.sumarPuntosVigentes(uid, tierActual);
-    const movimientoRef = doc(this.transaccionesCol());
-
-    await runTransaction(this.firestore, async (tx) => {
-      const userRef = doc(this.firestore, 'users', uid);
-      const snap = await tx.get(userRef);
-      if (!snap.exists()) throw new Error('No se encontró la ficha del socio.');
-
-      const socio = snap.data() as AppUser;
-      const disponibles = socio.puntosDisponibles + puntos;
-      if (disponibles < 0) throw new Error('El socio no tiene puntos suficientes para ese ajuste.');
-
-      // Un ajuste negativo corrige un error de carga, así que también sale de la ventana.
-      const vigentes = Math.max(0, vigentesPrevios + puntos);
-
-      tx.update(userRef, {
-        puntosDisponibles: disponibles,
-        puntosHistoricos: Math.max(0, socio.puntosHistoricos + Math.max(0, puntos)),
-        puntosVigentes: vigentes,
-        tier: tierPorPuntos(vigentes),
-      });
-
-      tx.set(movimientoRef, {
-        uid,
-        tipo,
-        monto: null,
-        puntos,
-        descripcion,
-        operadorUid,
-        fecha: new Date().toISOString(),
-      } satisfies Omit<Transaction, 'id'>);
     });
   }
 

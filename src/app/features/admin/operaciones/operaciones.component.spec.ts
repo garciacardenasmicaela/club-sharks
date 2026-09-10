@@ -331,7 +331,7 @@ describe('OperacionesComponent', () => {
       expect(alerts.pedido()?.mensaje).toContain('¡Subió a nivel Silver!');
     });
 
-    it('si falla, avisa por AlertService con sugerencia de ajustar a mano y contactar soporte, y no toca la ficha en pantalla', async () => {
+    it('si falla, avisa por AlertService con sugerencia de contactar soporte, y no toca la ficha en pantalla', async () => {
       const socioActual = socioBase({ uid: 'socio-9' });
       component.socio.set(socioActual);
       registrarCompraMock.mockRejectedValue({ code: 'unavailable' });
@@ -340,7 +340,7 @@ describe('OperacionesComponent', () => {
 
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toContain('No pudimos conectarnos con el servidor. Probá de nuevo.');
-      expect(alerts.pedido()?.sugerencia).toContain('Ajustar puntos');
+      expect(alerts.pedido()?.sugerencia).toContain('soporte');
       expect(component.socio()).toEqual(socioActual);
       expect(component.registrando()).toBe(false);
     });

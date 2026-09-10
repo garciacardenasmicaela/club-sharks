@@ -34,14 +34,16 @@ export async function registrarMovimientoAdmin(
 }
 
 /**
- * Cada compra cargada y cada ajuste manual de puntos ya queda en `transactions` con el uid
- * de quien lo cargó (`operadorUid`) — este trigger arma el historial de auditoría a partir
- * de eso, sin tocar ningún flujo existente: ni Operaciones ("Cargar compra") ni Socios
- * ("Ajustar puntos") saben que esto existe, siguen escribiendo en `transactions` exactamente
- * igual que antes.
+ * Cada compra cargada queda en `transactions` con el uid de quien la cargó
+ * (`operadorUid`) — este trigger arma el historial de auditoría a partir de eso, sin tocar
+ * ningún flujo existente: Operaciones ("Cargar compra") no sabe que esto existe, sigue
+ * escribiendo en `transactions` exactamente igual que antes.
  *
- * Los canjes (`tipo: 'canje'`) y los créditos de cumpleaños (`tipo: 'cumpleanos'`) no tienen
- * operador — los genera el sistema — así que quedan afuera solos.
+ * El chequeo de `tipo === 'ajuste'` queda por si algún día vuelve a existir un ajuste manual
+ * con operador (el botón "Ajustar puntos" en Socios se sacó — confundía puntos con
+ * créditos — así que hoy nadie genera ese tipo). Los canjes (`tipo: 'canje'`) y los créditos
+ * de cumpleaños (`tipo: 'cumpleanos'`) tampoco tienen operador — los genera el sistema — así
+ * que quedan afuera solos.
  */
 export const registrarMovimientoDeTransaccion = onDocumentCreated('transactions/{id}', async (event) => {
   const snap = event.data;

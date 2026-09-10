@@ -52,10 +52,8 @@ describe('SociosComponent', () => {
   let alternarActivoMock: ReturnType<typeof vi.fn>;
   let eliminarUsuarioMock: ReturnType<typeof vi.fn>;
   let recalcularVigenciaMock: ReturnType<typeof vi.fn>;
-  let ajustarMock: ReturnType<typeof vi.fn>;
   let historialMock: ReturnType<typeof vi.fn>;
   let alternarRolAdminMock: ReturnType<typeof vi.fn>;
-  let promptSpy: ReturnType<typeof vi.spyOn>;
   let alerts: AlertService;
   let esSuperAdmin: boolean;
   const operador = socio({ uid: 'admin-1', role: 'admin' });
@@ -73,10 +71,8 @@ describe('SociosComponent', () => {
     alternarActivoMock = vi.fn().mockResolvedValue(undefined);
     eliminarUsuarioMock = vi.fn().mockResolvedValue(undefined);
     recalcularVigenciaMock = vi.fn().mockResolvedValue('silver');
-    ajustarMock = vi.fn().mockResolvedValue(undefined);
     historialMock = vi.fn().mockResolvedValue([]);
     alternarRolAdminMock = vi.fn().mockResolvedValue(undefined);
-    promptSpy = vi.spyOn(window, 'prompt');
     esSuperAdmin = false;
 
     TestBed.configureTestingModule({
@@ -93,7 +89,7 @@ describe('SociosComponent', () => {
         },
         {
           provide: PointsService,
-          useValue: { recalcularVigencia: recalcularVigenciaMock, ajustar: ajustarMock, historial: historialMock },
+          useValue: { recalcularVigencia: recalcularVigenciaMock, historial: historialMock },
         },
         { provide: AuthService, useValue: { appUser: () => operador, esSuperAdmin: () => esSuperAdmin } },
       ],
@@ -297,73 +293,6 @@ describe('SociosComponent', () => {
       expect(alerts.pedido()?.tipo).toBe('error');
       expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
       expect(component.ocupado()).toBeNull();
-    });
-  });
-
-  describe('ajustar', () => {
-    beforeEach(async () => {
-      listarMock.mockResolvedValue([socio()]);
-      crearComponente();
-      await fixture.whenStable();
-    });
-
-    /** ajustar() primero muestra (y espera a que se cierre) una aclaración de que esto
-     *  modifica el TOTAL de puntos, no carga una compra — acá simulamos que el operador ya
-     *  la leyó y la cerró, para poder probar el resto del flujo. */
-    function ajustarConfirmado(s: AppUser = socio()): Promise<void> {
-      const promesa = component.ajustar(s);
-      alerts.cerrar();
-      return promesa;
-    }
-
-    it('antes de pedir el monto, aclara que se modifica el total de puntos y no se carga una compra', () => {
-      component.ajustar(socio());
-      expect(alerts.pedido()?.tipo).toBe('ok');
-      expect(alerts.pedido()?.mensaje).toContain('total de puntos');
-      expect(alerts.pedido()?.mensaje).toContain('no a cargar una compra');
-    });
-
-    it('si se cancela el prompt de puntos, no llama al servicio', async () => {
-      promptSpy.mockReturnValueOnce(null);
-      await ajustarConfirmado();
-      expect(ajustarMock).not.toHaveBeenCalled();
-    });
-
-    it('con un valor no entero o en cero, avisa por AlertService y no llama al servicio', async () => {
-      promptSpy.mockReturnValueOnce('0');
-      await ajustarConfirmado();
-
-      expect(alerts.pedido()?.tipo).toBe('error');
-      expect(alerts.pedido()?.mensaje).toBe('El ajuste tiene que ser un número entero distinto de cero.');
-      expect(ajustarMock).not.toHaveBeenCalled();
-    });
-
-    it('sin motivo, avisa por AlertService y no llama al servicio', async () => {
-      promptSpy.mockReturnValueOnce('50').mockReturnValueOnce('   ');
-      await ajustarConfirmado();
-
-      expect(alerts.pedido()?.tipo).toBe('error');
-      expect(alerts.pedido()?.mensaje).toBe('El ajuste necesita un motivo.');
-      expect(ajustarMock).not.toHaveBeenCalled();
-    });
-
-    it('con datos válidos, ajusta los puntos a nombre del operador logueado', async () => {
-      promptSpy.mockReturnValueOnce('-50').mockReturnValueOnce('Corrección de carga');
-      await ajustarConfirmado();
-
-      expect(ajustarMock).toHaveBeenCalledWith('socio-1', -50, 'Corrección de carga', 'admin-1');
-      expect(alerts.pedido()?.tipo).toBe('ok');
-      expect(alerts.pedido()?.mensaje).toContain('Ana Test');
-    });
-
-    it('si falla, avisa por AlertService', async () => {
-      promptSpy.mockReturnValueOnce('50').mockReturnValueOnce('motivo');
-      ajustarMock.mockRejectedValue({ code: 'unavailable' });
-
-      await ajustarConfirmado();
-
-      expect(alerts.pedido()?.tipo).toBe('error');
-      expect(alerts.pedido()?.mensaje).toBe('No pudimos conectarnos con el servidor. Probá de nuevo.');
     });
   });
 

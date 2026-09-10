@@ -119,8 +119,8 @@ function esDniOEmailCompleto(texto: string): boolean {
           <li>Buscá por nombre, DNI o correo, o filtrá por nivel.</li>
           <li>La flecha de cada socio despliega sus últimas 3 compras, con fecha y monto.</li>
           <li>"Recalcular" reaplica la regla de los 6 meses y reacomoda el nivel del socio.</li>
-          <li>"Ajustar puntos" suma o resta puntos a mano, por ejemplo para corregir un error.</li>
           <li>"Desactivar" bloquea al socio sin borrar su historial; 🗑 lo elimina para siempre.</li>
+          <li>Si los puntos o créditos de un socio están mal, avisale a soporte para corregirlos.</li>
         </ul>
       </div>
 
@@ -171,17 +171,6 @@ function esDniOEmailCompleto(texto: string): boolean {
             <span class="spinner" aria-hidden="true"></span>
           }
           Recalcular
-        </button>
-        <button
-          class="btn ghost sm"
-          type="button"
-          [disabled]="ocupado() === socio.uid"
-          (click)="ajustar(socio)"
-        >
-          @if (accion() === 'ajustar' && ocupado() === socio.uid) {
-            <span class="spinner" aria-hidden="true"></span>
-          }
-          Ajustar puntos
         </button>
         <button
           class="btn ghost sm"
@@ -241,7 +230,7 @@ export class SociosComponent {
   /** uid del socio sobre el que hay una operación en curso. */
   readonly ocupado = signal<string | null>(null);
   /** Cuál de las acciones de fila está en curso, para mostrar el spinner correcto. */
-  readonly accion = signal<'recalcular' | 'ajustar' | 'activar' | 'eliminar' | 'rolAdmin' | null>(null);
+  readonly accion = signal<'recalcular' | 'activar' | 'eliminar' | 'rolAdmin' | null>(null);
 
   readonly filtro = signal('');
   readonly tierFiltro = signal<TierId | ''>('');
@@ -393,50 +382,6 @@ export class SociosComponent {
     }
   }
 
-  async ajustar(socio: AppUser): Promise<void> {
-    // Aclaración previa con el AlertComponent, no un window.alert(): en Operaciones se
-    // "carga una compra", acá se pisa directamente el TOTAL de puntos del socio — son
-    // acciones distintas y fáciles de confundir si no se lo decimos antes de pedir el monto.
-    await this.alerts.avisar(
-      `Vas a modificar el total de puntos de ${nombreCompleto(socio)}, no a cargar una compra nueva.`,
-      'Usá esto solo para corregir un error puntual.',
-    );
-
-    const ingresado = prompt(
-      `Ajuste de puntos para ${nombreCompleto(socio)}.\nUsá un número negativo para descontar.`,
-      '0',
-    );
-    if (ingresado === null) return;
-
-    const puntos = Number(ingresado);
-    if (!Number.isInteger(puntos) || puntos === 0) {
-      this.alerts.error('El ajuste tiene que ser un número entero distinto de cero.');
-      return;
-    }
-
-    const motivo = prompt('Motivo del ajuste (queda en el historial del socio):') ?? '';
-    if (!motivo.trim()) {
-      this.alerts.error('El ajuste necesita un motivo.');
-      return;
-    }
-
-    if (this.ocupado()) return;
-    this.ocupado.set(socio.uid);
-    this.accion.set('ajustar');
-    this.error.set('');
-
-    try {
-      await this.points.ajustar(socio.uid, puntos, motivo.trim(), this.auth.appUser()!.uid);
-      this.alerts.ok(`Ajuste aplicado a ${nombreCompleto(socio)}.`);
-      await this.cargar();
-    } catch (error) {
-      this.alerts.error(mensajeDeError(error), 'Avisale a soporte antes de reintentar el ajuste.');
-    } finally {
-      this.ocupado.set(null);
-      this.accion.set(null);
-    }
-  }
-
   async alternarActivo(socio: AppUser): Promise<void> {
     if (this.ocupado()) return;
     this.ocupado.set(socio.uid);
@@ -466,7 +411,7 @@ export class SociosComponent {
         : `¿Sacarle el rol de admin a ${nombreCompleto(socio)}?`,
       {
         sugerencia: nuevoEsAdmin
-          ? 'Va a poder cargar compras, ajustar puntos y administrar el catálogo.'
+          ? 'Va a poder cargar compras y administrar el catálogo.'
           : 'Vuelve a ser un socio común; deja de poder entrar al panel de administración.',
         textoConfirmar: nuevoEsAdmin ? 'Hacer admin' : 'Sacar admin',
       },

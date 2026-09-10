@@ -499,7 +499,7 @@ export class OperacionesComponent implements OnDestroy {
     } catch (error) {
       this.alerts.error(
         `No pudimos acreditar la compra de ${nombreCompleto(socio)}. ${mensajeDeError(error)}`,
-        'Si el socio ya abonó, ajustá los puntos a mano desde Socios → "Ajustar puntos" mientras se resuelve, y avisale a soporte.',
+        'Si el socio ya abonó, avisale a soporte para que corrija el saldo a mano mientras se resuelve.',
       );
     } finally {
       this.registrando.set(false);
