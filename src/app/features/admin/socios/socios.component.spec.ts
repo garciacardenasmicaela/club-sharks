@@ -172,6 +172,51 @@ describe('SociosComponent', () => {
     });
   });
 
+  // Pedido real: con miles de socios cargados, pintarlos todos de una hacía la pantalla
+  // interminable — acá se corta la lista visible de a 10, con un botón para pedir más.
+  describe('visibles / "Cargar más" (paginación de la lista)', () => {
+    const muchos = Array.from({ length: 25 }, (_, i) =>
+      socio({ uid: `s${i}`, nombre: `Socio${i}`, dni: String(30000000 + i), email: `s${i}@test.com` }),
+    );
+
+    beforeEach(async () => {
+      listarMock.mockResolvedValue(muchos);
+      crearComponente();
+      await fixture.whenStable();
+    });
+
+    it('de entrada solo muestra los primeros 10, aunque haya muchos más cargados', () => {
+      expect(component.visibles().length).toBe(10);
+      expect(component.visibles()).toEqual(muchos.slice(0, 10));
+    });
+
+    it('"Cargar más" suma 10 más cada vez, hasta agotar la lista', () => {
+      component.cargarMas();
+      expect(component.visibles().length).toBe(20);
+
+      component.cargarMas();
+      expect(component.visibles().length).toBe(25); // los 25 que hay, no se pasa de largo
+    });
+
+    it('cambiar el filtro de texto vuelve a arrancar en los primeros 10', async () => {
+      component.cargarMas(); // ahora hay 20 visibles
+      component.filtro.set('Socio1');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.cantidadVisible()).toBe(10);
+    });
+
+    it('cambiar el filtro de nivel también reinicia la paginación', async () => {
+      component.cargarMas();
+      component.tierFiltro.set('gold');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.cantidadVisible()).toBe(10);
+    });
+  });
+
   // Bug que estos tests evitan reintroducir: `listar()` solo trae los MAX_SOCIOS más
   // recientes — un socio de antes de esa tanda no está en `socios()` y el filtro de arriba
   // (que solo mira la lista ya cargada) nunca lo va a encontrar, aunque exista de verdad.

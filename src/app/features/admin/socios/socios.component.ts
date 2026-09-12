@@ -17,6 +17,12 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
  *  ver el comentario en `cargar()`. */
 const MAX_SOCIOS = 5000;
 
+/** Cuántas tarjetas se muestran de entrada (y cuántas más se suman por cada "Cargar más").
+ *  Sin esto, con miles de socios cargados la pantalla termina siendo una tira infinita de
+ *  tarjetas — pesada de renderizar y de recorrer, aunque los datos ya estén todos en
+ *  memoria del lado del cliente. */
+const TAMANIO_PAGINA = 10;
+
 /** Un DNI (7-9 dígitos) o un correo con forma de correo, tipeado entero — no cualquier
  *  fragmento suelto: dispararía una consulta al servidor en cada letra mientras el
  *  operador todavía está escribiendo un DNI o correo a medio terminar. */
@@ -32,7 +38,12 @@ function esDniOEmailCompleto(texto: string): boolean {
     <section class="page">
 
       <h1>Socios</h1>
-      <p class="lead">{{ socios().length }} socios registrados.</p>
+      <p class="lead">
+        {{ socios().length }} socios registrados.
+        @if (visibles().length < filtrados().length) {
+          Mostrando {{ visibles().length }} de {{ filtrados().length }}.
+        }
+      </p>
 
       @if (error()) {
         <app-inline-alert>{{ error() }}</app-inline-alert>
@@ -68,7 +79,7 @@ function esDniOEmailCompleto(texto: string): boolean {
              el diseño de tarjetas que ya se usaba en mobile/tablet y prefirió unificar todo
              a eso en vez de mantener la tabla en escritorio. -->
         <div class="socios-cards">
-          @for (socio of filtrados(); track socio.uid) {
+          @for (socio of visibles(); track socio.uid) {
             <article class="card socio-card">
               <div class="socio-card-top">
                 <div>
@@ -111,12 +122,19 @@ function esDniOEmailCompleto(texto: string): boolean {
             </article>
           }
         </div>
+
+        @if (visibles().length < filtrados().length) {
+          <button class="btn ghost cargar-mas" type="button" (click)="cargarMas()">
+            Cargar 10 más ({{ filtrados().length - visibles().length }} sin mostrar)
+          </button>
+        }
       }
 
       <div class="ayuda-admin">
         <strong>Cómo funciona</strong>
         <ul>
           <li>Buscá por nombre, DNI o correo, o filtrá por nivel.</li>
+          <li>La lista muestra de a 10 socios — "Cargar 10 más" trae el resto de a poco.</li>
           <li>La flecha de cada socio despliega sus últimas 3 compras, con fecha y monto.</li>
           <li>"Recalcular" reaplica la regla de los 6 meses y reacomoda el nivel del socio.</li>
           <li>"Desactivar" bloquea al socio sin borrar su historial; 🗑 lo elimina para siempre.</li>
@@ -250,6 +268,16 @@ export class SociosComponent {
     });
   });
 
+  /** Cuántos de `filtrados()` se renderizan por ahora. Con miles de socios, pintar TODAS
+   *  las tarjetas de una hacía la pantalla interminable y pesada de recorrer — esto la
+   *  corta de a `TAMANIO_PAGINA`, aunque los datos ya estén todos cargados en memoria. */
+  readonly cantidadVisible = signal(TAMANIO_PAGINA);
+  readonly visibles = computed(() => this.filtrados().slice(0, this.cantidadVisible()));
+
+  cargarMas(): void {
+    this.cantidadVisible.update((n) => n + TAMANIO_PAGINA);
+  }
+
   /** Textos de filtro que ya dispararon `buscarExacto` (con o sin resultado), para no
    *  repetir la misma búsqueda en el servidor en cada `computed()` que se recalcula. */
   private readonly yaBuscados = new Set<string>();
@@ -264,6 +292,16 @@ export class SociosComponent {
 
   constructor() {
     this.cargar();
+
+    // Cada vez que cambia el filtro (texto o nivel) la paginación vuelve a arrancar desde
+    // los primeros 10 — sin esto, buscar algo nuevo después de haber cargado varias tandas
+    // dejaba la cantidad visible "pegada" en lo que fuera antes, mostrando de una un montón
+    // de resultados del filtro nuevo en vez de la misma tira corta de siempre.
+    effect(() => {
+      this.filtro();
+      this.tierFiltro();
+      this.cantidadVisible.set(TAMANIO_PAGINA);
+    });
 
     // `listar()` trae como mucho los MAX_SOCIOS más recientes: un socio de hace tiempo
     // (de antes de que hubiera tantas altas nuevas) puede no estar en esa tanda y quedar
