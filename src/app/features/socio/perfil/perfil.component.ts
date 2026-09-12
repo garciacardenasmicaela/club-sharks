@@ -7,6 +7,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
 import { enmascararDni } from '../../../core/utils/mask';
+import { dominioDeCorreoValidator, telefonoArgentinoValidator } from '../../../core/utils/validators';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import * as icons from '../../../shared/components/icon/lucide-icons';
 
@@ -77,11 +78,16 @@ import * as icons from '../../../shared/components/icon/lucide-icons';
             <label for="telefono">
               <span>Teléfono</span>
               <input id="telefono" formControlName="telefono" type="tel" autocomplete="tel" [readonly]="!editando()" />
+              @if (telefonoInvalido()) {
+                <span class="error">Ese teléfono no parece válido. Revisá el código de área y que no tenga letras.</span>
+              }
             </label>
             <label for="email">
               <span>Email</span>
               <input id="email" formControlName="email" type="email" autocomplete="email" [readonly]="!editando()" />
-              @if (emailInvalido()) {
+              @if (form.controls.email.hasError('dominioSospechoso') && form.controls.email.touched) {
+                <span class="error">¿Quisiste decir {{ form.controls.email.errors?.['dominioSospechoso'] }}?</span>
+              } @else if (emailInvalido()) {
                 <span class="error">Ingresá un correo válido.</span>
               }
             </label>
@@ -122,8 +128,8 @@ export class PerfilComponent {
   readonly dniEnmascarado = computed(() => enmascararDni(this.socio()?.dni ?? ''));
 
   readonly form = this.fb.nonNullable.group({
-    telefono: ['', Validators.required],
-    email: ['', [Validators.required, Validators.email]],
+    telefono: ['', [Validators.required, telefonoArgentinoValidator()]],
+    email: ['', [Validators.required, Validators.email, dominioDeCorreoValidator()]],
   });
 
   constructor() {
@@ -156,6 +162,11 @@ export class PerfilComponent {
 
   emailInvalido(): boolean {
     const control = this.form.controls.email;
+    return control.invalid && control.touched;
+  }
+
+  telefonoInvalido(): boolean {
+    const control = this.form.controls.telefono;
     return control.invalid && control.touched;
   }
 

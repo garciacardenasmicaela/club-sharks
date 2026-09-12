@@ -219,4 +219,31 @@ describe('PerfilComponent', () => {
       expect(actualizarMock).not.toHaveBeenCalled();
     });
   });
+
+  // Caso real reportado: al recrear a mano una cuenta borrada por un typo, se volvió a
+  // tipear mal el dominio del correo ("gmail.comc" en vez de "gmail.com") — mismo
+  // validador compartido que en alta en caja y en el registro propio.
+  describe('validación de teléfono y dominio de correo', () => {
+    it('un teléfono con letras o demasiado corto queda inválido', () => {
+      crear();
+      component.alternarEdicion();
+      const telefono = component.form.controls.telefono;
+
+      telefono.setValue('381abcd234');
+      telefono.markAsTouched();
+      expect(component.telefonoInvalido()).toBe(true);
+    });
+
+    it('un dominio casi correcto de un proveedor conocido queda inválido y sugiere la corrección', () => {
+      crear();
+      component.alternarEdicion();
+      const email = component.form.controls.email;
+
+      email.setValue('ana@gmail.comc');
+      email.markAsTouched();
+
+      expect(email.hasError('dominioSospechoso')).toBe(true);
+      expect(email.errors?.['dominioSospechoso']).toBe('ana@gmail.com');
+    });
+  });
 });

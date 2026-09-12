@@ -11,6 +11,7 @@ import { CouponService } from '../../../core/services/coupon.service';
 import { PointsService } from '../../../core/services/points.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { dominioDeCorreoValidator, telefonoArgentinoValidator } from '../../../core/utils/validators';
 import { InlineAlertComponent } from '../../../shared/components/inline-alert/inline-alert.component';
 import { SelectorFechaComponent } from '../../../shared/components/selector-fecha/selector-fecha.component';
 import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
@@ -181,9 +182,11 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
               </div>
               <div class="field">
                 <label for="alta-telefono">Teléfono</label>
-                <input id="alta-telefono" formControlName="telefono" inputmode="tel" />
-                @if (invalido(altaForm, 'telefono')) {
+                <input id="alta-telefono" formControlName="telefono" inputmode="tel" placeholder="3815551234" />
+                @if (altaForm.controls.telefono.hasError('required') && altaForm.controls.telefono.touched) {
                   <span class="error">Ingresá un teléfono de contacto.</span>
+                } @else if (altaForm.controls.telefono.hasError('telefonoInvalido') && altaForm.controls.telefono.touched) {
+                  <span class="error">Ese teléfono no parece válido. Revisá el código de área y que no tenga letras.</span>
                 }
               </div>
               <div class="field">
@@ -196,7 +199,9 @@ import { PREFIJO_QR_CARNET } from '../../socio/carnet/carnet.component';
               <div class="field">
                 <label for="alta-email">Correo</label>
                 <input id="alta-email" type="email" formControlName="email" />
-                @if (invalido(altaForm, 'email')) {
+                @if (altaForm.controls.email.hasError('dominioSospechoso') && altaForm.controls.email.touched) {
+                  <span class="error">¿Quisiste decir {{ altaForm.controls.email.errors?.['dominioSospechoso'] }}? Revisá el dominio del correo.</span>
+                } @else if (invalido(altaForm, 'email')) {
                   <span class="error">Ingresá un correo válido.</span>
                 }
               </div>
@@ -269,9 +274,9 @@ export class OperacionesComponent implements OnDestroy {
     nombre: ['', Validators.required],
     apellido: ['', Validators.required],
     dni: ['', [Validators.required, Validators.pattern(/^\d{7,9}$/)]],
-    telefono: ['', Validators.required],
+    telefono: ['', [Validators.required, telefonoArgentinoValidator()]],
     fechaNacimiento: ['', Validators.required],
-    email: ['', [Validators.required, Validators.email]],
+    email: ['', [Validators.required, Validators.email, dominioDeCorreoValidator()]],
   });
 
   invalido(form: { get(campo: string): AbstractControl | null }, campo: string): boolean {

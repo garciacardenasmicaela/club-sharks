@@ -536,6 +536,19 @@ describe('OperacionesComponent', () => {
       expect(altaEnCajaMock).not.toHaveBeenCalled();
     });
 
+    // Caso real reportado: dando de alta a un socio por teléfono, se tipeó "gmail.comc" en
+    // vez de "gmail.com" — nada frenaba un dominio mal escrito de un proveedor conocido.
+    it('con un teléfono mal escrito o un dominio de correo casi correcto, queda inválido', () => {
+      completarFormularioValido();
+      component.altaForm.patchValue({ telefono: '381abc1234' });
+      expect(component.altaForm.invalid).toBe(true);
+
+      component.altaForm.patchValue({ telefono: '3815550000', email: 'beto@gmail.comc' });
+      expect(component.altaForm.controls.email.hasError('dominioSospechoso')).toBe(true);
+      expect(component.altaForm.controls.email.errors?.['dominioSospechoso']).toBe('beto@gmail.com');
+      expect(component.altaForm.invalid).toBe(true);
+    });
+
     // Corresponde exactamente al chequeo que evita el DNI-squatting que existió como bug
     // real en las reglas de Firestore: acá es el aviso previo al operador, antes de que
     // crearFicha (con la reserva atómica en dniIndex) sea la garantía real.

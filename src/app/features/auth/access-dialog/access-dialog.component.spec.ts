@@ -371,6 +371,44 @@ describe('AccessDialogComponent', () => {
     });
   });
 
+  // Caso real reportado: una admin dando de alta a un socio (otro formulario, misma
+  // validación compartida) tipeó "gmail.comc" en vez de "gmail.com" — nada frenaba un
+  // dominio mal escrito de un proveedor conocido. Acá se prueba que el registro propio
+  // también queda cubierto.
+  describe('teléfono y dominio de correo (validadores compartidos)', () => {
+    it('rechaza un teléfono con letras o demasiado corto', () => {
+      const telefono = component.signupForm.controls.telefono;
+      telefono.setValue('381abcd234');
+      telefono.markAsTouched();
+      expect(component.telefonoInvalido()).toBe(true);
+
+      telefono.setValue('12345');
+      expect(component.telefonoInvalido()).toBe(true);
+    });
+
+    it('acepta un teléfono argentino válido, con o sin el 0/54/9 de discado', () => {
+      const telefono = component.signupForm.controls.telefono;
+      telefono.setValue('3815551234');
+      telefono.markAsTouched();
+      expect(component.telefonoInvalido()).toBe(false);
+    });
+
+    it('marca inválido un dominio casi correcto de un proveedor conocido', () => {
+      const email = component.signupForm.controls.email;
+      email.setValue('ana@gmail.comc');
+      email.markAsTouched();
+      expect(email.hasError('dominioSospechoso')).toBe(true);
+      expect(email.errors?.['dominioSospechoso']).toBe('ana@gmail.com');
+    });
+
+    it('no marca un dominio real que no está en la lista de proveedores conocidos', () => {
+      const email = component.signupForm.controls.email;
+      email.setValue('ana@sharkstucuman.com.ar');
+      email.markAsTouched();
+      expect(email.hasError('dominioSospechoso')).toBe(false);
+    });
+  });
+
   describe('contraseña del registro: mínimo 6 caracteres, 1 mayúscula y 1 número', () => {
     it('false mientras el campo no fue tocado, aunque esté vacío', () => {
       expect(component.passwordInvalida()).toBe(false);

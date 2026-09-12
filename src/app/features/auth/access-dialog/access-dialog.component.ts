@@ -13,6 +13,7 @@ import { AlertService } from '../../../core/services/alert.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 import { mensajeDeError } from '../../../core/utils/firebase-errors';
+import { dominioDeCorreoValidator, telefonoArgentinoValidator } from '../../../core/utils/validators';
 import { SelectorFechaComponent } from '../../../shared/components/selector-fecha/selector-fecha.component';
 import { AccessDialogService } from './access-dialog.service';
 
@@ -193,7 +194,20 @@ function emailDisponibleValidator(users: UserService): AsyncValidatorFn {
                     </div>
                     <div class="field">
                       <label for="signup-telefono">Teléfono</label>
-                      <input id="signup-telefono" formControlName="telefono" inputmode="tel" autocomplete="tel" placeholder="Tu teléfono" />
+                      <input
+                        id="signup-telefono"
+                        formControlName="telefono"
+                        inputmode="tel"
+                        autocomplete="tel"
+                        placeholder="3815551234"
+                        [attr.aria-invalid]="telefonoInvalido()"
+                        aria-describedby="signup-telefono-error"
+                      />
+                      @if (signupForm.controls.telefono.hasError('required') && signupForm.controls.telefono.touched) {
+                        <span id="signup-telefono-error" class="field-error">Ingresá tu teléfono.</span>
+                      } @else if (telefonoInvalido()) {
+                        <span id="signup-telefono-error" class="field-error">Ese teléfono no parece válido. Revisá el código de área y que no tenga letras.</span>
+                      }
                     </div>
                     <div class="field">
                       <label>Fecha de nacimiento</label>
@@ -206,6 +220,8 @@ function emailDisponibleValidator(users: UserService): AsyncValidatorFn {
                         <span id="signup-email-error" class="field-help">Comprobando…</span>
                       } @else if (signupForm.controls.email.hasError('emailTomado') && signupForm.controls.email.touched) {
                         <span id="signup-email-error" class="field-error">Ese correo ya tiene una cuenta en el club.</span>
+                      } @else if (signupForm.controls.email.hasError('dominioSospechoso') && signupForm.controls.email.touched) {
+                        <span id="signup-email-error" class="field-error">¿Quisiste decir {{ signupForm.controls.email.errors?.['dominioSospechoso'] }}?</span>
                       }
                     </div>
                     <div class="field">
@@ -280,12 +296,12 @@ export class AccessDialogComponent {
           asyncValidators: [dniDisponibleValidator(this.users)],
         },
       ],
-      telefono: ['', [Validators.required, Validators.minLength(6)]],
+      telefono: ['', [Validators.required, telefonoArgentinoValidator()]],
       fechaNacimiento: ['', Validators.required],
       email: [
         '',
         {
-          validators: [Validators.required, Validators.email],
+          validators: [Validators.required, Validators.email, dominioDeCorreoValidator()],
           asyncValidators: [emailDisponibleValidator(this.users)],
         },
       ],
@@ -320,6 +336,10 @@ export class AccessDialogComponent {
 
   dniInvalido(): boolean {
     return this.signupForm.controls.dni.invalid && this.signupForm.controls.dni.touched;
+  }
+
+  telefonoInvalido(): boolean {
+    return this.signupForm.controls.telefono.invalid && this.signupForm.controls.telefono.touched;
   }
 
   emailInvalido(): boolean {
