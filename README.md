@@ -1,59 +1,40 @@
-# ClubSharks
+# Club Sharks
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.1.3.
+Club de membresía para **Sharks**, cadena de ropa deportiva de Tucumán con tres sucursales. Los clientes se hacen socios, suman puntos con cada compra, suben de nivel y canjean premios. El local carga los puntos y gestiona a los socios desde un panel propio.
 
-## Development server
+> Proyecto real en producción: [clubsharks.com.ar](https://clubsharks.com.ar). Diseñado y desarrollado por [Micaela García Cárdenas](https://github.com/garciacardenasmicaela) · [Portfolio](https://garciacardenasmicaela.github.io)
 
-To start a local development server, run:
+| Inicio | Niveles | En el celular |
+| --- | --- | --- |
+| ![Inicio de Club Sharks](https://garciacardenasmicaela.github.io/proyectos/club-sharks/1-inicio.webp) | ![Niveles de membresía](https://garciacardenasmicaela.github.io/proyectos/club-sharks/2-niveles.webp) | ![Club Sharks en el celular](https://garciacardenasmicaela.github.io/proyectos/club-sharks/3-celular.webp) |
 
-```bash
-ng serve
-```
+**Tecnologías:** Angular 22 (SSR) · TypeScript · Firebase (Auth, Firestore, Storage, Cloud Functions) · Resend · GSAP
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+## Qué hace
 
-## Code scaffolding
+- Registro de socios con verificación por correo y credencial digital con código QR.
+- Carga de puntos en el local con DNI o escaneando el QR.
+- Cuatro niveles (Cobre, Silver, Gold y Elite) con beneficios propios.
+- Catálogo de premios y canjes con cupones.
+- Panel de gestión: socios con búsqueda y paginado, campañas por correo, saludos de cumpleaños y soporte técnico.
+- La lógica sensible (canjes, verificación, borrado de socios, cierre anual) corre en Cloud Functions, y las reglas de Firestore impiden que un socio se acredite puntos o falsifique un cupón.
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
+## Puesta en marcha
 
 ```bash
-ng build
+npm install
+npm start          # http://localhost:4200
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+La configuración de Firebase (ingreso por correo, plan Blaze, API key de Resend y despliegue de reglas y funciones) está en [SETUP.md](SETUP.md).
 
-## Running unit tests
+## Estructura
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
 ```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
+src/app/
+  core/        Servicios, guards, modelos y utilidades
+  features/    home, auth, socio, admin, soporte, legal
+  shared/      Componentes reutilizables
+functions/src/ Cloud Functions (puntos, canjes, verificación, campañas, cumpleaños) con sus tests
+firestore.rules · storage.rules
 ```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
